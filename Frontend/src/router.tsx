@@ -24,6 +24,7 @@ import AdminOrderDetail from '@/pages/admin/orders/detail'
 import IncomingOrders from '@/pages/admin/orders/incoming'
 import AdminSearch from '@/pages/admin/search'
 import AdminSettings from '@/pages/admin/settings'
+import OemProducts from '@/pages/admin/products/oem'
 import SourcingItems from '@/pages/admin/sourcing/items'
 import AdminSourcingOrders from '@/pages/admin/sourcing/orders'
 import { SuperOnly } from '@/pages/admin/ui'
@@ -39,6 +40,7 @@ import SourcingCart from '@/pages/customer/sourcing/cart'
 import SourcingOrders from '@/pages/customer/sourcing/orders'
 import MyInfo from '@/pages/customer/my-info'
 import NewOrder from '@/pages/customer/new-order'
+import ChooseKind from '@/pages/customer/new-order/choose-kind'
 import Notices from '@/pages/customer/notices'
 import OrderDetail from '@/pages/customer/orders'
 import ProductDetail from '@/pages/customer/products/detail'
@@ -76,14 +78,15 @@ export const router = createBrowserRouter([
       { path: 'deposit', element: <Deposit />, handle: { title: 'nav.deposit' } },
       { path: 'me', element: <MyInfo />, handle: { title: 'nav.myInfo' } },
       { path: 'members', element: <Members />, handle: { title: 'nav.members' } },
-      { path: 'sourcing', element: <Sourcing />, handle: { title: 'nav.sourcing' } },
-      { path: 'sourcing/cart', element: <SourcingCart />, handle: { title: 'sourcing.cart' } },
-      { path: 'sourcing/orders', element: <SourcingOrders />, handle: { title: 'sourcing.orders.title' } },
+      { path: 'products/sourcing', element: <Sourcing />, handle: { title: 'nav.products' } },
+      { path: 'products/sourcing/cart', element: <SourcingCart />, handle: { title: 'nav.cartTitle' } },
+      { path: 'products/sourcing/orders', element: <SourcingOrders />, handle: { title: 'sourcing.orders.title' } },
       { path: 'notices', element: <Notices />, handle: { title: 'home.notice.title' } },
       { path: 'search', element: <CustomerSearch />, handle: { title: 'topBar.search' } },
       { path: 'orders/:id', element: <OrderDetail />, handle: { title: 'orderDetail.title' } },
       // 입력 화면은 모바일 하단 탭을 숨기고 자체 버튼 바를 쓴다
-      { path: 'orders/new', element: <NewOrder />, handle: { title: 'newOrder.title', hideTabBar: true } },
+      { path: 'orders/new', element: <ChooseKind />, handle: { title: 'newOrder.title' } },
+      { path: 'orders/new/:kind', element: <NewOrder />, handle: { title: 'newOrder.title', hideTabBar: true } },
       { path: '*', element: <ComingSoon notFound /> },
     ],
   },
@@ -95,13 +98,16 @@ export const router = createBrowserRouter([
       { index: true, element: <AdminHome /> },
       { path: 'orders', element: <AdminOrders /> },
       { path: 'orders/incoming', element: <IncomingOrders /> },
+      { path: 'orders/production', element: <AdminOrders key="production" kind="production" /> },
+      { path: 'orders/purchase', element: <AdminOrders key="purchase" kind="purchase" /> },
+      { path: 'orders/logistics', element: <AdminOrders key="logistics" kind="logistics" /> },
       { path: 'orders/:id', element: <AdminOrderDetail /> },
       { path: 'sourcing/items', element: <SourcingItems /> },
       { path: 'me', element: <AdminMyInfo /> },
       { path: 'search', element: <AdminSearch /> },
-      // 사입 주문·입고검수는 시안을 받으면 만든다
+      // 실제 접수된 사입 주문 (주문관리 › 사입 화면에서 들어간다)
       { path: 'sourcing/orders', element: <AdminSourcingOrders /> },
-      { path: 'sourcing/inbound', element: <ComingSoon backTo="/admin" /> },
+      { path: 'products/oem', element: <OemProducts /> },
       { path: 'deposit', element: <AdminDeposit /> },
       { path: 'deposit/approvals', element: <SuperOnly><DepositApprovals /></SuperOnly> },
       { path: 'factories', element: <AdminFactories /> },

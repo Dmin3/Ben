@@ -1,5 +1,5 @@
 import { Clock, CreditCard, Mail, Package, Truck } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
@@ -8,7 +8,9 @@ import { Button } from '@/components/ui/button'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 import { cn } from '@/lib/utils'
 import { day } from '@/lib/format'
-import { ADMIN_STEPS, INTERNAL_STEPS, adminCounts, homeStats } from '@/mocks/admin'
+import { KindTabs } from '@/components/order/kind-tabs'
+import { KIND_STEPS, ORDER_KINDS, type OrderKind } from '@/components/order/steps'
+import { adminCounts, homeStats } from '@/mocks/admin'
 import { noticeState, useNotices } from './settings/data'
 import { panel } from './styles'
 import { Panel } from './ui'
@@ -43,39 +45,38 @@ function Kpi({ to, icon, iconClass, label, value, note, noteClass, className }: 
 /** 단계별 오더 수. 견적·샘플은 파랑, 생산·물류는 초록 */
 function StepProgress() {
   const { t } = useTranslation()
+  const [kind, setKind] = useState<OrderKind>('production')
+  const counts = homeStats.stepCounts
+  const total = (k: OrderKind) => counts[k].reduce((a, b) => a + b, 0)
   return (
     <Panel
       className="lg:col-span-2"
-      title={t('adminPages.home.progress')}
-      action={
-        <div className="flex gap-3 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-primary" />{t('adminPages.home.legendQuote')}</span>
-          <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-success" />{t('adminPages.home.legendProd')}</span>
-        </div>
+      title={
+        <span className="flex flex-wrap items-center gap-3">
+          {t('adminPages.home.progress')}
+          <KindTabs
+            value={kind}
+            onChange={setKind}
+            tabs={[...ORDER_KINDS]}
+            counts={Object.fromEntries(ORDER_KINDS.map((k) => [k, total(k)]))}
+            label={(k) => t(`adminPages.orders.kinds.${k}`)}
+          />
+        </span>
       }
+      action={<span className="text-xs text-muted-foreground">{t('adminPages.home.progressTotal', { kind: t(`adminPages.orders.kinds.${kind}`), count: total(kind) })}</span>}
     >
       <div className="overflow-x-auto pb-1">
-        <ol className="flex min-w-[560px] pt-2">
-          {ADMIN_STEPS.map((s, i) => {
-            const early = i < 2
-            return (
-              <li key={s} className="relative flex flex-1 flex-col items-center gap-2">
-                {i < ADMIN_STEPS.length - 1 && (
-                  <span aria-hidden className={cn('absolute top-[7px] left-1/2 h-0.5 w-full', early ? 'bg-primary' : 'bg-success')} />
-                )}
-                <span className={cn('relative size-4 rounded-full border-2 bg-card', early ? 'border-primary' : 'border-success')} />
-                <span className={cn('text-xs', INTERNAL_STEPS.includes(s) ? 'text-subtle-foreground' : 'text-muted-foreground')}>
-                  {t(`adminPages.steps.${s}`)}
-                </span>
-                <Link
-                  to={`/admin/orders?step=${i}`}
-                  className={cn('text-2xl font-extrabold tabular-nums hover:underline', i === 0 && 'text-primary')}
-                >
-                  {homeStats.stepCounts[i]}
-                </Link>
-              </li>
-            )
-          })}
+        <ol className="flex min-w-[480px] pt-2">
+          {KIND_STEPS[kind].map((s, i, all) => (
+            <li key={s} className="relative flex flex-1 flex-col items-center gap-2">
+              {i < all.length - 1 && <span aria-hidden className="absolute top-[7px] left-1/2 h-0.5 w-full bg-primary" />}
+              <span className="relative size-4 rounded-full border-2 border-primary bg-card" />
+              <span className="text-xs text-muted-foreground">{t(`adminPages.steps.${s}`)}</span>
+              <Link to={`/admin/orders/${kind}`} className="text-2xl font-extrabold tabular-nums hover:underline">
+                {counts[kind][i]}
+              </Link>
+            </li>
+          ))}
         </ol>
       </div>
     </Panel>
@@ -224,7 +225,7 @@ export default function AdminHome() {
               {t('adminPages.home.ctaSub', { at: homeStats.lastIncoming.at, customer: homeStats.lastIncoming.customer })}
             </span>
           </span>
-          <span className="ml-2 rounded-md bg-white px-2 py-0.5 text-sm font-bold text-destructive">
+          <span className="ml-2 rounded-md bg-white px-2 py-0.5 text-sm font-bold text-destructive dark:text-red-700">
             {t('adminPages.count', { count: adminCounts.newOrders })}
           </span>
         </Link>
@@ -233,8 +234,8 @@ export default function AdminHome() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Kpi to="/admin/orders/incoming" className="ring-primary" icon={<Mail className="size-5" />} iconClass="bg-primary-soft text-primary" label={t(`${k}.newOrders`)} value={<span className="text-primary">{adminCounts.newOrders}</span>} note={t(`${k}.newOrdersNote`)} noteClass="text-primary" />
         <Kpi to="/admin/orders" icon={<Package className="size-5" />} iconClass="bg-primary-soft text-primary" label={t(`${k}.active`)} value={homeStats.active.value} note={t(`${k}.vsYesterday`, { diff: homeStats.active.diff })} noteClass="text-success" />
-        <Kpi to="/admin/orders?tab=attention" icon={<Clock className="size-5" />} iconClass="bg-danger-subtle text-destructive" label={t(`${k}.delayed`)} value={<span className="text-destructive">{homeStats.delayed.value}</span>} note={t(`${k}.vsYesterday`, { diff: homeStats.delayed.diff })} noteClass="text-success" />
-        <Kpi to="/admin/orders?tab=logistics" icon={<Truck className="size-5" />} iconClass="bg-success-soft text-success" label={t(`${k}.shipToday`)} value={homeStats.shipToday.value} note={t(`${k}.vsYesterday`, { diff: homeStats.shipToday.diff })} />
+        <Kpi to="/admin/orders" icon={<Clock className="size-5" />} iconClass="bg-danger-subtle text-destructive" label={t(`${k}.delayed`)} value={<span className="text-destructive">{homeStats.delayed.value}</span>} note={t(`${k}.vsYesterday`, { diff: homeStats.delayed.diff })} noteClass="text-success" />
+        <Kpi to="/admin/orders/logistics" icon={<Truck className="size-5" />} iconClass="bg-success-soft text-success" label={t(`${k}.shipToday`)} value={homeStats.shipToday.value} note={t(`${k}.vsYesterday`, { diff: homeStats.shipToday.diff })} />
         <Kpi to="/admin/customers" icon={<CreditCard className="size-5" />} iconClass="bg-warning-soft text-warning" label={t(`${k}.shortage`)} value={<span className="text-warning">{homeStats.shortage}</span>} note={t(`${k}.shortageNote`)} noteClass="text-warning" />
       </div>
 

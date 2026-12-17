@@ -1,4 +1,4 @@
-import { ChevronDown, CreditCard, Factory, FileText, House, JapaneseYen, Settings, Users, type LucideIcon } from 'lucide-react'
+import { ChevronDown, CreditCard, Factory, FileText, House, JapaneseYen, Package, Settings, Users, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, useLocation } from 'react-router'
@@ -17,12 +17,12 @@ type Leaf = {
   tone?: Tone
   /** 최고관리자에게만 보인다 */
   superOnly?: boolean
-  /** hold: 나중에 진행(링크 없음) / excel: 지금 쓰는 엑셀을 그대로 옮김 / super: 최고관리자 전용 표시 */
-  tag?: 'hold' | 'excel' | 'super'
+  /** hold: 나중에 진행(링크 없음) / excel: 지금 쓰는 엑셀을 그대로 옮김 / super: 최고관리자 전용 표시 / new: 새로 생긴 메뉴 */
+  tag?: 'hold' | 'excel' | 'super' | 'new'
 }
 type Group = { key: NavKey; icon: LucideIcon; to?: string; tone?: Tone; children?: Leaf[] }
 
-// 메뉴 구성은 기획 시안 "관리자 사이드바" 기준
+// 메뉴 구성은 최종 시안 "관리자 사이드바" 기준
 const MENU: Group[] = [
   { key: 'home', icon: House, to: '/admin' },
   {
@@ -32,18 +32,17 @@ const MENU: Group[] = [
     children: [
       { key: 'orderSummary', to: '/admin/orders' },
       { key: 'newOrders', to: '/admin/orders/incoming', count: adminCounts.newOrders, tone: 'danger' },
-      { key: 'sourcingItems', to: '/admin/sourcing/items' },
-      { key: 'sourcingOrders', to: '/admin/sourcing/orders' },
-      { key: 'sourcingInbound', to: '/admin/sourcing/inbound' },
+      { key: 'production', to: '/admin/orders/production' },
+      { key: 'purchase', to: '/admin/orders/purchase' },
+      { key: 'logistics', to: '/admin/orders/logistics', tag: 'new' },
     ],
   },
   {
-    key: 'deposit',
-    icon: JapaneseYen,
-    tone: 'warning',
+    key: 'products',
+    icon: Package,
     children: [
-      { key: 'depositHistory', to: '/admin/deposit' },
-      { key: 'depositApprovals', to: '/admin/deposit/approvals', tone: 'warning', superOnly: true },
+      { key: 'oemProducts', to: '/admin/products/oem', tag: 'new' },
+      { key: 'sourcingItems', to: '/admin/sourcing/items' },
     ],
   },
   {
@@ -55,6 +54,15 @@ const MENU: Group[] = [
     ],
   },
   { key: 'customers', icon: Users, to: '/admin/customers' },
+  {
+    key: 'deposit',
+    icon: JapaneseYen,
+    tone: 'warning',
+    children: [
+      { key: 'depositHistory', to: '/admin/deposit' },
+      { key: 'depositApprovals', to: '/admin/deposit/approvals', tone: 'warning', superOnly: true },
+    ],
+  },
   {
     key: 'finance',
     icon: CreditCard,
@@ -71,7 +79,6 @@ const MENU: Group[] = [
       { key: 'notices', to: '/admin/settings/notices' },
       { key: 'roles', to: '/admin/settings/roles' },
       { key: 'activity', to: '/admin/settings/activity' },
-      { key: 'sitePages', to: '/admin/settings/site', tag: 'hold' },
     ],
   },
 ]
@@ -93,6 +100,7 @@ function Tag({ tag }: { tag: NonNullable<Leaf['tag']> }) {
     super: 'bg-foreground text-background',
     hold: 'bg-muted text-muted-foreground',
     excel: 'bg-warning-soft text-warning',
+    new: 'bg-success-soft text-success',
   }[tag]
   return <span className={cn('ml-auto rounded px-1.5 py-0.5 text-[10px] font-semibold', style)}>{t(`admin.tags.${tag}`)}</span>
 }

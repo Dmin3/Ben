@@ -11,8 +11,11 @@ import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { factories } from '@/mocks/factories'
 import { adminOrders, findCustomer, incomingDoneCount, incomingOrders, managers, type IncomingOrder } from '@/mocks/admin'
+import { KindBadge } from '@/components/order/kind-badge'
+import type { KindTab } from '@/components/order/kind-tabs'
+import { ORDER_KINDS } from '@/components/order/steps'
 import { panel } from '../styles'
-import { PageHead, Pick } from '../ui'
+import { PageHead, Pick, StatusChips } from '../ui'
 
 type Tab = 'waiting' | 'web' | 'file' | 'info_requested' | 'done'
 
@@ -21,7 +24,7 @@ const matches = (o: IncomingOrder, tab: Tab) =>
 
 const STATE_DOT = { unchecked: 'bg-destructive text-destructive', checking: 'bg-warning text-warning', info_requested: 'bg-violet-500 text-violet-600' } as const
 
-function KindBadge({ kind }: { kind: IncomingOrder['kind'] }) {
+function SourceBadge({ kind }: { kind: IncomingOrder['kind'] }) {
   const { t } = useTranslation()
   return <Badge variant={kind === 'web' ? 'info' : 'success'}>{t(`adminPages.incoming.kinds.${kind}`)}</Badge>
 }
@@ -239,7 +242,8 @@ function Detail({ order, onAction }: { order: IncomingOrder; onAction: (a: 'done
       <header className="flex flex-wrap items-start justify-between gap-3 p-5">
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <KindBadge kind={order.kind} />
+            <KindBadge kind={order.orderKind} />
+            <SourceBadge kind={order.kind} />
             {t(`${p}.received`, { at: order.receivedAt })}
             {order.kind === 'web' && ` · ${order.id}`}
           </div>
@@ -329,14 +333,16 @@ export default function IncomingOrders() {
   // TODO(API): 신규 오더 목록·확인 처리 API. 지금은 화면 안에서만 바뀐다
   const [list, setList] = useState(incomingOrders)
   const [tab, setTab] = useState<Tab>('waiting')
-  const rows = list.filter((o) => matches(o, tab))
+  const [kind, setKind] = useState<KindTab>('all')
+  const ofKind = list.filter((o) => kind === 'all' || o.orderKind === kind)
+  const rows = ofKind.filter((o) => matches(o, tab))
   const [selectedId, setSelectedId] = useState(rows[0]?.id)
   const selected = rows.find((o) => o.id === selectedId) ?? rows[0]
 
   const tabs = (['waiting', 'web', 'file', 'info_requested', 'done'] as const).map((v) => ({
     value: v,
     label: t(`${p}.tabs.${v}`),
-    count: v === 'done' ? incomingDoneCount : list.filter((o) => matches(o, v)).length,
+    count: v === 'done' ? incomingDoneCount : ofKind.filter((o) => matches(o, v)).length,
   }))
 
   const act = (o: IncomingOrder) => (a: 'done' | 'info' | 'reject' | 'draft') => {
@@ -352,7 +358,15 @@ export default function IncomingOrders() {
   return (
     <div>
       <PageHead crumb={t(`${p}.crumb`)} title={t(`${p}.title`)} desc={t(`${p}.desc`)} />
-      <FilterChips options={tabs} value={tab} onChange={setTab} className="mb-4" />
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        {/* 시안: 종류는 남색 채움 칩, 상태는 파란 둥근 칩 */}
+        <FilterChips
+          options={(['all', ...ORDER_KINDS] as const).map((k) => ({ value: k, label: t(`adminPages.orders.kinds.${k}`), count: list.filter((o) => k === 'all' || o.orderKind === k).length }))}
+          value={kind}
+          onChange={setKind}
+        />
+        <StatusChips options={tabs} value={tab} onChange={setTab} />
+      </div>
 
       {tab === 'done' ? (
         <p className={cn(panel, 'py-16 text-center text-sm text-muted-foreground')}>
@@ -377,7 +391,10 @@ export default function IncomingOrders() {
                   )}
                 >
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <KindBadge kind={o.kind} />
+                    <span className="flex gap-1">
+                      <KindBadge kind={o.orderKind} />
+                      <SourceBadge kind={o.kind} />
+                    </span>
                     {o.receivedAt}
                   </div>
                   <div className="truncate font-bold">{o.title}</div>

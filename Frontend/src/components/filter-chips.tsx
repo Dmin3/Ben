@@ -24,7 +24,7 @@ export function FilterChips<T extends string>({
           onClick={() => onChange(o.value)}
           className={cn(
             'h-9 rounded-lg border px-3.5 text-[13px] font-semibold transition-colors',
-            value === o.value ? 'border-ink bg-ink text-white' : 'bg-card text-foreground/80 hover:bg-muted',
+            value === o.value ? 'border-navy bg-navy text-white' : 'bg-card text-foreground/80 hover:bg-muted',
           )}
         >
           {o.label}

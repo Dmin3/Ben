@@ -133,7 +133,7 @@ export function SearchButton() {
 export function CartLink({ count }: { count: number }) {
   const { t } = useTranslation()
   return (
-    <NavLink to="/sourcing/cart" aria-label={t('sourcing.cart')} className={iconButton}>
+    <NavLink to="/products/sourcing/cart" aria-label={t('sourcing.cart')} className={iconButton}>
       <ShoppingCart className="size-5" />
       {count > 0 && (
         <span className="absolute top-0.5 right-0.5 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground tabular-nums">

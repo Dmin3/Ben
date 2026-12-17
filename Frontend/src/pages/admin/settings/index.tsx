@@ -94,33 +94,25 @@ function Activity() {
 /** 설정: 왼쪽 하위 메뉴 + 공지사항·관리자 권한·활동 기록 */
 export default function AdminSettings({ section }: { section: Section }) {
   const { t } = useTranslation()
-  const links: { key: Section | 'site'; to?: string }[] = [
+  const links: { key: Section; to: string }[] = [
     { key: 'notices', to: '/admin/settings/notices' },
     { key: 'roles', to: '/admin/settings/roles' },
     { key: 'activity', to: '/admin/settings/activity' },
-    { key: 'site' },
   ]
   return (
     <div>
       <PageHead title={t(`${p}.title`)} desc={t(`${p}.desc`)} />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[200px_minmax(0,1fr)]">
         <nav className={cn(panel, 'flex gap-1 overflow-x-auto p-2 lg:flex-col')}>
-          {links.map((l) =>
-            l.to ? (
-              <NavLink
-                key={l.key}
-                to={l.to}
-                className={({ isActive }) => cn('shrink-0 rounded-lg px-3 py-2.5 text-sm', isActive ? 'bg-primary-soft font-semibold text-primary' : 'hover:bg-muted')}
-              >
-                {t(`${p}.menu.${l.key}`)}
-              </NavLink>
-            ) : (
-              <span key={l.key} aria-disabled className="flex shrink-0 items-center justify-between gap-2 border-divider px-3 py-2.5 text-sm text-subtle-foreground lg:mt-1 lg:border-t">
-                {t(`${p}.menu.${l.key}`)}
-                <span className="rounded bg-muted px-1.5 py-0.5 text-[10px]">{t('admin.tags.hold')}</span>
-              </span>
-            ),
-          )}
+          {links.map((l) => (
+            <NavLink
+              key={l.key}
+              to={l.to}
+              className={({ isActive }) => cn('shrink-0 rounded-lg px-3 py-2.5 text-sm', isActive ? 'bg-primary-soft font-semibold text-primary' : 'hover:bg-muted')}
+            >
+              {t(`${p}.menu.${l.key}`)}
+            </NavLink>
+          ))}
         </nav>
         {section === 'notices' && <Notices />}
         {section === 'roles' && <Roles />}

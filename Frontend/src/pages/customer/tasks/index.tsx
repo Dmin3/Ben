@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { KindTabs, type KindTab } from '@/components/order/kind-tabs'
 import { cn } from '@/lib/utils'
 import { tasks } from '@/mocks/tasks'
 import { TaskCard } from './task-card'
@@ -10,14 +11,19 @@ type Tab = (typeof TABS)[number]
 export default function Tasks() {
   const { t } = useTranslation()
   const [tab, setTab] = useState<Tab>('active')
+  const [kind, setKind] = useState<KindTab>('all')
+  const ofKind = kind === 'all' ? tasks : tasks.filter((x) => x.kind === kind)
 
-  const activeCount = tasks.filter((x) => x.stage !== 'completed').length
+  const activeCount = ofKind.filter((x) => x.stage !== 'completed').length
   const rows =
-    tab === 'all' ? tasks : tasks.filter((x) => (tab === 'done' ? x.stage === 'completed' : x.stage !== 'completed'))
+    tab === 'all' ? ofKind : ofKind.filter((x) => (tab === 'done' ? x.stage === 'completed' : x.stage !== 'completed'))
 
   return (
     <div className="space-y-4">
-      <h1 className="text-[22px] font-bold">{t('nav.tasks')}</h1>
+      <div className="flex flex-wrap items-center gap-4">
+        <h1 className="text-[22px] font-bold">{t('nav.tasks')}</h1>
+        <KindTabs value={kind} onChange={setKind} />
+      </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold">

@@ -1,18 +1,21 @@
 import { Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
-import { ORDER_STEPS } from './steps'
+import { KIND_STEPS, type OrderKind } from './steps'
 
 type Props = {
   /** 현재 단계 인덱스 */
   current: number
   /** 지연 시 빨간색으로 표시 */
   delayed?: boolean
+  /** 오더 종류. 종류마다 단계가 다르다 */
+  kind?: OrderKind
   /** sm: 홈 표처럼 좁은 곳 / lg: 업무 카드처럼 넓은 곳 (완료 단계에 체크 표시) */
   size?: 'sm' | 'lg'
 }
 
-export function OrderProgress({ current, delayed = false, size = 'sm' }: Props) {
+export function OrderProgress({ current, kind = 'production', delayed = false, size = 'sm' }: Props) {
+  const steps = KIND_STEPS[kind]
   const { t } = useTranslation()
   const lg = size === 'lg'
   const line = delayed ? 'bg-destructive' : 'bg-primary'
@@ -22,14 +25,14 @@ export function OrderProgress({ current, delayed = false, size = 'sm' }: Props) 
 
   return (
     <ol className={cn('flex w-full', lg ? 'min-w-[420px]' : 'min-w-80')}>
-      {ORDER_STEPS.map((step, i) => {
+      {steps.map((step, i) => {
         const done = i < current
         const active = i === current
 
         return (
           <li key={step} className={cn('relative flex flex-1 flex-col items-center', lg ? 'gap-2' : 'gap-1.5')}>
             {/* 다음 단계로 이어지는 선 */}
-            {i < ORDER_STEPS.length - 1 && (
+            {i < steps.length - 1 && (
               <span
                 aria-hidden
                 className={cn('absolute left-1/2 h-0.5 w-full', lg ? 'top-[11px]' : 'top-[5px]', done ? line : 'bg-border')}

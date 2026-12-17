@@ -8,5 +8,5 @@ export type ReorderState = { productName: string; factoryId: string }
 export function useReorder() {
   const navigate = useNavigate()
   return (p: Product) =>
-    navigate('/orders/new', { state: { reorder: { productName: p.name, factoryId: p.factoryId } satisfies ReorderState } })
+    navigate('/orders/new/production', { state: { reorder: { productName: p.name, factoryId: p.factoryId } satisfies ReorderState } })
 }
