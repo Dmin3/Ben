@@ -8,7 +8,7 @@ export async function POST(req: NextRequest, ctx: {
 }) {
     return endpoint(async () => {
         const a = await requireAuth(req);
-        const b = await body(req, z.object({ source: z.enum(["NOTICE", "DEPOSIT"]) }).strict());
+        const b = await body(req, z.object({ source: z.enum(["NOTICE", "DEPOSIT","ORDER"]) }).strict());
         return o.markNotification(a, b.source, uuid((await ctx.params).id));
     });
 }

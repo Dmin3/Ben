@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { workOrders } from "@/db/schema";
 import { users, accounts, accountMembers, depositTransactions as ledger, purchaseProducts, purchaseVariants, purchaseImages, purchaseCarts, purchaseOrders, purchaseOrderItems } from "@/db/schema";
 import type { AuthContext } from "@/lib/auth/types";
 import { issueTokenPair } from "@/lib/auth/jwt";
@@ -73,6 +74,23 @@ describe.skipIf(process.env.BEN_PURCHASE_DB_TEST !== "1")("purchase database int
     const [row] = await getDb().select({ amount: sql<string>`coalesce(sum(${ledger.amount}),0)::text` }).from(ledger).where(eq(ledger.accountId, main.accountId));
     return decimal(cents(row.amount));
   }
+  it("restricts private variants, hides staff notes and checks stock at checkout",async()=>{
+    const [p]=await createProducts(admin.userId,[productInput.parse({accountId:main.accountId,source:"1688",
+      productUrl:"https://example.org/p",productNumber:randomUUID(),shopMemo:"private",saleUnit:"box",boxQuantity:12,
+      unitPrice:"10",sizes:["F"],colors:[{name:"black"}],optionGroups:[{name:"material",values:["a","b"]}]})]);
+    productIds.push(p.id);
+    const product=await productDetail(p.id,false,main.accountId);
+    expect(product.variants).toHaveLength(2);
+    expect(product.shopMemo).toBeUndefined();
+    await expect(productDetail(p.id,false,other.accountId)).rejects.toMatchObject({status:404});
+    const line={variantId:product.variants[0].id,quantity:1,note:""};
+    await expect(putCartItem(other,line)).rejects.toMatchObject({status:409});
+    const row=await putCartItem(main,line);
+    expect((await getCart(main)).items[0].product.shopMemo).toBeUndefined();
+    await updateProduct(p.id,{soldOut:true});
+    await expect(placeOrder(main,{requestKey:randomUUID(),cartItemIds:[row.id],expectedTotal:"10",shippingMethod:"SEA"}))
+      .rejects.toMatchObject({code:"PRODUCT_UNAVAILABLE"});
+  });
   it("orders selected rows as SUB, debits once under concurrent retries, preserves snapshots and unselected rows", async () => {
     const p = await product(); await fund("1000");
     const chosen = await putCartItem(sub, { variantId: p.variants[0].id, quantity: 2, note: "택 제거" });
@@ -85,6 +103,9 @@ describe.skipIf(process.env.BEN_PURCHASE_DB_TEST !== "1")("purchase database int
     expect((await getCart(main)).items).toHaveLength(0);
     await updateProduct(p.id, { unitPrice: "99", colors: [{ name: "화이트" }] });
     const detail = await orderDetail(results[0].id, main.accountId);
+    const workflows = await getDb().select().from(workOrders).where(eq(workOrders.accountId, main.accountId));
+    expect(workflows).toMatchObject([{id:detail.id,kind:"purchase",stage:"order",status:"active"}]);
+    expect(detail.workflow).toMatchObject({stage:"order",step:0,status:"active"});
     expect(detail.items[0].snapshot.unitPrice).toBe("35.00");
     expect(detail.items[0].note).toBe("택 제거");
     await expect(orderDetail(results[0].id, other.accountId)).rejects.toMatchObject({ status: 404 });

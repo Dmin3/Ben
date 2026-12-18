@@ -1,7 +1,10 @@
 import { and, count, desc, eq, ilike, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
-import { activities, accounts, accountFactories, factories, users, accountMembers, membershipRequests, depositTransactions, depositAlerts, depositRequests, notificationReads } from "@/db/schema";
+import { adminHome,customerHome } from "./dashboard";
+import { customerEvents,orderAlerts } from "./order-alerts";
+import { searchCommerce } from "./order-search";
+import { orderEvents,workOrders,activities, accounts, accountFactories, factories, users, accountMembers, membershipRequests, depositTransactions, depositAlerts, depositRequests, notificationReads } from "@/db/schema";
 import type { AuthContext } from "@/lib/auth/types";
 import { AppError } from "@/lib/http";
 import { listNotices } from "./notices";
@@ -27,27 +30,33 @@ export async function dashboard(actor: AuthContext, admin: boolean) {
     const db = getDb();
     if (admin) {
         const [customerCount, factoryCount, pending, totals] = await Promise.all([db.select({ total: count() }).from(accounts).innerJoin(users, eq(users.id, accounts.ownerUserId)).where(eq(users.systemRole, "USER")), db.select({ total: count() }).from(factories).where(eq(factories.status, "ACTIVE")), db.select({ total: count() }).from(membershipRequests).where(eq(membershipRequests.status, "PENDING")), depositSummary()]);
-        return { customerCount: customerCount[0].total, activeFactories: factoryCount[0].total, pendingMembershipRequests: pending[0].total, deposit: totals, unavailable: ["manufacturing", "purchase", "shippingSettlement"] };
+        return { customerCount: customerCount[0].total, activeFactories: factoryCount[0].total, pendingMembershipRequests: pending[0].total, deposit: totals, ...await adminHome(), unavailable: ["shippingSettlement"] };
     }
     const [members, fs, deposit, ns] = await Promise.all([db.select({ total: count() }).from(accountMembers).where(and(eq(accountMembers.accountId, actor.accountId), eq(accountMembers.status, "ACTIVE"))), db.select({ total: count() }).from(accountFactories).innerJoin(factories, eq(factories.id, accountFactories.factoryId)).where(and(eq(accountFactories.accountId, actor.accountId), eq(accountFactories.status, "ACTIVE"), eq(factories.status, "ACTIVE"))), db.select({ balance: sql<string> `coalesce(sum(amount),0)::text` }).from(depositTransactions).where(eq(depositTransactions.accountId, actor.accountId)), listNotices({ page: 1, pageSize: 5, q: "" }, actor)]);
-    return { memberCount: members[0].total, factoryCount: fs[0].total, balance: deposit[0].balance, currency: "CNY", notices: ns.items, unavailable: ["manufacturing", "purchase"] };
+    return { memberCount: members[0].total, factoryCount: fs[0].total, balance: deposit[0].balance, currency: "CNY", notices: ns.items, ...await customerHome(actor.accountId,deposit[0].balance), unavailable: [] };
 }
 export async function search(actor: AuthContext, q: string, admin: boolean) {
     const db = getDb();
     const ns = await listNotices({ page: 1, pageSize: 10, q }, admin ? undefined : actor);
     const fs = admin ? await db.select({ id: factories.id, name: factories.name }).from(factories).where(ilike(factories.name, like(q))).limit(10) : await db.select({ id: factories.id, name: factories.name }).from(factories).innerJoin(accountFactories, eq(accountFactories.factoryId, factories.id)).where(and(eq(accountFactories.accountId, actor.accountId), eq(accountFactories.status, "ACTIVE"), eq(factories.status, "ACTIVE"), ilike(factories.name, like(q)))).limit(10);
     const customers = admin ? await db.select({ id: accounts.id, name: accounts.name }).from(accounts).innerJoin(users, eq(users.id, accounts.ownerUserId)).where(and(eq(users.systemRole, "USER"), ilike(accounts.name, like(q)))).limit(10) : [];
-    return { notices: ns.items, factories: fs, customers, limitPerType: 10, unavailable: ["manufacturing", "purchase"] };
+    return { notices: ns.items, factories: fs, customers, limitPerType: 10, unavailable: [], ...await searchCommerce(q,admin?undefined:actor.accountId) };
 }
 export async function notifications(actor: AuthContext, q: z.infer<typeof paging>) {
     const notices = await listNotices(q, actor);
     const alerts = await getDb().select().from(depositAlerts).where(eq(depositAlerts.accountId, actor.accountId)).orderBy(desc(depositAlerts.createdAt)).limit(q.pageSize).offset(offset(q));
+    const orders = await orderAlerts(actor.accountId,q.pageSize,offset(q));
     const reads = await getDb().select().from(notificationReads).where(eq(notificationReads.userId, actor.userId));
     const seen = new Set(reads.map(x => `${x.source}:${x.sourceId}`));
-    return { notices: notices.items.map(x => ({ ...x, source: "NOTICE", read: seen.has(`NOTICE:${x.id}`) })), alerts: alerts.map(x => ({ ...x, source: "DEPOSIT", read: seen.has(`DEPOSIT:${x.id}`) })), page: q.page, pageSize: q.pageSize };
+    return { orders:orders.map(x=>({...x,source:"ORDER",read:seen.has("ORDER:"+x.id)})),notices: notices.items.map(x => ({ ...x, source: "NOTICE", read: seen.has(`NOTICE:${x.id}`) })), alerts: alerts.map(x => ({ ...x, source: "DEPOSIT", read: seen.has(`DEPOSIT:${x.id}`) })), page: q.page, pageSize: q.pageSize };
 }
-export async function markNotification(actor: AuthContext, source: "NOTICE" | "DEPOSIT", id: string) {
-    if (source === "NOTICE") {
+export async function markNotification(actor: AuthContext, source: "NOTICE" | "DEPOSIT" | "ORDER", id: string) {
+    if(source==="ORDER"){
+        const [row]=await getDb().select({id:orderEvents.id}).from(orderEvents)
+          .innerJoin(workOrders,eq(workOrders.id,orderEvents.orderId))
+          .where(and(customerEvents(actor.accountId),eq(orderEvents.id,id)));
+        if(!row) throw new AppError(404,"NOTIFICATION_NOT_FOUND","알림이 없습니다.");
+    } else if (source === "NOTICE") {
         const { getNotice } = await import("./notices");
         await getNotice(id, actor);
     }

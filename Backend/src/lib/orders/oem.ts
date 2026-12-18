@@ -1,0 +1,184 @@
+import { and, asc, count, desc, eq, ilike, inArray } from "drizzle-orm";
+import { z } from "zod";
+import { getDb } from "@/db/client";
+import {
+  accounts,
+  factories,
+  oemPhotos as photos,
+  oemProducts as products,
+  workOrders as orders,
+} from "@/db/schema";
+import type { AuthContext } from "@/lib/auth/types";
+import { AppError } from "@/lib/http";
+import { audit } from "@/lib/operations/audit";
+import { like, lockOperator, offset, paging } from "@/lib/operations/core";
+import { parseFile, privateDownload } from "@/lib/operations/files";
+import { money } from "@/lib/purchase/schemas";
+import { cleanupObject, storeObject } from "@/lib/storage/objects";
+
+const label = z.string().trim().min(1).max(160);
+export const oemInput = z.strictObject({
+  accountId: z.uuid(),
+  name: label,
+  category: label,
+  factoryId: z.uuid().nullable().optional(),
+  unitPrice: money.nullable().optional(),
+  moq: z.number().int().positive().max(1e7).nullable().optional(),
+  moqUnit: z.enum(["pcs", "ea"]).optional(),
+  avgLeadDays: z.number().int().positive().max(3650).nullable().optional(),
+  quality: z.enum(["A", "B", "C"]).nullable().optional(),
+  qualityMemo: z.string().max(2000).nullable().optional(),
+  visible: z.boolean().optional(),
+});
+export const oemPatch = oemInput
+  .omit({ accountId: true })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0);
+export const oemFilters = paging.extend({ accountId: z.uuid().optional(), category: label.optional() });
+const missing = () => new AppError(404, "OEM_NOT_FOUND", "제작상품을 찾을 수 없습니다.");
+const scope = (id: string, customer?: string) =>
+  and(
+    eq(products.id, id),
+    customer ? and(eq(products.visible, true), eq(products.accountId, customer)) : undefined,
+  );
+
+async function decorate(rows: (typeof products.$inferSelect)[], customer?: string) {
+  if (!rows.length) return [];
+  const ids = rows.map((r) => r.id);
+  const db = getDb();
+  const [images, history] = await Promise.all([
+    db
+      .select({ id: photos.id, productId: photos.productId, name: photos.name })
+      .from(photos)
+      .where(inArray(photos.productId, ids))
+      .orderBy(asc(photos.createdAt)),
+    db
+      .select({
+        id: orders.id,
+        orderCode: orders.orderCode,
+        stage: orders.stage,
+        status: orders.status,
+        createdAt: orders.createdAt,
+        updatedAt: orders.updatedAt,
+        productId: orders.oemProductId,
+      })
+      .from(orders)
+      .where(and(inArray(orders.oemProductId, ids), customer ? eq(orders.accountId, customer) : undefined))
+      .orderBy(desc(orders.createdAt)),
+  ]);
+  return rows.map((row) => {
+    const linked = history.filter((h) => h.productId === row.id);
+    const completed = linked
+      .filter((h) => h.status === "completed")
+      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+    return {
+      ...row,
+      qualityMemo: customer ? undefined : row.qualityMemo,
+      quality: customer ? undefined : row.quality,
+      factoryId: customer ? undefined : row.factoryId,
+      images: images.filter((i) => i.productId === row.id),
+      history: linked,
+      runs: completed.length,
+      lastMadeAt: completed[0]?.updatedAt ?? null,
+    };
+  });
+}
+export async function getOem(id: string, customer?: string) {
+  const rows = await getDb().select().from(products).where(scope(id, customer));
+  if (!rows.length) throw missing();
+  return (await decorate(rows, customer))[0];
+}
+export async function listOem(q: z.output<typeof oemFilters>, customer?: string) {
+  const accountId = customer ?? q.accountId;
+  const where = and(
+    customer ? eq(products.visible, true) : undefined,
+    accountId ? eq(products.accountId, accountId) : undefined,
+    q.category ? eq(products.category, q.category) : undefined,
+    q.q ? ilike(products.name, like(q.q)) : undefined,
+  );
+  const db = getDb();
+  const rows = await db
+    .select()
+    .from(products)
+    .where(where)
+    .orderBy(desc(products.createdAt), desc(products.id))
+    .limit(q.pageSize)
+    .offset(offset(q));
+  const [total] = await db.select({ n: count() }).from(products).where(where);
+  return { items: await decorate(rows, customer), total: total.n, page: q.page, pageSize: q.pageSize };
+}
+export async function saveOem(
+  actor: AuthContext,
+  input: z.output<typeof oemInput> | z.output<typeof oemPatch>,
+  id?: string,
+) {
+  return getDb().transaction(async (tx) => {
+    await lockOperator(tx, actor);
+    if (input.factoryId) {
+      const [f] = await tx
+        .select({ id: factories.id })
+        .from(factories)
+        .where(and(eq(factories.id, input.factoryId), eq(factories.status, "ACTIVE")));
+      if (!f) throw new AppError(400, "INVALID_FACTORY", "공장을 확인해 주세요.");
+    }
+    if ("accountId" in input) {
+      const [a] = await tx.select({ id: accounts.id }).from(accounts).where(eq(accounts.id, input.accountId));
+      if (!a) throw new AppError(400, "INVALID_ACCOUNT", "고객사를 확인해 주세요.");
+    }
+    const [row] =
+      "accountId" in input
+        ? await tx.insert(products).values(input).returning()
+        : await tx
+            .update(products)
+            .set(input)
+            .where(eq(products.id, z.uuid().parse(id)))
+            .returning();
+    if (!row) throw missing();
+    await audit(tx, actor.userId, "OEM", id ? "UPDATE" : "CREATE", row.id, undefined, {}, row.accountId);
+    return row;
+  });
+}
+export async function uploadPhoto(req: Request, id: string, actor: AuthContext) {
+  const { name, type, bytes } = await parseFile(req);
+  if (!type.startsWith("image/")) throw new AppError(400, "IMAGE_REQUIRED", "이미지만 등록 가능합니다.");
+  const objectKey = await storeObject("purchase", bytes, type);
+  try {
+    return await getDb().transaction(async (tx) => {
+      await lockOperator(tx, actor);
+      const [p] = await tx.select().from(products).where(scope(id)).for("update");
+      if (!p) throw missing();
+      const [total] = await tx.select({ n: count() }).from(photos).where(eq(photos.productId, id));
+      if (total.n >= 10) throw new AppError(409, "IMAGE_LIMIT", "최대 10장입니다.");
+      const [row] = await tx
+        .insert(photos)
+        .values({ productId: id, objectKey, name, type })
+        .returning({ id: photos.id, name: photos.name });
+      return row;
+    });
+  } catch (error) {
+    await cleanupObject(objectKey);
+    throw error;
+  }
+}
+export async function readPhoto(id: string, fileId: string, customer?: string) {
+  const [row] = await getDb()
+    .select({ name: photos.name, contentType: photos.type, objectKey: photos.objectKey })
+    .from(photos)
+    .innerJoin(products, eq(products.id, photos.productId))
+    .where(and(scope(id, customer), eq(photos.id, fileId)));
+  if (!row) throw missing();
+  return privateDownload(row);
+}
+export async function deletePhoto(id: string, fileId: string, actor: AuthContext) {
+  const file = await getDb().transaction(async (tx) => {
+    await lockOperator(tx, actor);
+    const [row] = await tx
+      .delete(photos)
+      .where(and(eq(photos.productId, id), eq(photos.id, fileId)))
+      .returning();
+    if (!row) throw missing();
+    return row;
+  });
+  await cleanupObject(file.objectKey);
+  return { deleted: true };
+}

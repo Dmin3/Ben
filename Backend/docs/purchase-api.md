@@ -2,7 +2,10 @@
 
 - 프론트 코드는 변경하지 않는다. 기본 경로 `/api/purchase`, 운영자 경로 `/api/admin/purchase`.
 - JWT Bearer 또는 기존 로그인 쿠키. 운영자는 SUPER_ADMIN/ADMIN, 고객은 MAIN/SUB. 고객만 장바구니와 주문 생성 가능.
-- 상품은 전체 고객에게 공개되는 공용 카탈로그. 판매 중지 상품은 신규 담기/주문 불가.
+- accountId 미지정 또는 null이면 공용, 지정 시 해당 화주 전용. 판매 중지 또는 soldOut=true인 상품은 담기와 주문을 차단한다.
+- 추가 필드 category, productName, source(market/1688/taobao), productUrl, saleUnit, boxQuantity, soldOut, shopMemo(운영자 전용), optionGroups. 시장은 market·shopNumber, 온라인은 HTTP(S) productUrl 필수. 기존 market·shopNumber에 저장된 온라인 값은 유지되므로 수정 시 새 필드를 명시한다.
+- saleUnit=box이면 boxQuantity 필수. unitPrice와 수량, MOQ는 판매 단위 기준이며 박스 입수는 참고값이다. 예시 optionGroups=[{"name":"재질","values":["면","린넨"]}]. sizes × colors × 추가 옵션 조합은 총 500개 이내. 추가 옵션을 변경하려면 전체 배열을 PATCH한다. variants[].options로 선택 조합을 확인한다.
+- 기존 주문 응답의 status=PLACED는 결제 접수 상태다. workflow.stage, step, steps, progress, status, version으로 진행 상황을 조회한다. 단계 변경은 orders-api.md 참고.
 - 사진 최대 10장, 배열 순서 첫 장이 대표. 자유 입력 컬러/사이즈 조합별 variant ID로 주문한다. 삭제된 옵션은 비활성화하고 과거 주문은 보존한다.
 - 장바구니는 accountId+userId 단위. 주문 조회는 고객사 단위이며 주문자를 기록한다.
 - 금액은 CNY 소수 둘째 자리 문자열. 부동소수점 대신 정수 단위로 계산한다.

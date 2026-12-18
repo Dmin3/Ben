@@ -1,5 +1,27 @@
 # BEN Backend Agent Notes
 
+## 2026-12-18 홈·통합 검색·주문 알림
+- 로컬에 0017_order_dashboard 적용. work_orders와 order_events에 ship_date, qc_requested 저장. 운영 배포 전 0015 → 0016 → 0017 순서 확인.
+- src/lib/operations/dashboard.ts는 KST 날짜와 주문 이력으로 전일 대비 집계. 월별 및 최근 30일 상위 5개사는 취소 제외 확정 예치금 사용액 CNY 기준. 관리자 홈 화면의 기존 원화 표시와 30일 순위 단위는 FE 연동 시 확인.
+- order-search.ts에서 고객사와 상품 공개 범위를 검증한다. order-alerts.ts는 주문 이벤트 ID를 알림 ID로 사용하고 읽음은 사용자별로 처리한다. 고객 답변은 담당·보조 또는 미배정 시 활성 운영자 전원에게 같은 트랜잭션에서 저장한다.
+- 주문 schedule/request_qc 액션, 비공개 데이터 범위 및 테스트는 docs/orders-api.md, docs/operations-api.md, src/lib/operations/operations.test.ts 참조. 집계 검증은 전용 로컬 DB에서 vitest run --no-file-parallelism 사용. FE 파일 수정 및 운영 반영 없음.
+
+## 2026-12-18 주문 / 상품 (FE PR #20, 백엔드 로컬)
+- 0015_order_workflow → 0016_product_catalog 순으로 적용. 0015는 기존 사입 결제 건을 같은 UUID로 옮겨 진행 이력만 생성한다. 배포 시 기존 서버의 주문 쓰기를 멈추고 마이그레이션 및 앱 교체 후 purchase_orders와 work_orders의 purchase_id 누락 여부를 검증한다. 운영 미반영.
+- docs/orders-api.md, orders-openapi.json 및 purchase-api.md 참조. 단계·권한은 src/lib/orders, 사입 주문 및 장바구니는 src/lib/purchase에서 처리. 고객 계정 범위는 JWT로 고정한다.
+- 생산 승인 시 양산 진입과 비공개 제작상품 생성을 한 트랜잭션으로 처리한다. 재주문은 같은 고객사 공개 상품 ID를 검증한다. 물류의 발주자는 고객이고 BEN은 입고 이후를 처리한다. 사입 결제 차감은 placeOrder에서 한 번만 한다.
+- 주문 첨부는 기존 비공개 invoices 저장 경로, OEM 사진은 purchase 경로를 공유하며 DB 연결과 접근 권한은 분리한다. 별도 S3 정책 변경 없음.
+- 로컬 DB·Redis와 3000 서버에서 BEN_OPERATIONS_HTTP_TEST, BEN_PURCHASE_DB_TEST, BEN_PURCHASE_HTTP_TEST, BEN_ADMIN_CUSTOMERS_HTTP_TEST, BEN_INVITATION_DB_TEST, BEN_DEPOSIT_DB_TEST를 1로 설정해 vitest run. 운영에서 테스트 금지.
+
+## main pull 및 운영 배포 (2026-12-08)
+- PR18(BE6658294), PR19(FE96d07f3) 병합 main3045bbd pull 완료. 앱의 backend/frontend/migration 이미지3045bbd로 배포.
+- 운영 DB0013/0014 적용. 백업 DB서버 /opt/ben/backups/before-operations-20261208.dump(83,536bytes, pg_restore목록207항목) 확인. 앱 compose.before-3045bbd.yml에 이전 구성 보존.
+- 관리자/MAIN 로그인·로그아웃, 관리자15개/고객8개 조회200, 고객 관리자API403, 운영 Postman13요청·26assertions 통과. 업무 데이터 변경/실제 SMS 발송 없이 점검.
+- 프론트 예치금 승인/공장/공지/운영자/활동/검색/알림/계정복구 연동, 고객 상단 바·메뉴 및 HTTP UUID 개선. 재무 API는 운영 가능하나 재무 UI와 일부 홈 통계는 목업 유지.
+- 운영 공장·공지·예치금·재무 데이터0건, 고객사1개, 운영자1개 확인. 테스트는 기존 관리자·데모 MAIN 로그인 후 등록하여 진행.
+- 이번 작업에서 프론트 소스 수정 없음. 아래 12월6일 미배포 문구는 당시 기록이며 현재는 배포 완료.
+
+
 ## 운영 API 확장 및 정책 정정 (2026-12-06)
 - 이 항목과 docs/current-context.md가 최신 기준이다. 이전 즉시 반영 정책은 폐기.
 - 예치금: 모든 수기 등록·취소는 PENDING, SUPER_ADMIN 승인 시에만 원장 반영. 본인 등록도 대기 후 본인 승인 가능. 반려 사유 필수, 음수 잔액 허용. 고객은 승인 내역만 조회.
@@ -212,3 +234,10 @@
 - 공장 메모는 고객사 전용 정보이며 `OWNER` 또는 `ADMIN`만 수정한다.
 - 주문·제품 이력은 향후 각 도메인의 원본 테이블에서 조회하고 공장 테이블에 중복 저장하지 않는다.
 - API 코드는 `src/lib/factories` 아래 `schemas`, `repository`, `service`, `types`로 역할을 분리한다.
+
+### 2026-12-08 이메일 로그인 통합
+- 웹 로그인은 `/api/auth/main/login`으로 이메일·비밀번호만 전달한다. MAIN 전용 조회를 제거하고 직원의 이메일도 조회한다. 프론트 소스는 변경하지 않는다.
+- 기존 DB의 SUB/MEMBER는 권한 구분으로 유지하며 JWT·응답에 실제 소속 권한을 반환한다. 회사 코드·별도 직원 ID 입력은 필요 없다. 기존 `/api/auth/sub/login`은 호환용으로 유지한다.
+- 비활성·SSO_ONLY 계정은 거절한다. 동일 이메일·비밀번호로 활성 소속이 여러 개면 임의 선택하지 않고 409 MULTIPLE_MEMBERSHIPS를 반환한다. SMS 가입 정책은 변경하지 않는다.
+
+- 검증·배포 완료: 61개 테스트 통과, lint/TypeScript/Docker build 성공. 운영 backend image=ben-backend:email-login-20261208, frontend=3045bbd 유지. Chrome 실제 고객 로그인 폼으로 테스트 이메일 로그인 후 고객 홈·소속·계정명 표시 확인. DB 마이그레이션 없음.

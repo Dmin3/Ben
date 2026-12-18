@@ -251,7 +251,7 @@
       },
       "post": {
         "summary": "운영자 상품 등록",
-        "description": "SUPER_ADMIN/ADMIN만 가능. 컬러×사이즈 조합 최대 500개. 시장·가게번호·품번은 중복 불가.",
+        "description": "ADMIN/SUPER_ADMIN. 화주 미지정 시 공용. 전체 조합 최대 500개. 온라인 구매처는 productUrl 필수, box는 boxQuantity 필수.",
         "security": [
           {
             "bearerAuth": []
@@ -660,6 +660,18 @@
               }
             }
           },
+          "302": {
+            "description": "권한 확인 후 60초 CloudFront 서명 URL로 리디렉션 (운영 S3 파일). 로컬/기존 DB 파일은 200 유지.",
+            "headers": {
+              "Location": {
+                "description": "HTTPS CloudFront signed URL",
+                "schema": {
+                  "format": "uri",
+                  "type": "string"
+                }
+              }
+            }
+          },
           "400": {
             "$ref": "#/components/responses/Error400"
           },
@@ -674,18 +686,6 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
-          },
-          "302": {
-            "description": "권한 확인 후 60초 CloudFront 서명 URL로 리디렉션 (운영 S3 파일). 로컬/기존 DB 파일은 200 유지.",
-            "headers": {
-              "Location": {
-                "description": "HTTPS CloudFront signed URL",
-                "schema": {
-                  "format": "uri",
-                  "type": "string"
-                }
-              }
-            }
           }
         }
       }
@@ -1201,152 +1201,340 @@
         "type": "object",
         "properties": {
           "market": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           },
           "shopNumber": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           },
           "productNumber": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           },
           "unitPrice": {
             "type": "string",
             "pattern": "^(0|[1-9]\\d{0,9})(\\.\\d{1,2})?$"
           },
           "sizes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
             "minItems": 1,
             "maxItems": 50,
-            "uniqueItems": true
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
           },
           "colors": {
+            "minItems": 1,
+            "maxItems": 50,
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
                 "name": {
-                  "type": "string"
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
                 },
                 "hex": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "pattern": "^#[0-9a-fA-F]{6}$"
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^#[0-9a-fA-F]{6}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
                 "name"
-              ]
-            },
-            "minItems": 1,
-            "maxItems": 50
+              ],
+              "additionalProperties": false
+            }
           },
           "moq": {
+            "default": 1,
             "type": "integer",
             "minimum": 1,
-            "maximum": 100000,
-            "default": 1
+            "maximum": 100000
           },
           "leadTime": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "memo": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "active": {
-            "type": "boolean",
-            "default": true
+            "default": true,
+            "type": "boolean"
+          },
+          "accountId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "productName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "1688",
+              "market",
+              "taobao"
+            ]
+          },
+          "productUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "saleUnit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "boxQuantity": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 1000000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "soldOut": {
+            "type": "boolean"
+          },
+          "shopMemo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "optionGroups": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "values": {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "values"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
-          "market",
-          "shopNumber",
           "productNumber",
           "unitPrice",
           "sizes",
           "colors"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "anyOf": [
+          {
+            "required": [
+              "market",
+              "shopNumber"
+            ]
+          },
+          {
+            "required": [
+              "source",
+              "productUrl"
+            ],
+            "properties": {
+              "source": {
+                "enum": [
+                  "1688",
+                  "taobao"
+                ]
+              },
+              "productUrl": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          }
+        ]
       },
       "ProductPatch": {
         "type": "object",
         "properties": {
           "market": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           },
           "shopNumber": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           },
           "productNumber": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           },
           "unitPrice": {
             "type": "string",
             "pattern": "^(0|[1-9]\\d{0,9})(\\.\\d{1,2})?$"
           },
           "sizes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
             "minItems": 1,
             "maxItems": 50,
-            "uniqueItems": true
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
           },
           "colors": {
+            "minItems": 1,
+            "maxItems": 50,
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
                 "name": {
-                  "type": "string"
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
                 },
                 "hex": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "pattern": "^#[0-9a-fA-F]{6}$"
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^#[0-9a-fA-F]{6}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
                 "name"
-              ]
-            },
-            "minItems": 1,
-            "maxItems": 50
+              ],
+              "additionalProperties": false
+            }
           },
           "moq": {
+            "default": 1,
             "type": "integer",
             "minimum": 1,
-            "maximum": 100000,
-            "default": 1
+            "maximum": 100000
           },
           "leadTime": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "memo": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "active": {
-            "type": "boolean",
-            "default": true
+            "default": true,
+            "type": "boolean"
           },
           "imageIds": {
             "type": "array",
@@ -1356,6 +1544,122 @@
             },
             "maxItems": 10,
             "uniqueItems": true
+          },
+          "accountId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "productName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "1688",
+              "market",
+              "taobao"
+            ]
+          },
+          "productUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "saleUnit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "boxQuantity": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 1000000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "soldOut": {
+            "type": "boolean"
+          },
+          "shopMemo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "optionGroups": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "values": {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "values"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [],
@@ -1387,6 +1691,12 @@
           },
           "active": {
             "type": "boolean"
+          },
+          "options": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -1429,34 +1739,54 @@
             "format": "uuid"
           },
           "market": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           },
           "shopNumber": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           },
           "productNumber": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           },
           "unitPrice": {
             "type": "string",
             "pattern": "^(0|[1-9]\\d{0,9})(\\.\\d{1,2})?$"
           },
           "moq": {
-            "type": "integer"
+            "default": 1,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100000
           },
           "leadTime": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "memo": {
-            "type": [
-              "string",
-              "null"
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "active": {
+            "default": true,
             "type": "boolean"
           },
           "createdBy": {
@@ -1484,6 +1814,162 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Image"
+            }
+          },
+          "accountId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "productName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "1688",
+              "market",
+              "taobao"
+            ]
+          },
+          "productUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "saleUnit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "boxQuantity": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 1000000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "soldOut": {
+            "type": "boolean"
+          },
+          "shopMemo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "optionGroups": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "values": {
+                  "minItems": 1,
+                  "maxItems": 50,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                }
+              },
+              "required": [
+                "name",
+                "values"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "sizes": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "colors": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "hex": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^#[0-9a-fA-F]{6}$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
             }
           }
         },
@@ -1663,6 +2149,13 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "workflow": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "진행 상태와 단계, 버전 및 진행률"
           }
         },
         "required": []

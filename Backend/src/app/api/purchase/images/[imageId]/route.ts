@@ -8,7 +8,7 @@ import { jsonError } from "@/lib/http";
 export async function GET(req: NextRequest, ctx: { params: Promise<{ imageId: string }> }) {
   try {
     const auth = await purchaseAuth(req);
-    const row = await imageRecord(z.uuid().parse((await ctx.params).imageId), ["ADMIN", "SUPER_ADMIN"].includes(auth.accountRole));
+    const row = await imageRecord(z.uuid().parse((await ctx.params).imageId), ["ADMIN", "SUPER_ADMIN"].includes(auth.accountRole),auth.accountId);
     const url = await signedFileUrl(row.objectKey);
     if (url) return new Response(null, { status: 302, headers: { Location: url, "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
     return new Response(new Uint8Array(await readObject(row)), {

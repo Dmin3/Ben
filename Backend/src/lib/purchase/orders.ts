@@ -1,4 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
+import { workOrders } from "@/db/schema";
+import { progress } from "@/lib/orders/workflow";
+import { recordPurchase } from "@/lib/orders/intake";
 import { and, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { depositTransactions as ledger, purchaseOrders as orders, purchaseOrderItems as orderItems, purchaseCartItems as cartItems } from "@/db/schema";
@@ -25,10 +28,11 @@ export async function placeOrder(auth: AuthContext, input: OrderInput) {
     // Stable lock order avoids deadlocks with concurrent product changes.
     for (const id of [...new Set(initial.map(r => r.product.id))].sort()) await lockProduct(tx, id);
     const selected = (await cartRows(auth, tx)).filter(row => input.cartItemIds.includes(row.id));
+    if(selected.length!==initial.length) throw new AppError(409,"PRODUCT_UNAVAILABLE","상품을 다시 확인해 주세요.");
     const quantities = new Map<string, number>();
     let total = BigInt(0);
     for (const row of selected) {
-      if (!row.product.active || !row.variant.active) throw new AppError(409, "PRODUCT_UNAVAILABLE", "판매 중지된 상품 또는 옵션이 있습니다.");
+      if (row.product.soldOut || !row.product.active || !row.variant.active) throw new AppError(409, "PRODUCT_UNAVAILABLE", "판매 중지된 상품 또는 옵션이 있습니다.");
       quantities.set(row.product.id, (quantities.get(row.product.id) ?? 0) + row.quantity);
       total += cents(row.product.unitPrice) * BigInt(row.quantity);
     }
@@ -41,17 +45,28 @@ export async function placeOrder(auth: AuthContext, input: OrderInput) {
       total: decimal(total), shippingMethod: input.shippingMethod, requestKey: input.requestKey, requestHash }).returning();
     await tx.insert(orderItems).values(selected.map(row => ({ orderId: order.id, productId: row.product.id, variantId: row.variant.id,
       quantity: row.quantity, amount: decimal(cents(row.product.unitPrice) * BigInt(row.quantity)), note: row.note,
-      snapshot: { market: row.product.market, shopNumber: row.product.shopNumber, productNumber: row.product.productNumber,
+      snapshot: { options:row.variant.options,saleUnit:row.product.saleUnit,boxQuantity:row.product.boxQuantity,productName:row.product.productName, market: row.product.market, shopNumber: row.product.shopNumber, productNumber: row.product.productNumber,
         color: row.variant.color, size: row.variant.size, colorHex: row.variant.colorHex, unitPrice: row.product.unitPrice,
         leadTime: row.product.leadTime, memo: row.product.memo } })));
     await tx.insert(ledger).values({ accountId: auth.accountId, createdBy: auth.userId, amount: decimal(-total),
       description: "사입 상품 주문", orderCode: order.orderCode, occurredOn: new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date()),
       requestKey: randomUUID() });
     await tx.delete(cartItems).where(inArray(cartItems.id, selected.map(row => row.id)));
+    await recordPurchase(tx, order);
     return order;
   });
 }
 
+async function withProgress<T extends {id:string}>(items:T[]){
+  if(!items.length) return [];
+  const workflows=await getDb().select({id:workOrders.id,kind:workOrders.kind,stage:workOrders.stage,status:workOrders.status,version:workOrders.version})
+    .from(workOrders).where(inArray(workOrders.purchaseId,items.map(i=>i.id)));
+  const lookup=new Map(workflows.map(row=>[row.id,row]));
+  return items.map(item=>{
+    const row=lookup.get(item.id);
+    return {...item,workflow:row?{...row,...progress(row)}:null};
+  });
+}
 export async function listOrders(query: ListQuery, accountId?: string) {
   const where = accountId ? eq(orders.accountId, accountId) : undefined;
   const [items, totals] = await Promise.all([
@@ -60,7 +75,7 @@ export async function listOrders(query: ListQuery, accountId?: string) {
       .where(where).orderBy(desc(orders.createdAt), desc(orders.id)).limit(query.pageSize).offset((query.page - 1) * query.pageSize),
     getDb().select({ total: count() }).from(orders).where(where),
   ]);
-  return { items, total: totals[0].total, page: query.page, pageSize: query.pageSize };
+  return { items:await withProgress(items), total: totals[0].total, page: query.page, pageSize: query.pageSize };
 }
 export async function orderDetail(id: string, accountId?: string) {
   const [order] = await getDb().select().from(orders).where(and(eq(orders.id, id), accountId ? eq(orders.accountId, accountId) : undefined));
@@ -68,5 +83,5 @@ export async function orderDetail(id: string, accountId?: string) {
   const items = await getDb().select().from(orderItems).where(eq(orderItems.orderId, id));
   const { requestHash: _hash, ...result } = order;
   void _hash;
-  return { ...result, currency: "CNY", shippingFeeStatus: "NOT_CALCULATED", items };
+  return { ...(await withProgress([result]))[0], currency: "CNY", shippingFeeStatus: "NOT_CALCULATED", items };
 }

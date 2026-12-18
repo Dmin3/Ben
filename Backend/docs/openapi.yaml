@@ -29,6 +29,38 @@ tags:
     description: 고객사별 거래 공장 조회와 메모 관리
 
 paths:
+  /api/orders:
+    $ref: './orders-openapi.json#/paths/~1api~1orders'
+  /api/orders/{id}:
+    $ref: './orders-openapi.json#/paths/~1api~1orders~1{id}'
+  /api/orders/{id}/files/{fileId}:
+    $ref: './orders-openapi.json#/paths/~1api~1orders~1{id}~1files~1{fileId}'
+  /api/oem/products:
+    $ref: './orders-openapi.json#/paths/~1api~1oem~1products'
+  /api/oem/products/{id}:
+    $ref: './orders-openapi.json#/paths/~1api~1oem~1products~1{id}'
+  /api/oem/products/{id}/photos/{fileId}:
+    $ref: './orders-openapi.json#/paths/~1api~1oem~1products~1{id}~1photos~1{fileId}'
+  /api/orders/{id}/reply:
+    $ref: './orders-openapi.json#/paths/~1api~1orders~1{id}~1reply'
+  /api/orders/{id}/files:
+    $ref: './orders-openapi.json#/paths/~1api~1orders~1{id}~1files'
+  /api/admin/orders:
+    $ref: './orders-openapi.json#/paths/~1api~1admin~1orders'
+  /api/admin/orders/{id}:
+    $ref: './orders-openapi.json#/paths/~1api~1admin~1orders~1{id}'
+  /api/admin/orders/{id}/files/{fileId}:
+    $ref: './orders-openapi.json#/paths/~1api~1admin~1orders~1{id}~1files~1{fileId}'
+  /api/admin/oem/products:
+    $ref: './orders-openapi.json#/paths/~1api~1admin~1oem~1products'
+  /api/admin/oem/products/{id}:
+    $ref: './orders-openapi.json#/paths/~1api~1admin~1oem~1products~1{id}'
+  /api/admin/oem/products/{id}/photos/{fileId}:
+    $ref: './orders-openapi.json#/paths/~1api~1admin~1oem~1products~1{id}~1photos~1{fileId}'
+  /api/admin/orders/{id}/actions:
+    $ref: './orders-openapi.json#/paths/~1api~1admin~1orders~1{id}~1actions'
+  /api/admin/oem/products/{id}/photos:
+    $ref: './orders-openapi.json#/paths/~1api~1admin~1oem~1products~1{id}~1photos'
   # BEGIN OPERATIONS
   /api/admin/factories:
     $ref: './operations-openapi.json#/paths/~1api~1admin~1factories'
@@ -382,8 +414,8 @@ paths:
   /api/auth/main/login:
     post:
       tags: [Main Auth]
-      summary: 메인계정 자체 로그인
-      description: 메인계정은 고객사 코드 없이 이메일과 비밀번호로 로그인합니다.
+      summary: 이메일·비밀번호 공통 로그인
+      description: 관리자·고객 메인·직원(SUB)이 고객사 코드 없이 이메일과 비밀번호로 로그인합니다. 경로명 main은 호환을 위해 유지합니다. 응답과 JWT의 memberType/role은 실제 소속 권한이며 SUB를 MAIN으로 바꾸지 않습니다. 동일 자격 증명으로 로그인 가능한 소속이 여러 개면 MULTIPLE_MEMBERSHIPS(409)로 거절합니다.
       operationId: loginMainAccount
       requestBody:
         required: true
@@ -407,13 +439,14 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "500": { $ref: "#/components/responses/InternalError" }
 
   /api/auth/sub/login:
     post:
       tags: [Sub Auth]
       summary: 서브계정 자체 로그인
-      description: 고객사 코드, 고객사 내부 로그인 ID와 비밀번호가 필요합니다.
+      description: 기존 클라이언트 호환용 로그인입니다. 현재 웹은 /api/auth/main/login에 이메일과 비밀번호만 전달합니다. 이 경로를 사용하는 기존 클라이언트는 고객사 코드와 내부 로그인 ID가 필요합니다.
       operationId: loginSubAccount
       requestBody:
         required: true

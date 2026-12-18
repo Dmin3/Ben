@@ -4,6 +4,16 @@ import { accounts, users } from "./schema";
 
 export const purchaseProducts = pgTable("purchase_products", {
   id: uuid("id").primaryKey().defaultRandom(),
+  accountId: uuid("account_id").references(()=>accounts.id),
+  category: text("category"),
+  productName: text("product_name"),
+  source: text("source").notNull().default("market"),
+  productUrl: text("product_url"),
+  saleUnit: text("sale_unit").notNull().default("pcs"),
+  boxQuantity: integer("box_quantity"),
+  soldOut: boolean("sold_out").notNull().default(false),
+  shopMemo: text("shop_memo"),
+  optionGroups: jsonb("option_groups").$type<{name:string;values:string[]}[]>().notNull().default([]),
   market: text("market").notNull(),
   shopNumber: text("shop_number").notNull(),
   productNumber: text("product_number").notNull(),
@@ -15,17 +25,19 @@ export const purchaseProducts = pgTable("purchase_products", {
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-}, t => [uniqueIndex("purchase_product_identity").on(t.market, t.shopNumber, t.productNumber),
+}, t => [uniqueIndex("purchase_identity_v2").on(sql`coalesce(${t.accountId}::text, 'global')`,t.market, t.shopNumber, t.productNumber,sql`md5(coalesce(${t.productUrl}, ''))`),
   check("purchase_price_positive", sql`${t.unitPrice} > 0`), check("purchase_moq_positive", sql`${t.moq} > 0`)]);
 
 export const purchaseVariants = pgTable("purchase_product_variants", {
   id: uuid("id").primaryKey().defaultRandom(),
   productId: uuid("product_id").notNull().references(() => purchaseProducts.id),
   color: text("color").notNull(),
+  options: jsonb("options").$type<Record<string,string>>().notNull().default({}),
+  optionKey: text("option_key").notNull().default(""),
   colorHex: text("color_hex"),
   size: text("size").notNull(),
   active: boolean("active").notNull().default(true),
-}, t => [uniqueIndex("purchase_variant_identity").on(t.productId, t.color, t.size)]);
+}, t => [uniqueIndex("purchase_variant_v2").on(t.productId, t.color, t.size,t.optionKey)]);
 
 export const purchaseImages = pgTable("purchase_product_images", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -66,6 +78,7 @@ export const purchaseOrders = pgTable("purchase_orders", {
 
 export type PurchaseSnapshot = {
   market: string; shopNumber: string; productNumber: string;
+  options?: Record<string,string>; saleUnit?:string; boxQuantity?:number|null; productName?:string|null;
   color: string; size: string; colorHex: string | null; unitPrice: string;
   leadTime: string | null; memo: string | null;
 };

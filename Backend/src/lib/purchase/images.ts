@@ -2,7 +2,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { purchaseImages as images, purchaseProducts as products } from "@/db/schema";
 import { AppError } from "@/lib/http";
-import { lockProduct } from "./products";
+import { audience, lockProduct } from "./products";
 import { cleanupObject, readObject, storeObject } from "@/lib/storage/objects";
 
 export function imageType(data: Buffer) {
@@ -37,9 +37,9 @@ export async function deleteImage(productId: string, id: string) {
   });
   if (objectKey) await cleanupObject(objectKey);
 }
-export async function imageRecord(id: string, admin: boolean) {
+export async function imageRecord(id: string, admin: boolean,accountId?:string) {
   const [row] = await getDb().select({ objectKey: images.objectKey, contentBase64: images.contentBase64, contentType: images.contentType }).from(images)
-    .innerJoin(products, eq(products.id, images.productId)).where(and(eq(images.id, id), admin ? undefined : eq(products.active, true)));
+    .innerJoin(products, eq(products.id, images.productId)).where(and(eq(images.id, id), admin ? undefined : and(eq(products.active,true),audience(accountId))));
   if (!row) throw new AppError(404, "IMAGE_NOT_FOUND", "사진이 없습니다.");
   return row;
 }
