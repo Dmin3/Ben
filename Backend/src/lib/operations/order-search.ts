@@ -1,4 +1,5 @@
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { payloads } from "@/lib/orders/details";
 import { getDb } from "@/db/client";
 import {
   workOrders as orders,
@@ -24,6 +25,7 @@ export async function searchCommerce(q: string, customerId?: string) {
         customerName: accounts.name,
       })
       .from(orders)
+      .innerJoin(payloads, eq(payloads.orderId, orders.id))
       .innerJoin(accounts, eq(accounts.id, orders.accountId))
       .where(
         and(
@@ -32,7 +34,7 @@ export async function searchCommerce(q: string, customerId?: string) {
             ilike(orders.orderCode, pattern),
             ilike(orders.productName, pattern),
             ilike(accounts.name, pattern),
-            sql`${orders.details}->>'internalCode' ilike ${pattern}`,
+            ilike(payloads.internalCode, pattern),
             sql`exists(select 1 from purchase_order_items i where i.order_id=${orders.purchaseId}
           and (i.snapshot->>'productNumber' ilike ${pattern} or i.snapshot->>'productName' ilike ${pattern}))`,
           ),

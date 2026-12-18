@@ -127,6 +127,13 @@
       "when": 1797554737987,
       "tag": "0017_order_dashboard",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797564561947,
+      "tag": "0018_split_order_details",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { payloads } from "@/lib/orders/details";
 import { getDb } from "@/db/client";
 import { workOrders as orders } from "@/db/schema";
 import { progress, stages, type Order } from "@/lib/orders/workflow";
@@ -34,15 +35,16 @@ export async function customerHome(accountId: string, balance: string) {
       quoteCny: orders.quoteCny,
       qcRequested: orders.qcRequested,
       shipDate: orders.shipDate,
-      dueDate: sql<string | null>`${orders.details}->>'dueDate'`,
-      factory: sql<string | null>`${orders.details}->>'factory'`,
+      dueDate: payloads.dueDate,
+      factory: payloads.factory,
       quantity: sql<number | null>`case when ${orders.kind}='purchase' then
       (select sum(quantity) from purchase_order_items where order_id=${orders.purchaseId})
-      else (select sum((v->>'qty')::int) from jsonb_array_elements(${orders.details}->'quantities') v) end`.mapWith(
+      else (select sum((v->>'qty')::int) from jsonb_array_elements(${payloads.quantities}) v) end`.mapWith(
         Number,
       ),
     })
     .from(orders)
+    .innerJoin(payloads, eq(payloads.orderId, orders.id))
     .where(and(eq(orders.accountId, accountId), inArray(orders.status, ["pending", "needs_info", "active"])))
     .orderBy(desc(orders.updatedAt), desc(orders.id));
   const stepCounts = emptySteps(),
@@ -162,10 +164,10 @@ export async function adminHome() {
       with past as (select distinct on(order_id) order_id,status,stage,ship_date from order_events
         where created_at<(${today}::date::timestamp at time zone 'Asia/Seoul') order by order_id,version desc),
       snapshots as (
-        select 'today' period,kind,stage,ship_date,details->>'dueDate' due,${today}::date as snapshot_day from work_orders where status='active'
-        union all select 'previous',w.kind,p.stage,p.ship_date,w.details->>'dueDate',${today}::date-1
-        from past p join work_orders w on w.id=p.order_id where p.status='active')
-      select period,kind,stage,count(*)::int n,count(*) filter(where due<to_char(snapshot_day,'YYYY-MM-DD'))::int late,
+        select 'today' period,kind,stage,ship_date,d.due_date due,${today}::date as snapshot_day from work_orders w join order_detail_payloads d on w.id=d.order_id where status='active'
+        union all select 'previous',w.kind,p.stage,p.ship_date,d.due_date,${today}::date-1
+        from past p join work_orders w on w.id=p.order_id join order_detail_payloads d on d.order_id=w.id where p.status='active')
+      select period,kind,stage,count(*)::int n,count(*) filter(where due<snapshot_day)::int late,
         count(*) filter(where ship_date=snapshot_day and stage not in ('customs','delivery'))::int shipping
       from snapshots group by period,kind,stage`),
     db.execute(sql`select w.id,w.order_code as "orderCode",a.name customer,w.created_at as "at",count(*) over()::int n
@@ -175,8 +177,8 @@ export async function adminHome() {
       order by max(d.created_at) desc,account_id limit 10`),
     db.execute(sql`select w.id,w.order_code as "orderCode",w.product_name title,a.name meta,w.updated_at as "at",
       case when w.status='pending' then 'new' when w.status='needs_info' or w.qc_requested then 'missing' else 'delay' end as type
-      from work_orders w join accounts a on a.id=w.account_id where w.status in ('pending','needs_info')
-      or (w.status='active' and (w.qc_requested or w.details->>'dueDate'<${today}))
+      from work_orders w join accounts a on a.id=w.account_id join order_detail_payloads d on d.order_id=w.id where w.status in ('pending','needs_info')
+      or (w.status='active' and (w.qc_requested or d.due_date<${today}))
       order by w.updated_at desc,w.id limit 10`),
     trading(today),
   ]);

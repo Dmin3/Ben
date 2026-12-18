@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { workOrders } from "@/db/schema";
+import { activities,workOrders } from "@/db/schema";
 import { users, accounts, accountMembers, depositTransactions as ledger, purchaseProducts, purchaseVariants, purchaseImages, purchaseCarts, purchaseOrders, purchaseOrderItems } from "@/db/schema";
 import type { AuthContext } from "@/lib/auth/types";
 import { issueTokenPair } from "@/lib/auth/jwt";
@@ -58,6 +58,7 @@ describe.skipIf(process.env.BEN_PURCHASE_DB_TEST !== "1")("purchase database int
       await db.delete(purchaseProducts).where(inArray(purchaseProducts.id, productIds));
     }
     await db.delete(accountMembers).where(inArray(accountMembers.accountId, accountIds));
+    await db.delete(activities).where(inArray(activities.actorUserId,userIds));
     await db.delete(accounts).where(inArray(accounts.id, accountIds));
     await db.delete(users).where(inArray(users.id, userIds));
     userIds.length = accountIds.length = productIds.length = 0;
@@ -193,6 +194,12 @@ describe.skipIf(process.env.BEN_PURCHASE_DB_TEST !== "1")("purchase database int
     const orderResponse = await request("/api/purchase/orders", st, "POST", { requestKey: randomUUID(), cartItemIds: [row.id], expectedTotal: "70", shippingMethod: "SEA" });
     expect(orderResponse.status).toBe(201);
     const order = await orderResponse.json();
+    const action="/api/admin/orders/"+order.id+"/actions";
+    for(const [version,cmd] of ["reject","restore"].entries()){
+      const result=await request(action,at,"POST",{version,action:cmd,message:"test"});
+      expect(await result.json()).toMatchObject({stage:"order",status:version?"active":"rejected",details:{shipping:"SEA",totalCny:"70.00"}});
+      expect(await balance()).toBe("30.00");
+    }
     expect((await request("/api/purchase/orders/" + order.id, ot)).status).toBe(404);
     expect((await request("/api/admin/purchase/orders/" + order.id, at)).status).toBe(200);
     expect(await balance()).toBe("30.00");
