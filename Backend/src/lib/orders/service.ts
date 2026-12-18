@@ -1,0 +1,160 @@
+import { and, asc, count, desc, eq, ilike, inArray, or, lte } from "drizzle-orm";
+import type { NextRequest } from "next/server";
+import type { z } from "zod";
+import { getDb } from "@/db/client";
+import {
+  oemProducts,
+  accounts,
+  factories,
+  orderEvents,
+  orderFiles,
+  users,
+  workOrders as orders,
+} from "@/db/schema";
+import { requireAuth } from "@/lib/auth/request-auth";
+import type { AuthContext } from "@/lib/auth/types";
+import { AppError } from "@/lib/http";
+import { notifyReply } from "@/lib/operations/order-alerts";
+import { audit } from "@/lib/operations/audit";
+import { like, lockOperator, offset } from "@/lib/operations/core";
+import { orderDetail } from "@/lib/purchase/orders";
+import { present } from "./intake";
+import { filters, transition, type Command } from "./workflow";
+
+export async function customer(req: NextRequest) {
+  const actor = await requireAuth(req);
+  if (!["MAIN", "SUB"].includes(actor.accountRole))
+    throw new AppError(403, "CUSTOMER_REQUIRED", "고객 전용 기능입니다.");
+  return actor;
+}
+export function scope(id: string, accountId?: string) {
+  return and(eq(orders.id, id), accountId ? eq(orders.accountId, accountId) : undefined);
+}
+export const missing = () => new AppError(404, "ORDER_NOT_FOUND", "주문을 찾을 수 없습니다.");
+export async function list(q: z.output<typeof filters>, customerId?: string) {
+  const accountId = customerId ?? q.accountId;
+  const where = and(
+    accountId ? eq(orders.accountId, accountId) : undefined,
+    q.kind ? eq(orders.kind, q.kind) : undefined,
+    q.stage ? eq(orders.stage, q.stage) : undefined,
+    q.status ? eq(orders.status, q.status) : undefined,
+    q.managerId ? or(eq(orders.managerId, q.managerId), eq(orders.assistantId, q.managerId)) : undefined,
+    q.q
+      ? or(
+          ilike(orders.orderCode, like(q.q)),
+          ilike(orders.productName, like(q.q)),
+          ilike(accounts.name, like(q.q)),
+        )
+      : undefined,
+  );
+  const db = getDb();
+  const join = eq(accounts.id, orders.accountId);
+  const [rows, [total]] = await Promise.all([
+    db
+      .select({ order: orders, customerName: accounts.name })
+      .from(orders)
+      .innerJoin(accounts, join)
+      .where(where)
+      .orderBy(desc(orders.createdAt), desc(orders.id))
+      .limit(q.pageSize)
+      .offset(offset(q)),
+    db.select({ n: count() }).from(orders).innerJoin(accounts, join).where(where),
+  ]);
+  return {
+    items: rows.map(({ order, customerName }) => ({ ...present(order, !customerId), customerName })),
+    total: total.n,
+    page: q.page,
+    pageSize: q.pageSize,
+  };
+}
+export async function detail(id: string, accountId?: string) {
+  const db = getDb();
+  const [row] = await db.select().from(orders).where(scope(id, accountId));
+  if (!row) throw missing();
+  const [history, files, purchase] = await Promise.all([
+    db
+      .select()
+      .from(orderEvents)
+      .where(and(eq(orderEvents.orderId, id), lte(orderEvents.version, row.version)))
+      .orderBy(asc(orderEvents.version)),
+    db
+      .select({ id: orderFiles.id, name: orderFiles.name, type: orderFiles.type })
+      .from(orderFiles)
+      .where(eq(orderFiles.orderId, id)),
+    row.purchaseId ? orderDetail(row.purchaseId, row.accountId) : null,
+  ]);
+  return {
+    ...present(row, !accountId),
+    purchase,
+    files,
+    history: history.map((e) => ({ ...e, actorId: accountId ? undefined : e.actorId })),
+  };
+}
+export async function change(actor: AuthContext, id: string, cmd: Command) {
+  const customerReply = cmd.action === "reply";
+  return getDb().transaction(async (tx) => {
+    if (!customerReply) await lockOperator(tx, actor);
+    const [row] = await tx
+      .select()
+      .from(orders)
+      .where(scope(id, customerReply ? actor.accountId : undefined))
+      .for("update");
+    if (!row) throw missing();
+    const updates = transition(row, cmd);
+    if ("managerId" in cmd) {
+      const ids = cmd.assistantId ? [cmd.managerId, cmd.assistantId] : [cmd.managerId];
+      const staff = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(
+          and(
+            inArray(users.id, ids),
+            inArray(users.systemRole, ["BEN_ADMIN", "SUPER_ADMIN"]),
+            eq(users.status, "ACTIVE"),
+          ),
+        );
+      if (staff.length !== ids.length)
+        throw new AppError(400, "INVALID_MANAGER", "활성 운영자만 배정 가능합니다.");
+      if (cmd.factoryId) {
+        const [factory] = await tx
+          .select({ id: factories.id })
+          .from(factories)
+          .where(and(eq(factories.id, cmd.factoryId), eq(factories.status, "ACTIVE")));
+        if (!factory) throw new AppError(400, "INVALID_FACTORY", "공장 정보를 확인해 주세요.");
+      }
+    }
+    if (cmd.action === "approve" && row.kind === "production" && !row.oemProductId) {
+      const [product] = await tx
+        .insert(oemProducts)
+        .values({
+          accountId: row.accountId,
+          name: row.productName,
+          category: (row.details as { category: string }).category,
+          origin: "first",
+          factoryId: cmd.factoryId === undefined ? row.factoryId : cmd.factoryId,
+        })
+        .returning();
+      updates.oemProductId = product.id;
+    }
+    const [saved] = await tx
+      .update(orders)
+      .set({ ...updates, version: row.version + 1, updatedAt: new Date() })
+      .where(eq(orders.id, id))
+      .returning();
+    const message = "message" in cmd ? cmd.message : undefined;
+    await tx.insert(orderEvents).values({
+      orderId: id,
+      actorId: actor.userId,
+      action: cmd.action,
+      stage: saved.stage,
+      status: saved.status,
+      version: saved.version,
+      shipDate: saved.shipDate,
+      qcRequested: saved.qcRequested,
+      message,
+    });
+    if (customerReply) await notifyReply(tx, saved);
+    else await audit(tx, actor.userId, "ORDER", cmd.action, id, message, updates, row.accountId);
+    return present(saved, !customerReply);
+  });
+}

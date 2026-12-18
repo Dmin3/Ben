@@ -2,6 +2,7 @@ import { randomUUID, createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { orderFiles, workOrders } from "@/db/schema";
 import { activities, notices, financeDocuments, factories, accountMembers, accounts, users, localCredentials, factoryFiles, depositRequests, depositTransactions, depositAlerts, operatorNotifications } from "@/db/schema";
 import { issueTokenPair } from "@/lib/auth/jwt";
 import { createSession, revokeMemberSessions, sessionExists } from "@/lib/auth/session-store";
@@ -76,6 +77,11 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
         if (userIds.length)
             await db().delete(activities).where(inArray(activities.actorUserId, userIds));
         if (accountIds.length) {
+            const ids=db().select({id:workOrders.id}).from(workOrders).where(inArray(workOrders.accountId,accountIds));
+            await db().delete(operatorNotifications).where(inArray(operatorNotifications.resourceId,ids));
+            const attachments = await db().select({key:orderFiles.objectKey}).from(orderFiles)
+                .innerJoin(workOrders,eq(orderFiles.orderId,workOrders.id)).where(inArray(workOrders.accountId,accountIds));
+            for(const file of attachments) await cleanupObject(file.key);
             const requests = await db().select({ id: depositRequests.id }).from(depositRequests).where(inArray(depositRequests.accountId, accountIds));
             if (requests.length)
                 await db().delete(operatorNotifications).where(inArray(operatorNotifications.resourceId, requests.map(r => r.id)));
@@ -92,6 +98,159 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
         for (const list of [userIds, accountIds, memberIds, factoryIds, noticeIds, financeIds, redisKeys])
             list.length = 0;
     }, 30000);
+    it("aggregates orders, scheduled shipping, spending and tenant-scoped notifications",async()=>{
+        const name=randomUUID();
+        const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Seoul"}).format(new Date());
+        const before=await json("/api/admin/dashboard",admin);
+        const row=await json("/api/orders",owner,"POST",{kind:"logistics",requestKey:randomUUID(),supplier:"mall",
+          productName:name,shipping:"sea",destination:"Seoul",dueDate:"2000-01-01"});
+        const actions="/api/admin/orders/"+row.id+"/actions";
+        const reply="/api/orders/"+row.id+"/reply";
+        expect((await json("/api/search?q="+name,sub)).orders[0].id).toBe(row.id);
+        expect((await json("/api/search?q="+name,other)).orders).toEqual([]);
+        expect((await json("/api/admin/search?q="+name,admin)).orders[0].id).toBe(row.id);
+        await json(actions,admin,"POST",{version:0,action:"request_info",message:"tracking?"});
+        expect((await json("/api/dashboard",sub)).todos[0].type).toBe("info");
+        const alert=(await json("/api/notifications",sub)).orders[0];
+        expect(alert).toMatchObject({source:"ORDER",read:false,orderId:row.id});
+        const read="/api/notifications/"+alert.id+"/read";
+        expect((await call(read,other,"POST",{source:"ORDER"})).status).toBe(404);
+        await json(read,sub,"POST",{source:"ORDER"});
+        expect((await json("/api/notifications",sub)).orders[0].read).toBe(true);
+        expect((await json("/api/notifications",owner)).orders[0].read).toBe(false);
+        await json(reply,sub,"POST",{version:1,message:"sent"});
+        expect((await json("/api/admin/notifications",root)).items[0]).toMatchObject({type:"ORDER_REPLY",resourceId:row.id});
+        await json(actions,admin,"POST",{version:2,action:"approve",managerId:admin.userId});
+        await json(actions,admin,"POST",{version:3,action:"schedule",shipDate:today});
+        await json(actions,admin,"POST",{version:4,action:"advance"});
+        await json(actions,admin,"POST",{version:5,action:"request_qc",message:"check"});
+        const home=await json("/api/dashboard",owner);
+        expect(home.stepCounts.logistics[1]).toBe(1);
+        expect(home.todos.map((t:{type:string})=>t.type)).toEqual(["qc","delay"]);
+        const after=await json("/api/admin/dashboard",admin);
+        expect(after.shipToday.value).toBe(before.shipToday.value+1);
+        expect(after.delayed.value).toBe(before.delayed.value+1);
+        expect(after.monthly).toHaveLength(12);
+        await json(reply,owner,"POST",{version:6,message:"ok"});
+        expect((await json("/api/admin/notifications",admin)).items).toHaveLength(2);
+        expect((await json("/api/admin/notifications",root)).items).toHaveLength(1);
+        const debit={accountId:owner.accountId,amount:"-87654321.21",description:"test",occurredOn:today,createdBy:admin.userId,requestKey:randomUUID()};
+        const [entry]=await db().insert(depositTransactions).values(debit).returning();
+        const spent=await json("/api/admin/dashboard",root);
+        expect(spent.topCustomers).toContainEqual(expect.objectContaining({id:owner.accountId,amount:"87654321.21"}));
+        expect((await json("/api/dashboard",sub)).todos).toContainEqual(expect.objectContaining({type:"deposit"}));
+        await db().insert(depositTransactions).values({...debit,amount:"87654321.21",requestKey:randomUUID(),reversalOf:entry.id});
+        const reversed=await json("/api/admin/dashboard",root);
+        expect(reversed.topCustomers).not.toContainEqual(expect.objectContaining({id:owner.accountId}));
+        const month=Number(today.slice(5,7))-1;
+        expect(Number(spent.monthly[month][1])-Number(reversed.monthly[month][1])).toBeCloseTo(87654321.21,2);
+    },60000);
+    it("scopes order review, handles retries and advances once under contention", async () => {
+        const input = {kind:"production",requestKey:randomUUID(),productName:"coat",shipping:"sea",destination:"Seoul",
+            category:"outer",process:"sample",dueDate:"2027-02-01",quantities:[{color:"black",size:"M",qty:10}]};
+        const order = await json("/api/orders",sub,"POST",input);
+        const path = "/api/orders/"+order.id;
+        const actions = "/api/admin/orders/"+order.id+"/actions";
+        expect(order).toMatchObject({stage:"sample",status:"pending",version:0});
+        expect((await json("/api/orders",sub,"POST",input)).id).toBe(order.id);
+        expect((await call("/api/orders",sub,"POST",{...input,productName:"other"})).status).toBe(409);
+        expect((await call(path,other)).status).toBe(404);
+        const form=new FormData();
+        form.set("file",new Blob(["%PDF-order-test"],{type:"application/pdf"}),"order.pdf");
+        const file=await json(path+"/files",sub,"POST",form);
+        expect((await call(path+"/files/"+file.id,other)).status).toBe(404);
+        expect(await (await call("/api/admin/orders/"+order.id+"/files/"+file.id,admin)).text()).toBe("%PDF-order-test");
+        expect((await json("/api/orders?accountId="+owner.accountId,other)).total).toBe(0);
+        expect((await call(actions,owner,"POST",{})).status).toBe(403);
+        await json(actions,admin,"POST",{version:0,action:"request_info",message:"color?"});
+        await json(path+"/reply",owner,"POST",{version:1,message:"black"});
+        const approve={version:2,action:"approve",managerId:admin.userId};
+        const results=await Promise.all([admin,root].map(a=>call(actions,a,"POST",approve)));
+        expect(results.map(r=>r.status).sort()).toEqual([200,409]);
+        expect(await json(actions,root,"POST",{version:3,action:"quote",quoteCny:"99.50"})).toMatchObject({stage:"mass",quoteCny:"99.50"});
+        for(let version=4;version<9;version++) await json(actions,admin,"POST",{action:"advance",version});
+        await json(actions,admin,"POST",{action:"complete",version:9});
+        const detail=await json(path,owner);
+        expect(detail).toMatchObject({progress:100,status:"completed"});
+        expect(detail.history).toHaveLength(11);
+        const oemPath="/api/oem/products/"+detail.oemProductId;
+        expect((await call(oemPath,owner)).status).toBe(404);
+        const adminPath="/api/admin/oem/products/"+detail.oemProductId;
+        await json(adminPath,admin,"PATCH",{quality:"A",qualityMemo:"private",visible:true,avgLeadDays:30});
+        const product=await json(oemPath,sub);
+        expect(product.history).toHaveLength(1);
+        expect(product).not.toHaveProperty("qualityMemo");
+        const photo=new FormData();
+        photo.set("file",new Blob([new Uint8Array([137,80,78,71,13,10,26,10])],{type:"image/png"}),"photo.png");
+        const image=await json(adminPath+"/photos",admin,"POST",photo);
+        try {
+            expect((await call(oemPath+"/photos/"+image.id,other)).status).toBe(404);
+            expect((await call(oemPath+"/photos/"+image.id,owner)).status).toBe(200);
+        } finally {
+            await json(adminPath+"/photos/"+image.id,admin,"DELETE");
+        }
+        expect((await call(oemPath,other)).status).toBe(404);
+        const reorder={...input,requestKey:randomUUID(),process:"reorder",oemProductId:product.id};
+        expect((await call("/api/orders",other,"POST",reorder)).status).toBe(404);
+        expect(detail).not.toHaveProperty("requestHash");
+        expect((await call(actions,admin,"POST",{version:10,action:"advance"})).status).toBe(409);
+        const logistics=await json("/api/orders",owner,"POST",{kind:"logistics",requestKey:randomUUID(),
+            productName:"shirts",supplier:"online",shipping:"air",destination:"Seoul"});
+        const logisticsPath="/api/admin/orders/"+logistics.id+"/actions";
+        expect(await json(logisticsPath,admin,"POST",{...approve,version:0})).toMatchObject({stage:"inbound"});
+        expect(await json(logisticsPath,admin,"POST",{version:1,action:"advance"})).toMatchObject({stage:"check"});
+        expect((await json("/api/admin/orders?accountId="+owner.accountId,root)).total).toBe(2);
+        const second=await json("/api/orders",owner,"POST",reorder);
+        const actionPath="/api/admin/orders/"+second.id+"/actions";
+        expect(await json(actionPath,admin,"POST",{version:0,action:"reject",message:"sample cancelled"})).toMatchObject({status:"rejected"});
+        expect((await call(actionPath,admin,"POST",{...approve,version:1})).status).toBe(409);
+        expect((await json("/api/deposit",owner)).summary.balance).toBe("0");
+    },60000);
+    it("logs employees in by email without a company code and preserves SUB permissions", async () => {
+        const password = "EmailMember!2026";
+        const passwordHash = await hashPassword(password);
+        await db().insert(localCredentials).values([
+            {memberId:sub.memberId,accountId:sub.accountId,loginId:"legacy-sub-id",passwordHash},
+            {memberId:owner.memberId,accountId:owner.accountId,loginId:owner.email,passwordHash},
+        ]);
+        const response=await call("/api/auth/main/login",undefined,"POST",{email:` ${sub.email.toUpperCase()} `,password});
+        expect(response.status).toBe(200);
+        expect(response.headers.get("set-cookie")).toContain("ben_access_token=");
+        const login=await response.json();
+        expect(login.account).toMatchObject({id:owner.accountId,memberType:"SUB",role:"MEMBER"});
+        const signedIn={...sub,accessToken:login.accessToken};
+        const me=await json("/api/auth/me",signedIn);
+        expect(me).toMatchObject({accountId:owner.accountId,memberType:"SUB",accountRole:"SUB",role:"MEMBER"});
+        expect((await call("/api/admin/staff",signedIn)).status).toBe(403);
+        expect((await call("/api/accounts/sub-users",signedIn)).status).toBe(403);
+        expect((await call("/api/deposit",signedIn)).status).toBe(200);
+        await call("/api/auth/logout",signedIn,"POST",{});
+        expect((await call("/api/auth/main/login",undefined,"POST",{email:sub.email,password:"wrong"})).status).toBe(401);
+        const main=await json("/api/auth/main/login",owner,"POST",{email:owner.email,password});
+        expect(main.account.memberType).toBe("MAIN");
+        await call("/api/auth/logout",{...owner,accessToken:main.accessToken},"POST",{});
+        await db().update(accountMembers).set({status:"DISABLED"}).where(eq(accountMembers.id,sub.memberId));
+        expect((await call("/api/auth/main/login",undefined,"POST",{email:sub.email,password})).status).toBe(403);
+        await db().update(accountMembers).set({status:"ACTIVE",authMethod:"SSO_ONLY"}).where(eq(accountMembers.id,sub.memberId));
+        expect((await call("/api/auth/main/login",undefined,"POST",{email:sub.email,password})).status).toBe(403);
+    },30000);
+    it("does not choose an arbitrary company when the same email/password matches multiple memberships", async () => {
+        const password="EmailMember!2026";
+        const passwordHash=await hashPassword(password);
+        const [second]=await db().insert(accountMembers).values({userId:sub.userId,accountId:other.accountId,type:"SUB",role:"MEMBER"}).returning();
+        memberIds.push(second.id);
+        await db().insert(localCredentials).values([
+            {memberId:sub.memberId,accountId:sub.accountId,loginId:"employee-a",passwordHash},
+            {memberId:second.id,accountId:other.accountId,loginId:"employee-b",passwordHash},
+        ]);
+        const response=await call("/api/auth/main/login",undefined,"POST",{email:sub.email,password});
+        expect(response.status).toBe(409);
+        expect((await response.json()).error.code).toBe("MULTIPLE_MEMBERSHIPS");
+        await db().update(accounts).set({active:false}).where(eq(accounts.id,other.accountId));
+        const login=await json("/api/auth/main/login",sub,"POST",{email:sub.email,password});
+        expect(login.account).toMatchObject({id:sub.accountId,memberType:"SUB"});
+        await call("/api/auth/logout",{...sub,accessToken:login.accessToken},"POST",{});
+    },30000);
     it("requires approval for every manual entry/reversal and posts concurrent approvals exactly once", async () => {
         const path = `/api/admin/accounts/${owner.accountId}/deposit/transactions`;
         const input = { amount: "100.10", description: "pending credit", occurredOn: "2026-12-06", requestKey: randomUUID() };

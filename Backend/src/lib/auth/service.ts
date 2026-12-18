@@ -153,10 +153,10 @@ export async function registerMainAccount(input: {
   return { ...session, accountCode };
 }
 
-export async function loginMainWithPassword(input: { email: string; password: string }) {
+export async function loginWithEmail(input: { email: string; password: string }) {
   const db = getDb();
   const email = input.email.trim().toLowerCase();
-  const [match] = await db
+  const candidates = await db
     .select({
       userId: users.id,
       userStatus: users.status,
@@ -164,6 +164,7 @@ export async function loginMainWithPassword(input: { email: string; password: st
       accountActive: accounts.active,
       memberId: accountMembers.id,
       memberStatus: accountMembers.status,
+      memberType: accountMembers.type,
       role: accountMembers.role,
       authMethod: accountMembers.authMethod,
       passwordHash: localCredentials.passwordHash,
@@ -172,12 +173,23 @@ export async function loginMainWithPassword(input: { email: string; password: st
     .innerJoin(accountMembers, eq(accountMembers.userId, users.id))
     .innerJoin(accounts, eq(accounts.id, accountMembers.accountId))
     .innerJoin(localCredentials, eq(localCredentials.memberId, accountMembers.id))
-    .where(and(eq(users.email, email), eq(accountMembers.type, "MAIN")))
-    .limit(1);
+    .where(eq(users.email, email));
 
-  if (!match || !(await verifyPassword(match.passwordHash, input.password))) {
+  // Email identifies the user; membership determines customer scope and privileges.
+  // Legacy data can contain several memberships. Never silently pick a customer.
+  const verified: typeof candidates = [];
+  for (const candidate of candidates) {
+    if (await verifyPassword(candidate.passwordHash, input.password)) verified.push(candidate);
+  }
+  if (!verified.length) {
     throw new AppError(401, "INVALID_CREDENTIALS", "로그인 정보가 올바르지 않습니다.");
   }
+  const available = verified.filter(candidate => candidate.userStatus === "ACTIVE" &&
+    candidate.memberStatus === "ACTIVE" && candidate.accountActive && candidate.authMethod !== "SSO_ONLY");
+  if (available.length > 1) {
+    throw new AppError(409, "MULTIPLE_MEMBERSHIPS", "로그인 가능한 소속이 여러 개입니다. 관리자에게 소속 확인을 요청해 주세요.");
+  }
+  const match = available[0] ?? verified[0];
   if (match.authMethod === "SSO_ONLY") {
     throw new AppError(403, "SSO_LOGIN_REQUIRED", "SSO 로그인을 사용해야 하는 계정입니다.");
   }
@@ -187,7 +199,7 @@ export async function loginMainWithPassword(input: { email: string; password: st
     userId: match.userId,
     accountId: match.accountId,
     memberId: match.memberId,
-    memberType: "MAIN",
+    memberType: match.memberType,
     role: match.role,
   }, match.passwordHash);
 }
@@ -247,7 +259,7 @@ export async function loginWithPassword(input: {
 }) {
   return input.accountCode
     ? loginSubWithPassword({ ...input, accountCode: input.accountCode })
-    : loginMainWithPassword({ email: input.loginId, password: input.password });
+    : loginWithEmail({ email: input.loginId, password: input.password });
 }
 
 async function findOAuthMembership(

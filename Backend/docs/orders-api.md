@@ -1,0 +1,47 @@
+# 주문 API
+Bearer JWT. 고객 MAIN/SUB는 본인 회사만, 관리자 ADMIN/SUPER_ADMIN은 전체 조회.
+- GET /api/orders, /api/admin/orders 목록 (page, pageSize, q, kind, stage, status, managerId, accountId). GET 같은 경로/{id} 상세 및 이력.
+- POST /api/orders 생산·물류 접수. 사입은 기존 POST /api/purchase/orders 결제 시 자동 접수.
+- POST /api/admin/orders/{id}/actions 담당자 배정, 보완 요청, 반려, 승인, 견적 입력 및 단계 진행.
+- POST /api/orders/{id}/reply 고객 보완 답변. 변경 요청에는 최신 version 필수. 충돌 시 409 후 상세 재조회.
+
+## 접수 예시
+POST /api/orders JSON. 새 주문마다 requestKey UUID를 생성한다. 같은 회사·종류·키로 같은 사용자가 동일 본문을 재시도하면 기존 주문을 반환한다. 성공은 200이다.
+
+```json
+{"kind":"production","requestKey":"749d4767-9259-4b9b-bdc2-f1a6598f3a08","productName":"코트","category":"outer","dueDate":"2027-02-01","process":"sample","quantities":[{"color":"검정","size":"M","qty":20}],"shipping":"sea","destination":"서울 물류센터"}
+```
+```json
+{"kind":"logistics","requestKey":"46d3f853-364d-45b5-a8d3-59836e225a42","productName":"셔츠","supplier":"온라인 도매몰","trackingNumber":"CN123","boxes":3,"shipping":"air","destination":"서울 물류센터"}
+```
+
+물류 발송처는 supplier 또는 기존 factory 문자열로 전달한다. shipping은 sea, air, express, recommend. files는 JSON에서 제외하고 접수 후 POST /api/orders/{id}/files에 multipart file 한 개씩 보낸다. pending, needs_info 상태에서 PDF/JPEG/PNG/WebP 각 10MiB, 주문당 10개까지 지원한다. GET /api/orders/{id}/files/{fileId} 또는 /api/admin/orders/{id}/files/{fileId}로 조회한다.
+
+## 단계와 상태
+|종류|순서|접수 후 처리|
+|---|---|---|
+|production|sample → mass → inbound → inspection → outbound → customs → delivery|샘플 검토 후 승인하면 mass. 이때 quoteStatus=pending, 견적 입력 후 quoted|
+|logistics|inbound → check → outbound → customs → delivery|고객 직접 발주 후 공급자가 창고로 발송. 승인 시 inbound 유지, 실물 입고 후 advance|
+|purchase|order → inbound → inspection → outbound → customs → delivery|기존 장바구니 주문 결제 시 active. 중복 결제·별도 승인 없음|
+
+목록은 items, total, page, pageSize. 상세에는 history, files, purchase(사입 원본 또는 null)가 추가된다. step은 0부터 시작하고 progress는 완료한 단계 수 기준 %다. 신규 검토는 pending 및 needs_info, 진행 보드는 active, 종료는 completed 또는 rejected로 필터링한다. 고객은 본인 회사만 조회한다.
+
+관리자 POST /api/admin/orders/{id}/actions 예시. 각 요청은 직전 응답의 version을 사용한다.
+- 보완 요청 `{"version":0,"action":"request_info","message":"색상 확인 요청"}` → needs_info. 고객 POST /api/orders/{id}/reply `{"version":1,"message":"검정"}` → pending.
+- 반려 reject는 message 필수이며 검토·보완 중에만 종결할 수 있다.
+- 승인 `{"version":2,"action":"approve","managerId":"운영자 UUID"}` → active. assistantId와 생산 factoryId는 선택이다. assign은 담당자만 재배정한다.
+- 양산 견적 `{"version":3,"action":"quote","quoteCny":"1500.00"}`. 금액은 수기 입력하며 자동 차감하지 않는다.
+- `{"version":4,"action":"advance"}`로 다음 단계 이동. 배송 단계에서 complete로 종료한다. 단계 건너뛰기·역행과 취소·환불은 지원하지 않는다. 견적 입력을 다음 단계의 필수 조건으로 두지 않았다.
+
+## 제작상품
+- 관리자 GET/POST /api/admin/oem/products, GET/PATCH /api/admin/oem/products/{id}. 필수 accountId, name, category. factoryId, unitPrice(CNY 문자열), moq, moqUnit(pcs/ea), avgLeadDays(수기), quality(A/B/C), qualityMemo, visible 지원. 등록 후 화주 변경 불가.
+- 첫 양산 승인 시 연결된 상품이 없으면 비공개로 자동 생성한다. POST /api/admin/oem/products/{id}/photos는 multipart file 이미지 1장, 최대 10장. GET/DELETE 같은 경로/{fileId}.
+- 고객 GET /api/oem/products, /api/oem/products/{id}, /api/oem/products/{id}/photos/{fileId}. 자사 공개 상품만 허용. 내부 품질·공장 ID 제외. history는 연결 주문, runs와 lastMadeAt은 배송 완료 기준 집계다.
+- 생산 재주문은 process=reorder 및 oemProductId를 전달해 기존 상품 이력을 이어간다. 상품 ID가 없으면 신규 상품으로 처리한다.
+- 전체 계약은 orders-openapi.json, 비로그인 차단 점검은 orders-auth.postman_collection.json 참고.
+
+## 홈 연동용 관리자 액션
+기존 POST /api/admin/orders/{id}/actions에서 아래 본문을 사용한다. 성공 시 version이 1 증가한다.
+- `{"action":"schedule","version":2,"shipDate":"2027-01-10"}`로 진행 중인 주문에 출고 예정일을 지정한다. null로 해제하며 통관·배송 이후는 변경할 수 없다.
+- `{"action":"request_qc","version":3,"message":"검품 결과 확인 부탁드립니다."}`는 inspection/check에서만 가능하다. 중복 요청은 409다. 고객은 기존 reply API로 답변한다. qcRequested는 답변 또는 다음 단계로 이동할 때 false로 바뀐다.
+- 대시보드·검색·알림 응답은 operations-api.md 및 operations-openapi.json 참조.

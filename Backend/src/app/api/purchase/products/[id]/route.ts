@@ -5,4 +5,4 @@ import { productDetail } from "@/lib/purchase/products";
 import { z } from "zod";
 type Context = { params: Promise<{ id: string }> };
 
-export async function GET(req: NextRequest, ctx: Context) { return purchaseResponse(async () => { await purchaseAuth(req); return productDetail(z.uuid().parse((await ctx.params).id)); }); }
+export async function GET(req: NextRequest, ctx: Context) { return purchaseResponse(async () => { const auth=await purchaseAuth(req); return productDetail(z.uuid().parse((await ctx.params).id),false,auth.accountId); }); }

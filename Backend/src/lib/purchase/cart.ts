@@ -5,7 +5,7 @@ import type { AuthContext } from "@/lib/auth/types";
 import { AppError } from "@/lib/http";
 import type { CartInput } from "./schemas";
 import { cents, decimal } from "./money";
-import { lockProduct } from "./products";
+import { audience, lockProduct } from "./products";
 
 export type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 export async function lockAccount(tx: Tx, accountId: string) {
@@ -16,11 +16,11 @@ export async function cartRows(auth: AuthContext, db: Tx | ReturnType<typeof get
   return db.select({ id: items.id, quantity: items.quantity, note: items.note, variant: variants, product: products })
     .from(items).innerJoin(carts, eq(carts.id, items.cartId)).innerJoin(variants, eq(variants.id, items.variantId))
     .innerJoin(products, eq(products.id, variants.productId))
-    .where(and(eq(carts.accountId, auth.accountId), eq(carts.userId, auth.userId))).orderBy(items.id);
+    .where(and(eq(carts.accountId, auth.accountId), eq(carts.userId, auth.userId),audience(auth.accountId))).orderBy(items.id);
 }
 export async function getCart(auth: AuthContext) {
   const rows = await cartRows(auth);
-  return { items: rows.map(row => ({ ...row, available: row.variant.active && row.product.active,
+  return { items: rows.map(row => ({ ...row, product:{...row.product,shopMemo:undefined}, available: !row.product.soldOut && row.variant.active && row.product.active,
     amount: decimal(cents(row.product.unitPrice) * BigInt(row.quantity)) })),
     total: decimal(rows.reduce((sum, row) => sum + cents(row.product.unitPrice) * BigInt(row.quantity), BigInt(0))),
     quantity: rows.reduce((sum, row) => sum + row.quantity, 0), productCount: new Set(rows.map(r => r.product.id)).size, currency: "CNY" };
@@ -32,7 +32,7 @@ export async function putCartItem(auth: AuthContext, input: CartInput) {
     if (!before) throw new AppError(404, "VARIANT_NOT_FOUND", "옵션이 없습니다.");
     const product = await lockProduct(tx, before.productId);
     const [variant] = await tx.select().from(variants).where(eq(variants.id, input.variantId));
-    if (!product.active || !variant.active) throw new AppError(409, "PRODUCT_UNAVAILABLE", "판매 중지된 상품 또는 옵션입니다.");
+    if ((product.accountId && product.accountId!==auth.accountId) || product.soldOut || !product.active || !variant.active) throw new AppError(409, "PRODUCT_UNAVAILABLE", "판매 중지된 상품 또는 옵션입니다.");
     const [cart] = await tx.insert(carts).values({ accountId: auth.accountId, userId: auth.userId })
       .onConflictDoUpdate({ target: [carts.accountId, carts.userId], set: { userId: auth.userId } }).returning();
     const [prior] = await tx.select({ id: items.id }).from(items).where(and(eq(items.cartId, cart.id), eq(items.variantId, input.variantId)));

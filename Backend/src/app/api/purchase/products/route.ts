@@ -4,4 +4,4 @@ import { purchaseResponse } from "@/lib/purchase/http";
 import { listProducts } from "@/lib/purchase/products";
 import { listQuery } from "@/lib/purchase/schemas";
 
-export async function GET(req: NextRequest) { return purchaseResponse(async () => { await purchaseAuth(req); return listProducts(listQuery.parse(Object.fromEntries(req.nextUrl.searchParams))); }); }
+export async function GET(req: NextRequest) { return purchaseResponse(async () => { const auth=await purchaseAuth(req); return listProducts(listQuery.parse(Object.fromEntries(req.nextUrl.searchParams)),false,auth.accountId); }); }

@@ -88,6 +88,9 @@ export async function download(kind: Kind, id: string, fileId: string, actor?: A
         throw new AppError(404, "FILE_NOT_FOUND", "파일이 없습니다.");
     if (!/^(s3|local):/.test(row.objectKey))
         throw new AppError(409, "LEGACY_FILE_UNAVAILABLE", "기존 파일의 실제 객체를 등록해야 합니다.");
+    return privateDownload(row);
+}
+export async function privateDownload(row: { objectKey:string; name:string; contentType:string }) {
     const signed = await signedFileUrl(row.objectKey);
     let bytes: Buffer;
     if (signed) {

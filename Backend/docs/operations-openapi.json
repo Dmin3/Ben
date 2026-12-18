@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "BEN Operations API",
-    "version": "2026-12-06",
-    "description": "공장·공지·운영자·재무·예치금 승인·알림·복구. 제작관리/사입 신규 기능 제외."
+    "version": "2026-12-18",
+    "description": "운영 API 및 주문 대시보드·통합 검색·서비스 내 알림"
   },
   "servers": [
     {
@@ -7701,7 +7701,7 @@
     "/api/admin/notifications": {
       "get": {
         "summary": "본인 승인 요청·결과 알림",
-        "description": "권한: ADMIN/SUPER_ADMIN. 상세 정책과 예시는 operations-api.md 참조.",
+        "description": "운영자 본인의 예치금 처리 알림과 고객 답변 ORDER_REPLY(resourceId=주문 ID)",
         "operationId": "get__api_admin_notifications",
         "tags": [
           "Operations"
@@ -7769,6 +7769,9 @@
                       "type": "integer"
                     },
                     "pageSize": {
+                      "type": "integer"
+                    },
+                    "unread": {
                       "type": "integer"
                     }
                   },
@@ -8030,7 +8033,147 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true
+                  "properties": {
+                    "customerCount": {
+                      "type": "integer"
+                    },
+                    "activeFactories": {
+                      "type": "integer"
+                    },
+                    "pendingMembershipRequests": {
+                      "type": "integer"
+                    },
+                    "deposit": {
+                      "type": "object"
+                    },
+                    "today": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date"
+                    },
+                    "year": {
+                      "type": "integer"
+                    },
+                    "currency": {
+                      "const": "CNY"
+                    },
+                    "stepCounts": {
+                      "type": "object",
+                      "properties": {
+                        "production": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          }
+                        },
+                        "purchase": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          }
+                        },
+                        "logistics": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "newOrders": {
+                      "type": "integer"
+                    },
+                    "lastIncoming": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "active": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": "integer"
+                        },
+                        "diff": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "delayed": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": "integer"
+                        },
+                        "diff": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "shipToday": {
+                      "type": "object",
+                      "properties": {
+                        "value": {
+                          "type": "integer"
+                        },
+                        "diff": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "shortage": {
+                      "type": "integer"
+                    },
+                    "issues": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "monthly": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "minItems": 12,
+                      "maxItems": 12,
+                      "description": "1~12월 [전년, 올해] 취소 제외 사용액 CNY"
+                    },
+                    "topCustomers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "string"
+                          },
+                          "orders": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "unavailable": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -8163,7 +8306,110 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true
+                  "properties": {
+                    "notices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "factories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "customers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "orders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "stage": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "productName": {
+                            "type": "string"
+                          },
+                          "orderCode": {
+                            "type": "string"
+                          },
+                          "customerName": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "oemProducts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "accountId": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "purchaseProducts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "productNumber": {
+                            "type": "string"
+                          },
+                          "productName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "market": {
+                            "type": "string"
+                          },
+                          "soldOut": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "limitPerType": {
+                      "type": "integer"
+                    },
+                    "unavailable": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -8285,7 +8531,169 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true
+                  "properties": {
+                    "memberCount": {
+                      "type": "integer"
+                    },
+                    "factoryCount": {
+                      "type": "integer"
+                    },
+                    "balance": {
+                      "type": "string"
+                    },
+                    "currency": {
+                      "const": "CNY"
+                    },
+                    "notices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "today": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date"
+                    },
+                    "stepCounts": {
+                      "type": "object",
+                      "properties": {
+                        "production": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          }
+                        },
+                        "purchase": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          }
+                        },
+                        "logistics": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "filterCounts": {
+                      "type": "object"
+                    },
+                    "kindCounts": {
+                      "type": "object"
+                    },
+                    "orders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "orderCode": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "meta": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "stage": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "workflowStatus": {
+                            "type": "string"
+                          },
+                          "step": {
+                            "type": "integer"
+                          },
+                          "steps": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "progress": {
+                            "type": "integer"
+                          },
+                          "delayed": {
+                            "type": "boolean"
+                          },
+                          "filters": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "dueDate": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date"
+                          },
+                          "shipDate": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date"
+                          },
+                          "qcRequested": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "todos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "enum": [
+                              "qc",
+                              "info",
+                              "delay",
+                              "deposit"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "meta": {
+                            "type": "string"
+                          },
+                          "orderId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "unavailable": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -8418,7 +8826,110 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true
+                  "properties": {
+                    "notices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "factories": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "customers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "orders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "stage": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "productName": {
+                            "type": "string"
+                          },
+                          "orderCode": {
+                            "type": "string"
+                          },
+                          "customerName": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "oemProducts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "accountId": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "purchaseProducts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "productNumber": {
+                            "type": "string"
+                          },
+                          "productName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "market": {
+                            "type": "string"
+                          },
+                          "soldOut": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "limitPerType": {
+                      "type": "integer"
+                    },
+                    "unavailable": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -8573,7 +9084,77 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "additionalProperties": true
+                  "properties": {
+                    "notices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "alerts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "orders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "orderId": {
+                            "type": "string"
+                          },
+                          "orderCode": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "type": "string"
+                          },
+                          "stage": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "const": "ORDER"
+                          },
+                          "read": {
+                            "type": "boolean"
+                          },
+                          "message": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "shipDate": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date"
+                          }
+                        }
+                      }
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "pageSize": {
+                      "type": "integer"
+                    }
+                  }
                 }
               }
             }
@@ -8818,7 +9399,8 @@
                   "source": {
                     "enum": [
                       "NOTICE",
-                      "DEPOSIT"
+                      "DEPOSIT",
+                      "ORDER"
                     ]
                   }
                 },
