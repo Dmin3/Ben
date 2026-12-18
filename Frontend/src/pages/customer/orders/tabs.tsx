@@ -8,7 +8,7 @@ import { download } from '@/lib/download'
 import { day, num, yuan } from '@/lib/format'
 import { fileUrl, useOrderActions, type OrderDetail } from '@/lib/orders'
 import { cn } from '@/lib/utils'
-import { categories } from '@/mocks/new-order'
+import { categoryLabel } from '@/lib/categories'
 
 const box = 'rounded-2xl bg-card ring-1 ring-border'
 
@@ -54,7 +54,7 @@ export function RequestTab({ order }: { order: OrderDetail }) {
   const d = order.details
   const shipping = d.shipping ?? order.purchase?.shippingMethod
   const rows: [string, ReactNode][] = [
-    [t('newOrder.fields.category'), d.category && (categories.find((c) => c.value === d.category)?.label ?? d.category)],
+    [t('newOrder.fields.category'), d.category && categoryLabel(d.category)],
     [t('newOrder.fields.process'), d.process && t(`newOrder.processTypes.${d.process}`)],
     [t('newOrder.fields.dueDate'), d.dueDate && day(d.dueDate)],
     [t('newOrder.fields.shipping'), shipping && t(`newOrder.shippingMethods.${shipping.toLowerCase() as 'sea' | 'air' | 'express' | 'recommend'}`)],

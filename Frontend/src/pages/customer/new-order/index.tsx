@@ -39,9 +39,8 @@ const EMPTY: DefaultValues<NewOrderForm> = {
 }
 
 /** 제작 제품의 "리오더 진행"으로 들어오면 임시저장 대신 그 제품으로 채운다 */
-function fromReorder({ productName, factoryId }: ReorderState): DefaultValues<NewOrderForm> {
-  // 없는 공장이면 공장 선택지가 도착한 뒤 ScopeSection이 'ben'으로 돌린다
-  return { ...EMPTY, productName, process: 'reorder', factory: factoryId || 'ben' }
+function fromReorder({ productName, category }: ReorderState): DefaultValues<NewOrderForm> {
+  return { ...EMPTY, productName, category, process: 'reorder' }
 }
 
 function loadDraft(kind: Kind): DefaultValues<NewOrderForm> {
@@ -80,6 +79,8 @@ function OrderForm({ kind }: { kind: Kind }) {
       ...rest,
       kind,
       requestKey,
+      // 제작상품에서 리오더로 들어와 진행 방식을 그대로 두면 같은 상품 이력에 잇는다
+      oemProductId: kind === 'production' && reorder && rest.process === 'reorder' ? reorder.oemProductId : undefined,
       // BE는 공장 이름(문자열)을 받는다. 물류는 이 칸이 발송처가 된다
       factory: factory === 'ben' ? t('newOrder.factoryBen.name') : (factories?.find((f) => f.value === factory)?.name ?? t('newOrder.factoryBen.name')),
       // 관리자도 읽을 수 있게 배송지 id 대신 이름·주소를 보낸다
