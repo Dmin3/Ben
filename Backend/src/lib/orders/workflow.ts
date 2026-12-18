@@ -94,16 +94,26 @@ export const command = z.discriminatedUnion("action", [
       .regex(/^(?:0|[1-9]\d{0,15})(?:\.\d{1,2})?$/)
       .refine((v) => Number(v) > 0),
   }),
-  z.strictObject({ version, action: z.enum(["request_info", "reject"]), message: reason }),
+  z.strictObject({ version, action: z.enum(["request_info", "reject", "restore"]), message: reason }),
   z.strictObject({ version, action: z.enum(["advance", "complete"]), message: reason.optional() }),
 ]);
 export type Command = z.output<typeof command> | z.output<typeof reply>;
 export function transition(
   order: Pick<Order, "kind" | "stage" | "status" | "version" | "qcRequested">,
   cmd: Command,
+  priorStatus?: string,
 ): Partial<Order> {
   if (order.version !== cmd.version) throw new AppError(409, "STALE_ORDER", "주문을 다시 조회해 주세요.");
   const { status, stage, kind } = order;
+  // Rejection freezes the stage, quote, schedule and outstanding QC request.
+  if (
+    cmd.action === "restore" &&
+    status === "rejected" &&
+    priorStatus &&
+    ["pending", "needs_info", "active"].includes(priorStatus)
+  ) {
+    return { status: priorStatus };
+  }
   const next = stages[kind][stages[kind].indexOf(stage) + 1];
   if (status !== "completed" && status !== "rejected") {
     switch (cmd.action) {
@@ -136,7 +146,7 @@ export function transition(
         if (status === "needs_info") return { status: "pending" };
         break;
       case "reject":
-        if (status === "pending" || status === "needs_info") return { status: "rejected" };
+        if (["pending", "needs_info", "active"].includes(status)) return { status: "rejected" };
         break;
       case "quote":
         if (status === "active" && stage === "mass") return { quoteCny: cmd.quoteCny };

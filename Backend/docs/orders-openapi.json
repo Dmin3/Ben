@@ -1164,7 +1164,7 @@
     },
     "/api/admin/orders/{id}/actions": {
       "post": {
-        "summary": "신규 검토·배정·견적·단계 변경",
+        "summary": "주문 검토·배정·견적·단계 변경·반려·원복",
         "parameters": [
           {
             "in": "path",
@@ -1182,6 +1182,22 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/command"
+              },
+              "examples": {
+                "reject": {
+                  "value": {
+                    "action": "reject",
+                    "version": 3,
+                    "message": "양산 진행 중단 요청"
+                  }
+                },
+                "restore": {
+                  "value": {
+                    "action": "restore",
+                    "version": 4,
+                    "message": "고객과 양산 재개 합의"
+                  }
+                }
               }
             }
           }
@@ -1212,7 +1228,8 @@
           "409": {
             "description": "상태 또는 버전 충돌"
           }
-        }
+        },
+        "description": "ADMIN/SUPER_ADMIN. reject는 pending/needs_info/active에서 현재 단계에 정지. restore는 rejected에서 직전 상태로 복구. 두 액션은 사유(message)와 최신 version 필수. 이력 누락, 잘못된 상태, 버전 충돌은 409. 완료 건과 결제 원장은 변경하지 않는다."
       }
     },
     "/api/admin/oem/products/{id}/photos": {
@@ -1737,7 +1754,8 @@
                 "type": "string",
                 "enum": [
                   "request_info",
-                  "reject"
+                  "reject",
+                  "restore"
                 ]
               },
               "message": {
@@ -2036,7 +2054,8 @@
             "type": "string"
           },
           "details": {
-            "type": "object"
+            "type": "object",
+            "description": "기존 응답 형식 유지. 생산·물류는 각 주문 접수 상세, 사입은 shipping 및 totalCny."
           },
           "status": {
             "type": "string",

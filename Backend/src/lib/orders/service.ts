@@ -18,6 +18,7 @@ import { notifyReply } from "@/lib/operations/order-alerts";
 import { audit } from "@/lib/operations/audit";
 import { like, lockOperator, offset } from "@/lib/operations/core";
 import { orderDetail } from "@/lib/purchase/orders";
+import { payloads, readDetails } from "./details";
 import { present } from "./intake";
 import { filters, transition, type Command } from "./workflow";
 
@@ -51,9 +52,10 @@ export async function list(q: z.output<typeof filters>, customerId?: string) {
   const join = eq(accounts.id, orders.accountId);
   const [rows, [total]] = await Promise.all([
     db
-      .select({ order: orders, customerName: accounts.name })
+      .select({ order: orders, details: payloads.details, customerName: accounts.name })
       .from(orders)
       .innerJoin(accounts, join)
+      .innerJoin(payloads, eq(payloads.orderId, orders.id))
       .where(where)
       .orderBy(desc(orders.createdAt), desc(orders.id))
       .limit(q.pageSize)
@@ -61,7 +63,10 @@ export async function list(q: z.output<typeof filters>, customerId?: string) {
     db.select({ n: count() }).from(orders).innerJoin(accounts, join).where(where),
   ]);
   return {
-    items: rows.map(({ order, customerName }) => ({ ...present(order, !customerId), customerName })),
+    items: rows.map(({ order, details, customerName }) => ({
+      ...present(order, details, !customerId),
+      customerName,
+    })),
     total: total.n,
     page: q.page,
     pageSize: q.pageSize,
@@ -84,7 +89,7 @@ export async function detail(id: string, accountId?: string) {
     row.purchaseId ? orderDetail(row.purchaseId, row.accountId) : null,
   ]);
   return {
-    ...present(row, !accountId),
+    ...present(row, await readDetails(db, id), !accountId),
     purchase,
     files,
     history: history.map((e) => ({ ...e, actorId: accountId ? undefined : e.actorId })),
@@ -100,7 +105,21 @@ export async function change(actor: AuthContext, id: string, cmd: Command) {
       .where(scope(id, customerReply ? actor.accountId : undefined))
       .for("update");
     if (!row) throw missing();
-    const updates = transition(row, cmd);
+    const details = await readDetails(tx, id);
+    const [previous] =
+      cmd.action === "restore" && row.status === "rejected"
+        ? await tx
+            .select({ status: orderEvents.status })
+            .from(orderEvents)
+            .where(
+              and(
+                eq(orderEvents.orderId, id),
+                eq(orderEvents.version, row.version - 1),
+                eq(orderEvents.stage, row.stage),
+              ),
+            )
+        : [];
+    const updates = transition(row, cmd, previous?.status);
     if ("managerId" in cmd) {
       const ids = cmd.assistantId ? [cmd.managerId, cmd.assistantId] : [cmd.managerId];
       const staff = await tx
@@ -129,7 +148,7 @@ export async function change(actor: AuthContext, id: string, cmd: Command) {
         .values({
           accountId: row.accountId,
           name: row.productName,
-          category: (row.details as { category: string }).category,
+          category: details.category as string,
           origin: "first",
           factoryId: cmd.factoryId === undefined ? row.factoryId : cmd.factoryId,
         })
@@ -155,6 +174,6 @@ export async function change(actor: AuthContext, id: string, cmd: Command) {
     });
     if (customerReply) await notifyReply(tx, saved);
     else await audit(tx, actor.userId, "ORDER", cmd.action, id, message, updates, row.accountId);
-    return present(saved, !customerReply);
+    return present(saved, details, !customerReply);
   });
 }

@@ -9,6 +9,7 @@ const actions = [
   "request_info",
   "request_qc",
   "reject",
+  "restore",
   "approve",
   "quote",
   "advance",

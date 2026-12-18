@@ -1,6 +1,7 @@
 import {
   boolean,
   date,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -64,7 +65,7 @@ export const workOrders = pgTable(
     orderCode: text("order_code").unique().notNull(),
     kind: text("kind", { enum: ["production", "purchase", "logistics"] }).notNull(),
     productName: text("product_name").notNull(),
-    details: jsonb("details").notNull(),
+
     stage: text("stage").notNull(),
     status: text("status").notNull(),
     shipDate: date("ship_date"),
@@ -84,6 +85,39 @@ export const workOrders = pgTable(
     index("work_customer").on(t.accountId, t.createdAt),
   ],
 );
+const detailFields = () => ({
+  orderId: uuid("order_id")
+    .primaryKey()
+    .references(() => workOrders.id, { onDelete: "cascade" }),
+  destination: text("destination").notNull(),
+  shipping: text("shipping").notNull(),
+  memo: text("memo"),
+  internalCode: text("internal_code"),
+  factory: text("factory"),
+  inspection: text("inspection"),
+});
+type Quantities = { color: string; size: string; qty: number }[];
+export const productionOrders = pgTable("production_orders", {
+  ...detailFields(),
+  category: text("category").notNull(),
+  dueDate: date("due_date").notNull(),
+  process: text("process").notNull(),
+  requestedOemId: uuid("requested_oem_id"),
+  quantities: jsonb("quantities").$type<Quantities>().notNull(),
+});
+export const logisticsOrders = pgTable("logistics_orders", {
+  ...detailFields(),
+  supplier: text("supplier"),
+  category: text("category"),
+  process: text("process"),
+  trackingNumber: text("tracking_number"),
+  boxes: integer("boxes"),
+  weightKg: doublePrecision("weight_kg"),
+  cbm: doublePrecision("cbm"),
+  dueDate: date("due_date"),
+  quantities: jsonb("quantities").$type<Quantities>(),
+});
+
 export const orderEvents = pgTable(
   "order_events",
   {

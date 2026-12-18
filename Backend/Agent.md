@@ -1,5 +1,12 @@
 # BEN Backend Agent Notes
 
+## 2026-12-18 주문 상세 분리 및 반려 원복
+- 0018_split_order_details.sql은 0017 다음 적용. 로컬만 적용했다. 이전 앱은 work_orders.details에 의존하므로 운영 전환 시 쓰기 중지·백업 후 마이그레이션과 새 앱 전환을 함께 진행한다. 이전 앱만 재시작하는 롤백은 불가능하다.
+- work_orders는 공통 ID·진행 상태·배정·연결을 보관한다. production_orders와 logistics_orders는 order_id PK/FK, 사입은 기존 purchase_orders와 work_orders.purchase_id UNIQUE FK를 유지한다. 색상별 수량 배열은 상세 테이블의 quantities JSONB다.
+- 0018은 이관 전후 details를 대조하고 불일치 시 중단한다. order_detail_payloads는 조회용 SQL 뷰이며 src/lib/orders/details.ts의 기존 뷰 선언과 함께 관리한다. 신규 상세 저장은 공통 주문·이력과 같은 트랜잭션이다.
+- POST /api/admin/orders/{id}/actions의 reject/restore 사용. 이전 버전의 동일 단계 이벤트로 상태를 복원하고 현재 version을 증가시킨다. 결제 재처리·재승인·OEM 재생성 없음. 사유는 고객에게도 노출된다.
+- docs/orders-api.md와 orders-openapi.json 참고. 기존 호출 경로 변경 없음. 프론트와 운영망은 변경하지 않았다.
+
 ## 2026-12-18 홈·통합 검색·주문 알림
 - 로컬에 0017_order_dashboard 적용. work_orders와 order_events에 ship_date, qc_requested 저장. 운영 배포 전 0015 → 0016 → 0017 순서 확인.
 - src/lib/operations/dashboard.ts는 KST 날짜와 주문 이력으로 전일 대비 집계. 월별 및 최근 30일 상위 5개사는 취소 제외 확정 예치금 사용액 CNY 기준. 관리자 홈 화면의 기존 원화 표시와 30일 순위 단위는 FE 연동 시 확인.

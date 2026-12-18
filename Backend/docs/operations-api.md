@@ -59,7 +59,7 @@ DB BEN_ADMIN이 외부 ADMIN이다. 예전 기획서의 MANAGER/FINANCE/READONLY
 - 유형 DEPOSIT_PENDING/DEPOSIT_APPROVED/DEPOSIT_REJECTED. 등록 시 활성 최고관리자, 결과는 등록자에게 알림.
 - GET `/api/notifications`: 고객 notices/alerts/orders 배열, 각각 페이지 적용.
 - POST `/api/notifications/{id}/read`: `{source:"NOTICE" 또는 "DEPOSIT" 또는 "ORDER"}`.
-- 주문 알림은 회사 전체 MAIN/SUB에 제공한다. orders[].id는 주문 이벤트 ID이고 orderId는 주문 UUID다. 읽음은 사용자별로 저장하며 타사 이벤트는 404다. request_info/request_qc/approve/reject/quote/schedule/advance/complete를 노출한다. 기존 이력도 조회된다.
+- 주문 알림은 회사 전체 MAIN/SUB에 제공한다. orders[].id는 주문 이벤트 ID이고 orderId는 주문 UUID다. 읽음은 사용자별로 저장하며 타사 이벤트는 404다. request_info/request_qc/approve/reject/restore/quote/schedule/advance/complete를 노출한다. 기존 이력도 조회된다.
 - 고객이 보완·QC 답변을 보내면 담당자와 보조 담당자의 알림함에 ORDER_REPLY(resourceId=주문 UUID)가 생성된다. 활성 담당자가 없으면 활성 운영자 전체에게 전달한다. 서비스 내 알림만 지원한다.
 
 ## 공장

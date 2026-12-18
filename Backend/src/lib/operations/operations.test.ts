@@ -145,6 +145,35 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
         const month=Number(today.slice(5,7))-1;
         expect(Number(spent.monthly[month][1])-Number(reversed.monthly[month][1])).toBeCloseTo(87654321.21,2);
     },60000);
+    it("restores sample, information requests and mass production without recreating the product",async()=>{
+        const details={category:"outer",process:"sample",dueDate:"2027-02-01",quantities:[{color:"black",size:"M",qty:10}],
+          shipping:"sea",destination:"Seoul",internalCode:"AA",memo:"test",factory:"BEN",inspection:"check"};
+        const input={kind:"production",requestKey:randomUUID(),productName:"coat",...details};
+        const order=await json("/api/orders",owner,"POST",input);
+        expect(order.details).toEqual(details);
+        const path="/api/admin/orders/"+order.id+"/actions";
+        const act=(action:string,version:number)=>json(path,admin,"POST",{action,version,message:"reason"});
+        await act("reject",0);
+        expect(await act("restore",1)).toMatchObject({status:"pending",stage:"sample"});
+        await act("request_info",2);
+        await act("reject",3);
+        expect(await act("restore",4)).toMatchObject({status:"needs_info"});
+        await json("/api/orders/"+order.id+"/reply",sub,"POST",{version:5,message:"ok"});
+        const mass=await json(path,admin,"POST",{action:"approve",version:6,managerId:admin.userId});
+        await json(path,admin,"POST",{action:"quote",version:7,quoteCny:"125.12"});
+        await act("reject",8);
+        const restore={version:9,action:"restore",message:"resume"};
+        expect((await call(path,owner,"POST",restore)).status).toBe(403);
+        const results=await Promise.all([admin,root].map(a=>call(path,a,"POST",restore)));
+        expect(results.map(r=>r.status).sort()).toEqual([200,409]);
+        const restored=await json("/api/orders/"+order.id,owner);
+        expect(restored).toMatchObject({details,stage:"mass",status:"active",quoteCny:"125.12",oemProductId:mass.oemProductId});
+        expect(restored.history.at(-1)).toMatchObject({action:"restore",message:"resume"});
+        expect((await json("/api/admin/oem/products?accountId="+owner.accountId,admin)).total).toBe(1);
+        expect((await json("/api/orders",owner,"POST",input)).details).toEqual(details);
+        expect((await json("/api/orders",owner)).items[0].details).toEqual(details);
+        expect((await json(path,admin,"POST",{action:"advance",version:10})).stage).toBe("inbound");
+    },30000);
     it("scopes order review, handles retries and advances once under contention", async () => {
         const input = {kind:"production",requestKey:randomUUID(),productName:"coat",shipping:"sea",destination:"Seoul",
             category:"outer",process:"sample",dueDate:"2027-02-01",quantities:[{color:"black",size:"M",qty:10}]};

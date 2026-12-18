@@ -28,10 +28,33 @@ POST /api/orders JSON. 새 주문마다 requestKey UUID를 생성한다. 같은 
 
 관리자 POST /api/admin/orders/{id}/actions 예시. 각 요청은 직전 응답의 version을 사용한다.
 - 보완 요청 `{"version":0,"action":"request_info","message":"색상 확인 요청"}` → needs_info. 고객 POST /api/orders/{id}/reply `{"version":1,"message":"검정"}` → pending.
-- 반려 reject는 message 필수이며 검토·보완 중에만 종결할 수 있다.
+- reject와 restore는 사유와 최신 버전이 필요하다. 아래 반려·원복 예시 참고.
 - 승인 `{"version":2,"action":"approve","managerId":"운영자 UUID"}` → active. assistantId와 생산 factoryId는 선택이다. assign은 담당자만 재배정한다.
 - 양산 견적 `{"version":3,"action":"quote","quoteCny":"1500.00"}`. 금액은 수기 입력하며 자동 차감하지 않는다.
 - `{"version":4,"action":"advance"}`로 다음 단계 이동. 배송 단계에서 complete로 종료한다. 단계 건너뛰기·역행과 취소·환불은 지원하지 않는다. 견적 입력을 다음 단계의 필수 조건으로 두지 않았다.
+
+## 단계별 반려와 원복
+URL은 기존 `POST /api/admin/orders/{id}/actions`를 사용한다. ADMIN/SUPER_ADMIN 전용이며 단계명은 서버에서 확인한다. 생산 7단계, 사입 6단계, 물류 5단계에 동일한 액션을 사용한다.
+
+|액션|허용 상태|결과|
+|---|---|---|
+|reject|pending, needs_info, active|단계 유지, rejected로 정지|
+|restore|rejected|반려 직전 상태와 동일한 단계로 복귀|
+
+예를 들어 양산 중인 주문의 version이 3이면 다음 두 요청을 순서대로 보낸다. 실제 요청에는 직전 응답의 version을 사용한다.
+
+```json
+{"action":"reject","version":3,"message":"양산 진행 중단 요청"}
+```
+```json
+{"action":"restore","version":4,"message":"고객과 양산 재개 합의"}
+```
+
+- mass/active → mass/rejected → mass/active. 샘플 반려 시 pending 또는 needs_info로 원복한다. 배송 진행 중에는 반려가 가능하나 completed는 잠긴다.
+- 공백 제외 1~500자 사유를 고객 이력과 알림에서도 볼 수 있다. 원복은 임의 단계 이동이 아니다. 반려 중에는 restore만 허용한다.
+- 담당자, 견적, 출고 예정일, QC 확인 요청, OEM 연결, 주문 품목과 결제는 유지한다. 반려·원복만으로 환불이나 재차감은 발생하지 않는다.
+- 사유 누락은 400, 잘못된 상태·버전 또는 직전 이력 누락은 409. 충돌 시 상세를 다시 조회한다.
+- API URL, 접수 본문 및 details 응답 구조는 유지한다. 주문 공통 정보는 work_orders에, 생산·사입·물류 상세는 production_orders, purchase_orders, logistics_orders에 저장한다.
 
 ## 제작상품
 - 관리자 GET/POST /api/admin/oem/products, GET/PATCH /api/admin/oem/products/{id}. 필수 accountId, name, category. factoryId, unitPrice(CNY 문자열), moq, moqUnit(pcs/ea), avgLeadDays(수기), quality(A/B/C), qualityMemo, visible 지원. 등록 후 화주 변경 불가.

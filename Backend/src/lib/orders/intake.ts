@@ -7,6 +7,7 @@ import type { AuthContext } from "@/lib/auth/types";
 import { AppError } from "@/lib/http";
 import type { Tx } from "@/lib/operations/core";
 import { lockAccount } from "@/lib/purchase/cart";
+import { insertDetails, readDetails } from "./details";
 import { intake, progress, stages, type Order } from "./workflow";
 
 async function register(tx: Tx, values: typeof orders.$inferInsert) {
@@ -34,24 +35,12 @@ export async function recordPurchase(tx: Tx, p: typeof purchaseOrders.$inferSele
     stage: "order",
     status: "active",
     productName: "사입 주문",
-    details: { shipping: p.shippingMethod, totalCny: p.total },
+
     createdAt: p.createdAt,
   });
 }
-export function present(row: Order, admin = false) {
-  const {
-    id,
-    kind,
-    orderCode,
-    productName,
-    details,
-    status,
-    stage,
-    quoteCny,
-    version,
-    createdAt,
-    updatedAt,
-  } = row;
+export function present(row: Order, details: Record<string, unknown>, admin = false) {
+  const { id, kind, orderCode, productName, status, stage, quoteCny, version, createdAt, updatedAt } = row;
   return {
     shipDate: row.shipDate,
     qcRequested: row.qcRequested,
@@ -81,7 +70,7 @@ export function present(row: Order, admin = false) {
   };
 }
 export async function create(actor: AuthContext, input: z.output<typeof intake>) {
-  const { requestKey, kind, productName, ...details } = input;
+  const { requestKey, kind, productName } = input;
   const requestHash = createHash("sha256")
     .update(JSON.stringify([actor.userId, input]))
     .digest("hex");
@@ -96,7 +85,7 @@ export async function create(actor: AuthContext, input: z.output<typeof intake>)
     if (prior) {
       if (prior.requestHash !== requestHash)
         throw new AppError(409, "ORDER_KEY_REUSED", "다른 주문에 사용된 요청 키입니다.");
-      return present(prior);
+      return present(prior, await readDetails(tx, prior.id));
     }
     const oemProductId = input.kind === "production" ? input.oemProductId : undefined;
     if (oemProductId) {
@@ -113,20 +102,20 @@ export async function create(actor: AuthContext, input: z.output<typeof intake>)
         .for("share");
       if (!product) throw new AppError(404, "OEM_NOT_FOUND", "제작상품을 확인해 주세요.");
     }
-    return present(
-      await register(tx, {
-        oemProductId,
-        accountId: actor.accountId,
-        createdBy: actor.userId,
-        kind,
-        productName,
-        details,
-        orderCode: (kind === "production" ? "OEM-" : "LOG-") + randomUUID(),
-        requestKey,
-        requestHash,
-        stage: stages[kind][0],
-        status: "pending",
-      }),
-    );
+    const row = await register(tx, {
+      oemProductId,
+      accountId: actor.accountId,
+      createdBy: actor.userId,
+      kind,
+      productName,
+
+      orderCode: (kind === "production" ? "OEM-" : "LOG-") + randomUUID(),
+      requestKey,
+      requestHash,
+      stage: stages[kind][0],
+      status: "pending",
+    });
+    await insertDetails(tx, row.id, input);
+    return present(row, await readDetails(tx, row.id));
   });
 }
