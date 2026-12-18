@@ -1,12 +1,13 @@
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
 
-export type OrderStatus = 'needs_check' | 'delayed' | 'normal' | 'quote_pending' | 'reviewing' | 'completed'
+export type OrderStatus = 'needs_check' | 'delayed' | 'normal' | 'shipping' | 'quote_pending' | 'reviewing' | 'completed'
 
 const variants = {
   needs_check: 'warning',
   delayed: 'danger',
-  normal: 'success',
+  normal: 'info',
+  shipping: 'success',
   quote_pending: 'neutral',
   reviewing: 'warning',
   completed: 'neutral',

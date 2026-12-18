@@ -1,5 +1,5 @@
 import type { ParseKeys } from 'i18next'
-import { ClipboardList, CreditCard, Factory, House, Shirt, ShoppingBag, UserRound, Users } from 'lucide-react'
+import { ClipboardList, CreditCard, Factory, House, ShoppingBag, UserRound, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, Outlet, useMatches } from 'react-router'
 import { BottomTabBar, MobileHeader, Sidebar, type NavItem } from '@/components/layout/sidebar'
@@ -20,8 +20,7 @@ export default function CustomerLayout() {
   const menu: NavItem[] = [
     { to: '/', label: t('nav.home'), icon: House },
     { to: '/tasks', label: t('nav.tasks'), icon: ClipboardList },
-    { to: '/sourcing', label: t('nav.sourcing'), icon: ShoppingBag, badge: cart.length },
-    { to: '/products', label: t('nav.products'), icon: Shirt },
+    { to: '/products', label: t('nav.products'), icon: ShoppingBag },
     { to: '/factories', label: t('nav.factories'), icon: Factory },
     { to: '/deposit', label: t('nav.deposit'), icon: CreditCard },
     ...(me?.isOwner
@@ -30,8 +29,7 @@ export default function CustomerLayout() {
     { to: '/me', label: t('nav.myInfo'), icon: UserRound },
   ]
   // 모바일 하단 탭은 5칸까지. 내 정보는 상단 프로필 버튼, 직원 관리는 내 정보 안 링크로 들어간다
-  // ponytail: 사입이 들어가면서 공장/공급사는 하단 탭에서 빠짐 (홈 거래 공장 카드·제품 화면 링크로 이동). 탭 구성은 클라이언트 확인 필요
-  const tabItems = menu.filter((m) => m.to !== '/me' && m.to !== '/members' && m.to !== '/factories')
+  const tabItems = menu.filter((m) => m.to !== '/me' && m.to !== '/members')
 
   // 로그인이 풀렸으면 로그인 화면으로 (BE API가 모두 로그인을 요구한다)
   if ((error as { status?: number } | null)?.status === 401) return <Navigate to="/login" replace />

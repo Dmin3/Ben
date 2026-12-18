@@ -112,7 +112,7 @@ export default function SourcingOrders() {
           <h1 className="text-[22px] font-bold">{t('sourcing.orders.title')}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t('sourcing.orders.desc')}</p>
         </div>
-        <Link to="/sourcing" className={cn(buttonVariants({ variant: 'outline' }), 'h-10')}>
+        <Link to="/products/sourcing" className={cn(buttonVariants({ variant: 'outline' }), 'h-10')}>
           <ChevronLeft /> {t('sourcing.orders.back')}
         </Link>
       </header>

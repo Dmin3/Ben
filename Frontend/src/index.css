@@ -47,6 +47,7 @@
   /* 시안 전용 색 (shadcn에 없는 것) */
   --primary-soft: #e8eef9;
   --ink: #141a2e; /* 예치금 충전 버튼 */
+  --navy: #13244b; /* 선택된 필터 칩, 사입 하단 바 */
   --brand-green: #4caf50;
   --divider: #f4f6f9; /* 표 행 구분선 */
   --subtle-foreground: #8c95a7; /* 표 헤더, 흐린 글자 */
@@ -64,6 +65,7 @@
  * 어두운 배경에서 대비가 나오도록 primary와 상태 색은 밝게, 배경은 남색 계열로 잡았다.
  */
 .dark {
+  color-scheme: dark; /* 스크롤바·기본 입력칸도 어둡게 */
   --background: #0e1320;
   --foreground: #e6e9f2;
   --card: #161c2a;
@@ -99,6 +101,7 @@
 
   --primary-soft: #1e2c4a;
   --ink: #2c3a5c; /* 카드보다 밝게 해서 버튼이 보이게 */
+  --navy: #2c3a5c;
   --brand-green: #4caf50;
   --divider: #222a39;
   --subtle-foreground: #6f7a8e;
@@ -111,11 +114,18 @@
   --success-soft: #173326;
 }
 
+/* 장바구니만 시안 톤: 보조 글자·입력 테두리를 한 단계 진하게 (라이트 모드만) */
+:root:not(.dark) .cart-tone {
+  --muted-foreground: #4a5468;
+  --input: #d5dce6;
+}
+
 @theme inline {
   --font-sans: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, system-ui, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --font-heading: var(--font-sans);
   --color-primary-soft: var(--primary-soft);
   --color-ink: var(--ink);
+  --color-navy: var(--navy);
   --color-brand-green: var(--brand-green);
   --color-divider: var(--divider);
   --color-subtle-foreground: var(--subtle-foreground);

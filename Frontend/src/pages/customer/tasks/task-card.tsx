@@ -1,9 +1,10 @@
 import { Clock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { KindBadge } from '@/components/order/kind-badge'
 import { OrderProgress } from '@/components/order/order-progress'
 import { OrderStatusBadge } from '@/components/order/order-status-badge'
-import { ORDER_STEPS } from '@/components/order/steps'
+import { KIND_STEPS, progressOf } from '@/components/order/steps'
 import { cn } from '@/lib/utils'
 import type { Task } from '@/mocks/tasks'
 import { TaskActions } from './task-actions'
@@ -14,7 +15,7 @@ const qty = (n: number) => n.toLocaleString('ko-KR')
 function MetaLine({ items }: { items: string[] }) {
   return (
     <div className="flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
-      {items.map((item, i) => (
+      {items.filter(Boolean).map((item, i) => (
         <span key={i} className="flex items-center gap-2">
           {i > 0 && <span aria-hidden className="h-3 w-px bg-border" />}
           {item}
@@ -30,7 +31,8 @@ export function TaskCard({ task }: { task: Task }) {
   const delayed = task.stage === 'active' && task.delayed
 
   const stageTitle =
-    task.stage === 'active' ? t(`tasks.stage.${ORDER_STEPS[task.step]}`) : t(`tasks.stage.${task.stage}`)
+    task.stage === 'active' ? t(`tasks.stage.${KIND_STEPS[task.kind][task.step]}`) : t(`tasks.stage.${task.stage}`)
+  const progress = task.stage === 'active' ? progressOf(task.kind, task.step) : 0
 
   return (
     <article
@@ -48,6 +50,7 @@ export function TaskCard({ task }: { task: Task }) {
 
           <div className="min-w-0 flex-1 space-y-1.5">
             <div className="flex items-center gap-2">
+              <KindBadge kind={task.kind} />
               <Link to={`/orders/${task.id}`} className="text-[15px] font-bold hover:text-primary hover:underline">
                 {task.id}
               </Link>
@@ -57,7 +60,7 @@ export function TaskCard({ task }: { task: Task }) {
               items={[
                 reviewing ? t('order.unassignedFactory') : task.factory,
                 task.productName,
-                t('units.pcs', { qty: qty(task.quantity) }),
+                task.quantity ? t(task.kind === 'purchase' ? 'tasks.totalQty' : 'units.pcs', { qty: qty(task.quantity) }) : '',
               ]}
             />
             <div className="text-[13px] text-muted-foreground">
@@ -71,10 +74,10 @@ export function TaskCard({ task }: { task: Task }) {
             {task.stage === 'active' && (
               <>
                 <div className="mt-1 text-xs text-muted-foreground">
-                  {t('tasks.progress')} <span className="text-lg font-bold text-foreground tabular-nums">{task.progress}%</span>
+                  {t('tasks.progress')} <span className="text-lg font-bold text-foreground tabular-nums">{progress}%</span>
                 </div>
                 <div className="mt-1.5 ml-auto h-1 w-40 overflow-hidden rounded-full bg-border">
-                  <div className={cn('h-full rounded-full', delayed ? 'bg-destructive' : 'bg-primary')} style={{ width: `${task.progress}%` }} />
+                  <div className={cn('h-full rounded-full', delayed ? 'bg-destructive' : 'bg-primary')} style={{ width: `${progress}%` }} />
                 </div>
               </>
             )}
@@ -84,13 +87,13 @@ export function TaskCard({ task }: { task: Task }) {
         {/* 모바일: 현재 단계를 정보 아래에 */}
         <div className={cn('text-sm font-bold sm:hidden', delayed ? 'text-destructive' : 'text-primary')}>
           {stageTitle}
-          {task.stage === 'active' && <span className="ml-2 text-xs font-medium text-muted-foreground tabular-nums">{task.progress}%</span>}
+          {task.stage === 'active' && <span className="ml-2 text-xs font-medium text-muted-foreground tabular-nums">{progress}%</span>}
         </div>
 
         {/* 하단: 진행 단계 또는 확인 중 안내 */}
         {task.stage === 'active' && (
           <div className="overflow-x-auto pb-1">
-            <OrderProgress current={task.step} size="lg" />
+            <OrderProgress kind={task.kind} current={task.step} size="lg" />
           </div>
         )}
 

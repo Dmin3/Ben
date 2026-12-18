@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { factories } from '@/mocks/factories'
 import { PRODUCT_CATEGORIES, products, type Product, type ProductCategory } from '@/mocks/products'
 import { ProductCard, ProductTable } from './product-card'
+import { ProductTabs } from './tabs'
 
 const SORTS = ['recent', 'runs', 'priceLow'] as const
 type Sort = (typeof SORTS)[number]
@@ -51,7 +52,7 @@ export default function Products() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-[22px] font-bold">{t('nav.products')}</h1>
+      <ProductTabs />
 
       <div className="flex items-start justify-between gap-4">
         <div>

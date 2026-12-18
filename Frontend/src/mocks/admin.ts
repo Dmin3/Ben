@@ -1,4 +1,5 @@
 // 관리자 어드민 화면용 임시 데이터 (기획 시안 기준). API 연동 시 교체한다.
+import { KIND_STEPS, type OrderKind } from '@/components/order/steps'
 
 /** 관리자 진행 단계 9개. 견적·발주는 내부 전용이라 고객 화면(7단계)에는 안 보인다 */
 export const ADMIN_STEPS = ['quote', 'sample', 'po', 'mass', 'inbound', 'inspection', 'outbound', 'customs', 'delivery'] as const
@@ -58,16 +59,24 @@ export const customers: Customer[] = [
 ]
 export const findCustomer = (id: string | undefined) => customers.find((c) => c.id === id)
 
-export type AdminOrderStatus = 'needs_check' | 'delayed' | 'normal' | 'quote'
+export type AdminOrderStatus = 'needs_check' | 'delayed' | 'normal' | 'shipping' | 'quote'
 export type AdminOrder = {
   id: string
+  kind: OrderKind
   customerId: string
+  /** 생산: 품목 / 사입·물류: 오더명 */
   product: string
+  /** 사입: 시장 · 가게 / 물류: 박스 · CBM */
+  source?: string
+  /** 사입 품목 수 */
+  items?: number
+  /** 물류 운송 */
+  shipping?: 'SEA' | 'AIR'
   /** 견적 중이면 null */
   factoryId: string | null
   quantity: number | null
   dueDate: string | null
-  /** ADMIN_STEPS 인덱스 */
+  /** 생산: ADMIN_STEPS 인덱스 (견적·발주 포함 9단계) / 사입·물류: KIND_STEPS[kind] 인덱스 */
   step: number
   delayed: boolean
   status: AdminOrderStatus
@@ -77,22 +86,42 @@ export type AdminOrder = {
 }
 
 export const adminOrders: AdminOrder[] = [
-  { id: 'BEN-2026-0002', customerId: 'c1', product: '핸드메이드 코트', factoryId: 'f2', quantity: 3000, dueDate: '2026.10.22', step: 5, delayed: false, status: 'needs_check', main: '정효은', sub: '박서준', amount: 609200 },
-  { id: 'BEN-2026-0003', customerId: 'c1', product: '워싱 데님', factoryId: 'f3', quantity: 800, dueDate: '2026.11.02', step: 3, delayed: true, status: 'delayed', main: '정효은', sub: '박서준', amount: 96000 },
-  { id: 'BEN-2026-0001', customerId: 'c1', product: '홈웨어', factoryId: 'f4', quantity: 1000, dueDate: '2026.09.25', step: 8, delayed: false, status: 'normal', main: '정효은', sub: null, amount: 58000 },
-  { id: 'BEN-2026-0004', customerId: 'c1', product: '에코백', factoryId: null, quantity: null, dueDate: null, step: 0, delayed: false, status: 'quote', main: '정효은', sub: null, amount: null },
-  { id: 'BEN-2026-0005', customerId: 'c1', product: '토끼 키링', factoryId: null, quantity: null, dueDate: null, step: 0, delayed: false, status: 'quote', main: '정효은', sub: null, amount: null },
-  { id: 'BEN-2026-0011', customerId: 'c2', product: '울 코트', factoryId: 'f2', quantity: 1200, dueDate: '2026.12.10', step: 1, delayed: false, status: 'normal', main: '이하늘', sub: '정효은', amount: 210000 },
-  { id: 'BEN-2026-0012', customerId: 'c2', product: '나일론 백팩', factoryId: 'f1', quantity: 2000, dueDate: '2026.10.15', step: 4, delayed: false, status: 'normal', main: '이하늘', sub: null, amount: 160000 },
-  { id: 'BEN-2026-0014', customerId: 'c3', product: '린넨 셔츠', factoryId: 'f2', quantity: 2000, dueDate: '2026.11.18', step: 3, delayed: false, status: 'normal', main: '박서준', sub: null, amount: 184000 },
-  { id: 'BEN-2026-0008', customerId: 'c3', product: '데님 재킷', factoryId: 'f3', quantity: 600, dueDate: '2026.10.10', step: 6, delayed: false, status: 'normal', main: '박서준', sub: null, amount: 66000 },
-  { id: 'BEN-2026-0015', customerId: 'c4', product: '코튼 파자마', factoryId: 'f4', quantity: 500, dueDate: '2026.11.25', step: 2, delayed: false, status: 'normal', main: '정효은', sub: null, amount: 22500 },
+  { kind: 'production', id: 'BEN-2026-0002', customerId: 'c1', product: '핸드메이드 코트', factoryId: 'f2', quantity: 3000, dueDate: '2026.10.22', step: 5, delayed: false, status: 'needs_check', main: '정효은', sub: '박서준', amount: 609200 },
+  { kind: 'production', id: 'BEN-2026-0003', customerId: 'c1', product: '워싱 데님', factoryId: 'f3', quantity: 800, dueDate: '2026.11.02', step: 3, delayed: true, status: 'delayed', main: '정효은', sub: '박서준', amount: 96000 },
+  { kind: 'production', id: 'BEN-2026-0001', customerId: 'c1', product: '홈웨어', factoryId: 'f4', quantity: 1000, dueDate: '2026.09.25', step: 8, delayed: false, status: 'normal', main: '정효은', sub: null, amount: 58000 },
+  { kind: 'production', id: 'BEN-2026-0004', customerId: 'c1', product: '에코백', factoryId: null, quantity: null, dueDate: null, step: 0, delayed: false, status: 'quote', main: '정효은', sub: null, amount: null },
+  { kind: 'production', id: 'BEN-2026-0005', customerId: 'c1', product: '토끼 키링', factoryId: null, quantity: null, dueDate: null, step: 0, delayed: false, status: 'quote', main: '정효은', sub: null, amount: null },
+  { kind: 'production', id: 'BEN-2026-0011', customerId: 'c2', product: '울 코트', factoryId: 'f2', quantity: 1200, dueDate: '2026.12.10', step: 1, delayed: false, status: 'normal', main: '이하늘', sub: '정효은', amount: 210000 },
+  { kind: 'production', id: 'BEN-2026-0012', customerId: 'c2', product: '나일론 백팩', factoryId: 'f1', quantity: 2000, dueDate: '2026.10.15', step: 4, delayed: false, status: 'normal', main: '이하늘', sub: null, amount: 160000 },
+  { kind: 'production', id: 'BEN-2026-0014', customerId: 'c3', product: '린넨 셔츠', factoryId: 'f2', quantity: 2000, dueDate: '2026.11.18', step: 3, delayed: false, status: 'normal', main: '박서준', sub: null, amount: 184000 },
+  { kind: 'production', id: 'BEN-2026-0008', customerId: 'c3', product: '데님 재킷', factoryId: 'f3', quantity: 600, dueDate: '2026.10.10', step: 6, delayed: false, status: 'normal', main: '박서준', sub: null, amount: 66000 },
+  { kind: 'production', id: 'BEN-2026-0015', customerId: 'c4', product: '코튼 파자마', factoryId: 'f4', quantity: 500, dueDate: '2026.11.25', step: 2, delayed: false, status: 'normal', main: '정효은', sub: null, amount: 22500 },
 ]
+
+// 사입·물류 오더 (시안 예시)
+adminOrders.push(
+  { id: 'BEN-2026-1214', kind: 'purchase', customerId: 'c1', product: '12월14일 사입오더', source: '광저우 시장 · 3곳', items: 12, factoryId: null, quantity: 200, dueDate: '2026.12.20', step: 1, delayed: false, status: 'normal', main: '정효은', sub: null, amount: null },
+  { id: 'BEN-2026-1215', kind: 'logistics', customerId: 'c1', product: '12월15일 물류오더', source: '8박스 · 1.2CBM', shipping: 'SEA', factoryId: null, quantity: null, dueDate: '2026.12.21', step: 1, delayed: false, status: 'normal', main: '정효은', sub: null, amount: null },
+  { id: 'BEN-2026-1210', kind: 'purchase', customerId: 'c2', product: '12월10일 사입오더', source: '완지아 시장 · 가게 2곳', items: 6, factoryId: null, quantity: 450, dueDate: '2026.12.18', step: 3, delayed: false, status: 'normal', main: '이하늘', sub: null, amount: null },
+  { id: 'BEN-2026-1208', kind: 'logistics', customerId: 'c2', product: '12월8일 물류오더', source: '15박스 · 2.4CBM', shipping: 'SEA', factoryId: null, quantity: null, dueDate: '2026.12.16', step: 3, delayed: false, status: 'shipping', main: '이하늘', sub: null, amount: null },
+)
+
+/** 고객 화면 기준 단계 인덱스 (KIND_STEPS[kind]). 견적 중이면 null. 생산의 발주는 샘플로 본다 */
+export const kindStep = (o: AdminOrder): number | null => {
+  if (o.kind !== 'production') return o.step
+  const s = ADMIN_STEPS[o.step]
+  if (s === 'quote') return null
+  return KIND_STEPS.production.indexOf(s === 'po' ? 'sample' : s)
+}
+
 export const findAdminOrder = (id: string | undefined) => adminOrders.find((o) => o.id === id)
 
 /** 고객이 웹 양식(web) 또는 자체 양식 파일(file)로 보낸 신규 오더 */
 export type IncomingOrder = {
   id: string
+  /** 오더 종류: 생산 · 사입 · 물류 */
+  orderKind: OrderKind
+  /** 받은 경로: 웹 양식 / 고객 자체 양식 파일 */
   kind: 'web' | 'file'
   customerId: string
   title: string
@@ -121,7 +150,52 @@ export type IncomingOrder = {
 
 export const incomingOrders: IncomingOrder[] = [
   {
+    id: 'BEN-2026-1214',
+    orderKind: 'purchase',
+    kind: 'web',
+    customerId: 'c1',
+    title: '12월14일 사입오더',
+    summary: '태람컴퍼니 · 광저우 시장 · 가게 3곳 · 품목 12 · 200장',
+    receivedAt: '오늘 13:05',
+    hint: '희망 출고 2026.12.20',
+    state: 'unchecked',
+    web: {
+      category: '사입 · 의류',
+      dueDate: '2026.12.20 (출고)',
+      process: 'reorder',
+      inspection: '수량 · 이염 확인',
+      factory: '광저우 시장 · 가게 3곳',
+      shipping: '해운 · 본사 물류창고 (김포)',
+      quantities: [{ color: '블랙', size: 'F', qty: 120 }, { color: '아이보리', size: 'M', qty: 80 }],
+      memo: '',
+      files: [],
+    },
+  },
+  {
+    id: 'BEN-2026-1215',
+    orderKind: 'logistics',
+    kind: 'web',
+    customerId: 'c1',
+    title: '12월15일 물류오더',
+    summary: '태람컴퍼니 · 입고 예정 8박스 · 1.2CBM · 해운',
+    receivedAt: '오늘 12:30',
+    hint: '창고 입고 예정 2026.12.16',
+    state: 'unchecked',
+    web: {
+      category: '물류',
+      dueDate: '2026.12.21 (한국 도착)',
+      process: 'reorder',
+      inspection: '박스 수량 확인',
+      factory: '-',
+      shipping: '해운 · 본사 물류창고 (김포)',
+      quantities: [{ color: '-', size: '-', qty: 8 }],
+      memo: '',
+      files: [],
+    },
+  },
+  {
     id: 'BEN-2026-0006',
+    orderKind: 'production',
     kind: 'web',
     customerId: 'c1',
     title: '25FW 울 블렌드 롱코트',
@@ -148,6 +222,7 @@ export const incomingOrders: IncomingOrder[] = [
   },
   {
     id: 'IN-1011-02',
+    orderKind: 'production',
     kind: 'file',
     customerId: 'c2',
     title: '유유코퍼레이션_10월발주.xlsx',
@@ -166,6 +241,7 @@ export const incomingOrders: IncomingOrder[] = [
   },
   {
     id: 'IN-1010-01',
+    orderKind: 'production',
     kind: 'web',
     customerId: 'c3',
     title: '나일론 파우치 리오더',
@@ -187,6 +263,7 @@ export const incomingOrders: IncomingOrder[] = [
   },
   {
     id: 'IN-1009-03',
+    orderKind: 'production',
     kind: 'web',
     customerId: 'c4',
     title: '코튼 파자마',
@@ -217,8 +294,8 @@ export const homeStats = {
   delayed: { value: 3, diff: '-2' },
   shipToday: { value: 8, diff: '+1' },
   shortage: 5,
-  /** ADMIN_STEPS 순서의 단계별 오더 수 */
-  stepCounts: [3, 9, 2, 12, 6, 5, 4, 3, 3],
+  /** 종류별 KIND_STEPS 순서의 단계별 진행 중 오더 수 */
+  stepCounts: { production: [9, 12, 6, 5, 4, 3, 3], purchase: [4, 6, 3, 2, 2, 1], logistics: [5, 3, 2, 2, 1] },
   /** 월별 거래액 (억 원) */
   monthly: [
     [6.2, 3.2], [5.1, 3.6], [4.6, 4.7], [6.2, 5.8], [5.6, 6.8], [7.1, 7.2],

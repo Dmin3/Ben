@@ -3,7 +3,7 @@ import { ChevronLeft, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { FormProvider, useForm, type DefaultValues } from 'react-hook-form'
 import { Trans, useTranslation } from 'react-i18next'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import type { ReorderState } from '../products/reorder'
@@ -16,7 +16,10 @@ import { ShippingSection } from './shipping-section'
 import { SpecSection } from './spec-section'
 
 // ponytail: 임시저장은 브라우저 localStorage. 첨부파일은 저장 불가. API가 생기면 서버 임시저장으로 교체
-const DRAFT_KEY = 'ben:new-order-draft:v2'
+const draftKey = (kind: Kind) => (kind === 'production' ? 'ben:new-order-draft:v2' : `ben:new-order-draft:${kind}:v1`)
+// 고객사 확인: 물류도 생산과 같은 항목으로 받는다
+const KINDS = ['production', 'logistics'] as const
+type Kind = (typeof KINDS)[number]
 
 const EMPTY: DefaultValues<NewOrderForm> = {
   productName: '',
@@ -37,9 +40,9 @@ function fromReorder({ productName, factoryId }: ReorderState): DefaultValues<Ne
   return { ...EMPTY, productName, process: 'reorder', factory: factoryId || 'ben' }
 }
 
-function loadDraft(): DefaultValues<NewOrderForm> {
+function loadDraft(kind: Kind): DefaultValues<NewOrderForm> {
   try {
-    const raw = localStorage.getItem(DRAFT_KEY)
+    const raw = localStorage.getItem(draftKey(kind))
     return raw ? { ...EMPTY, ...JSON.parse(raw), files: [] } : EMPTY
   } catch {
     return EMPTY
@@ -47,17 +50,23 @@ function loadDraft(): DefaultValues<NewOrderForm> {
 }
 
 export default function NewOrder() {
+  const kind = useParams().kind as Kind
+  // 종류를 바꿔 들어오면 폼을 새로 그려 임시저장도 그 종류 것으로 읽는다
+  return KINDS.includes(kind) ? <OrderForm key={kind} kind={kind} /> : <Navigate to="/orders/new" replace />
+}
+
+function OrderForm({ kind }: { kind: Kind }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const reorder = (useLocation().state as { reorder?: ReorderState } | null)?.reorder
-  const [defaultValues] = useState(() => (reorder ? fromReorder(reorder) : loadDraft()))
+  const [defaultValues] = useState(() => (reorder ? fromReorder(reorder) : loadDraft(kind)))
   const form = useForm<NewOrderForm>({ resolver: zodResolver(newOrderSchema), defaultValues })
 
   const onValid = (values: NewOrderForm) => {
     // TODO(API): 오더 요청 API로 전송
-    console.log('[new order]', values)
+    console.log('[new order]', { kind, ...values })
     try {
-      localStorage.removeItem(DRAFT_KEY)
+      localStorage.removeItem(draftKey(kind))
     } catch {
       // 저장소를 못 쓰는 환경이면 무시
     }
@@ -67,7 +76,7 @@ export default function NewOrder() {
 
   const saveDraft = () => {
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...form.getValues(), files: [] }))
+      localStorage.setItem(draftKey(kind), JSON.stringify({ ...form.getValues(), files: [] }))
       toast.success(t('newOrder.toast.draftSaved'), { description: t('newOrder.toast.draftSavedDescription') })
     } catch {
       toast.error(t('newOrder.toast.draftUnavailable'))
@@ -80,11 +89,13 @@ export default function NewOrder() {
     <FormProvider {...form}>
       <form onSubmit={submit} noValidate>
         <header className="mb-5">
-          <Link to="/" className="mb-3 flex w-fit items-center gap-0.5 text-sm text-muted-foreground lg:hidden">
+          <Link to="/orders/new" className="mb-3 flex w-fit items-center gap-0.5 text-sm text-muted-foreground">
             <ChevronLeft className="size-4" />
-            {t('nav.home')}
+            {t('newOrder.choose.title')}
           </Link>
-          <h1 className="text-[22px] font-bold">{t('newOrder.title')}</h1>
+          <h1 className="text-[22px] font-bold">
+            {t('newOrder.title')} · {t(`newOrder.choose.${kind}.title`)}
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             <Trans i18nKey="newOrder.subtitle" components={{ req: <span className="text-destructive" /> }} />
           </p>

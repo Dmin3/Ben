@@ -1,10 +1,11 @@
 import { ArrowLeft } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
-import { ADMIN_STEPS } from '@/mocks/admin'
+import { KIND_STEPS, type OrderKind } from '@/components/order/steps'
 import { panel } from './styles'
 import { useAdminUser } from './me'
 
@@ -106,23 +107,25 @@ export function Stat({
   )
 }
 
-/** 표 위 작은 단계 막대: 지난 단계 진하게, 현재 단계 밝게, 지연이면 현재 단계 빨강 */
-export function StepBar({ step, delayed }: { step: number; delayed?: boolean }) {
+/** 표 안 작은 단계 막대: 지난 단계 진하게, 현재 단계 밝게, 지연이면 현재 단계 빨강. step이 null이면 견적 중 */
+export function StepBar({ kind, step, delayed }: { kind: OrderKind; step: number | null; delayed?: boolean }) {
   const { t } = useTranslation()
+  const steps = KIND_STEPS[kind]
+  const now = step === null ? 'quote' : steps[step]
   return (
     <div className="min-w-32 space-y-1">
       <div className="flex gap-0.5">
-        {ADMIN_STEPS.map((s, i) => (
+        {steps.map((s, i) => (
           <span
             key={s}
             className={cn(
               'h-1 flex-1 rounded-full',
-              i < step ? 'bg-primary' : i === step ? (delayed ? 'bg-destructive' : 'bg-primary/50') : 'bg-border',
+              step === null ? 'bg-border' : i < step ? 'bg-primary' : i === step ? (delayed ? 'bg-destructive' : 'bg-primary/50') : 'bg-border',
             )}
           />
         ))}
       </div>
-      <div className="text-xs text-muted-foreground">{t('adminPages.stepNow', { step: t(`adminPages.steps.${ADMIN_STEPS[step]}`) })}</div>
+      <div className="text-xs text-muted-foreground">{t('adminPages.stepNow', { step: t(`adminPages.steps.${now}`) })}</div>
     </div>
   )
 }
@@ -149,6 +152,55 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
     >
       <span className={cn('absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow transition-transform', checked && 'translate-x-4')} />
     </button>
+  )
+}
+
+/** 상태 칩: 선택은 파랑 채움, 숫자는 흐리게 (시안 주문관리·신규오더확인) */
+export function StatusChips<T extends string>({
+  options,
+  value,
+  onChange,
+  danger,
+}: {
+  options: { value: T; label: string; count?: number }[]
+  value: T
+  onChange: (v: T) => void
+  /** 빨간 글자로 보일 칩 (지연) */
+  danger?: T
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {options.map((c) => {
+        const on = value === c.value
+        return (
+          <button
+            key={c.value}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(c.value)}
+            className={cn(
+              'h-8 rounded-full border px-3 text-xs font-semibold',
+              on ? 'border-primary bg-primary text-primary-foreground' : c.value === danger ? 'text-destructive hover:bg-muted' : 'hover:bg-muted',
+            )}
+          >
+            {c.label}
+            {c.count !== undefined && <span className={cn('ml-1 font-normal tabular-nums', on ? 'text-primary-foreground/70' : 'text-subtle-foreground')}>{c.count}</span>}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** 앞뒤에 단위가 붙은 입력칸 (¥ 200, 300 장) */
+export function UnitInput({ before, after, className, ...props }: ComponentProps<typeof Input> & { before?: string; after?: string }) {
+  const unit = 'pointer-events-none absolute top-1/2 -translate-y-1/2 text-sm text-muted-foreground'
+  return (
+    <div className={cn('relative', className)}>
+      {before && <span className={cn(unit, 'left-3')}>{before}</span>}
+      <Input {...props} className={cn('h-10', before && 'pl-7', after && 'pr-9')} />
+      {after && <span className={cn(unit, 'right-3')}>{after}</span>}
+    </div>
   )
 }
 

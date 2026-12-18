@@ -26,6 +26,7 @@ type ApiProduct = {
   leadTime: string | null
   memo: string | null
   active: boolean
+  createdAt: string
   variants: ApiVariant[]
   images: { id: string; url: string }[]
 }
@@ -51,6 +52,7 @@ export type SourcingItem = {
   /** 사진. 1번이 대표 */
   photos: { id: string; url: string }[]
   active: boolean
+  createdAt: string
   variants: ApiVariant[]
 }
 
@@ -74,6 +76,7 @@ function toItem(p: ApiProduct): SourcingItem {
     memo: p.memo ?? undefined,
     photos: p.images,
     active: p.active,
+    createdAt: p.createdAt,
     variants: p.variants,
   }
 }

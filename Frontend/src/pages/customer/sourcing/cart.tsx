@@ -5,10 +5,9 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { Stepper } from '@/components/stepper'
-import { Swatch } from '@/components/swatch'
+import { Choose } from './choose'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { num, yuan } from '@/lib/format'
 import { cn, uuid } from '@/lib/utils'
 import { getJson, postJson } from '@/lib/api'
@@ -18,27 +17,6 @@ const box = 'rounded-2xl bg-card ring-1 ring-border'
 
 function Check({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-label={label} className="size-5 shrink-0 accent-primary" />
-}
-
-function Choose({ value, options, onChange, label, swatch }: { value: string; options: string[]; onChange: (v: string) => void; label: string; swatch?: (v: string) => string }) {
-  const items = options.map((o) => ({ value: o, label: o }))
-  return (
-    <Select items={items} value={value} onValueChange={(v) => v && onChange(v as string)}>
-      <SelectTrigger aria-label={label} className="h-10 w-full bg-card">
-        <span className="flex items-center gap-2">
-          {swatch && <Swatch hex={swatch(value)} />}
-          <SelectValue />
-        </span>
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((o) => (
-          <SelectItem key={o} value={o}>
-            {o}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  )
 }
 
 /** 품목 하나: 머리줄(체크·사진·품번·금액) + 컬러·사이즈·수량 줄 + 요청 사항 */
@@ -220,17 +198,17 @@ export default function SourcingCart() {
     await queryClient.invalidateQueries({ queryKey: ['deposit'] })
     if (!res.ok) return onError(new Error(res.code))
     toast.success(t('sourcing.cartPage.ordered', { count: chosen.length }))
-    navigate('/sourcing/orders')
+    navigate('/products/sourcing/orders')
   }
 
   return (
-    <div className="space-y-4">
+    <div className="cart-tone space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-[22px] font-bold">{t('sourcing.cart')}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t('sourcing.cartPage.desc')}</p>
         </div>
-        <Link to="/sourcing" className={cn(buttonVariants({ variant: 'outline' }), 'h-10')}>
+        <Link to="/products/sourcing" className={cn(buttonVariants({ variant: 'outline' }), 'h-10')}>
           <ChevronLeft /> {t('sourcing.cartPage.addMore')}
         </Link>
       </header>
@@ -238,12 +216,12 @@ export default function SourcingCart() {
       {cart.length === 0 ? (
         <div className={cn(box, 'space-y-3 py-16 text-center')}>
           <p className="text-sm text-muted-foreground">{t('sourcing.cartPage.empty')}</p>
-          <Link to="/sourcing" className={buttonVariants()}>{t('sourcing.cartPage.goShop')}</Link>
+          <Link to="/products/sourcing" className={buttonVariants()}>{t('sourcing.cartPage.goShop')}</Link>
         </div>
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="space-y-3">
-            <div className={cn(box, 'flex items-center gap-3 px-4 py-3')}>
+            <div className={cn(box, 'flex items-center gap-3 rounded-xl px-4 py-4')}>
               <Check
                 checked={allChecked}
                 onChange={(v) => setChecked(allLines, v)}
@@ -268,7 +246,7 @@ export default function SourcingCart() {
             })}
           </div>
 
-          <aside className={cn(box, 'divide-y lg:sticky lg:top-6')}>
+          <aside className={cn(box, 'divide-y overflow-hidden lg:sticky lg:top-6')}>
             <div className="p-5 text-base font-bold">{t('sourcing.cartPage.summary')}</div>
             <dl className="space-y-3 p-5 text-sm">
               <div className="flex justify-between"><dt className="text-muted-foreground">{t('sourcing.cartPage.items')}</dt><dd className="font-bold">{t('sourcing.cartPage.itemsValue', { count: chosen.length, lines: lineCount })}</dd></div>
@@ -303,9 +281,9 @@ export default function SourcingCart() {
               <Button className="h-14 w-full text-base font-bold" disabled={!chosen.length || short || busy} onClick={order}>
                 {t('sourcing.cartPage.order', { count: chosen.length })}
               </Button>
-              <p className="text-center text-xs text-muted-foreground">{t('sourcing.cartPage.orderHint')}</p>
+              <p className="text-center text-xs leading-relaxed whitespace-pre-line break-keep text-muted-foreground">{t('sourcing.cartPage.orderHint')}</p>
             </div>
-            <div className="space-y-2.5 p-5">
+            <div className="space-y-2.5 bg-muted/40 p-5">
               <div className="text-sm font-bold">{t('sourcing.cartPage.after')}</div>
               <ol className="space-y-2 text-[13px]">
                 {(['1', '2', '3'] as const).map((n) => (
