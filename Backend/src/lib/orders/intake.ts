@@ -1,4 +1,6 @@
-import { createHash, randomUUID } from "node:crypto";
+import { nextOrderCode } from "./code";
+import { orderSummary } from "./summary";
+import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 import { getDb } from "@/db/client";
@@ -85,7 +87,10 @@ export async function create(actor: AuthContext, input: z.output<typeof intake>)
     if (prior) {
       if (prior.requestHash !== requestHash)
         throw new AppError(409, "ORDER_KEY_REUSED", "다른 주문에 사용된 요청 키입니다.");
-      return present(prior, await readDetails(tx, prior.id));
+      return {
+        ...present(prior, await readDetails(tx, prior.id)),
+        ...(await orderSummary(tx, [prior], actor.accountId))(prior),
+      };
     }
     const oemProductId = input.kind === "production" ? input.oemProductId : undefined;
     if (oemProductId) {
@@ -109,13 +114,16 @@ export async function create(actor: AuthContext, input: z.output<typeof intake>)
       kind,
       productName,
 
-      orderCode: (kind === "production" ? "OEM-" : "LOG-") + randomUUID(),
+      orderCode: await nextOrderCode(tx),
       requestKey,
       requestHash,
       stage: stages[kind][0],
       status: "pending",
     });
     await insertDetails(tx, row.id, input);
-    return present(row, await readDetails(tx, row.id));
+    return {
+      ...present(row, await readDetails(tx, row.id)),
+      ...(await orderSummary(tx, [row], actor.accountId))(row),
+    };
   });
 }

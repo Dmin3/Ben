@@ -1,5 +1,12 @@
 # BEN Backend Agent Notes
 
+## PR #23·#24 우선순위 1 — 주문 단계 및 표시 정보
+- 기준 main f4cf34a는 운영 0018까지 반영됐다. 이 아래의 미배포 문구는 당시 이력이다. 이번 0019_short_order_codes는 로컬에만 적용했다. 배포 시 앱 교체 전에 시퀀스 마이그레이션을 적용한다.
+- 신규 생산·사입·물류는 src/lib/orders/code.ts에서 KST 연도와 공통 PostgreSQL 시퀀스로 BEN-YYYY-0001 형식의 orderCode를 발급한다. 기존 번호 보존. 주문 UUID로 조회한다. 사입은 구매·원장·진행 이력에서 같은 번호를 사용한다.
+- revert는 active에서 이전 단계로 한 칸만 이동하고 사유 선택. 양산→샘플도 active 유지 후 advance 가능. QC 요청 해제, 견적·담당자·결제·제작상품 유지. restore는 반려 직전 상태 복구로 별도 유지한다. 고객 이력·알림에 사유가 보인다.
+- src/lib/orders/summary.ts가 주문 목록·상세의 담당자 이름, 공장, 품번을 일괄 조회한다. 고객은 연결과 공장이 모두 ACTIVE인 경우만 factoryId/factoryName을 받는다. OEM에도 동일 적용. 품질, 내부 메모, 운영자 ID는 고객에게 비공개다.
+- 주문 응답은 managerName, assistantName, purchaseItemCount, productNumbers, factoryId, factoryName 추가. 품목 수는 고유 상품 기준이며 품번은 주문 당시 스냅샷 기준. docs/orders-api.md, docs/purchase-api.md와 각 OpenAPI 참고. 프론트 및 기존 URL 변경 없음.
+
 ## 2026-12-18 주문 상세 분리 및 반려 원복
 - 0018_split_order_details.sql은 0017 다음 적용. 로컬만 적용했다. 이전 앱은 work_orders.details에 의존하므로 운영 전환 시 쓰기 중지·백업 후 마이그레이션과 새 앱 전환을 함께 진행한다. 이전 앱만 재시작하는 롤백은 불가능하다.
 - work_orders는 공통 ID·진행 상태·배정·연결을 보관한다. production_orders와 logistics_orders는 order_id PK/FK, 사입은 기존 purchase_orders와 work_orders.purchase_id UNIQUE FK를 유지한다. 색상별 수량 배열은 상세 테이블의 quantities JSONB다.

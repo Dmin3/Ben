@@ -1197,6 +1197,13 @@
                     "version": 4,
                     "message": "고객과 양산 재개 합의"
                   }
+                },
+                "revert": {
+                  "value": {
+                    "action": "revert",
+                    "version": 6,
+                    "message": "이전 단계 재진행"
+                  }
                 }
               }
             }
@@ -1229,7 +1236,7 @@
             "description": "상태 또는 버전 충돌"
           }
         },
-        "description": "ADMIN/SUPER_ADMIN. reject는 pending/needs_info/active에서 현재 단계에 정지. restore는 rejected에서 직전 상태로 복구. 두 액션은 사유(message)와 최신 version 필수. 이력 누락, 잘못된 상태, 버전 충돌은 409. 완료 건과 결제 원장은 변경하지 않는다."
+        "description": "ADMIN/SUPER_ADMIN. reject는 pending/needs_info/active에서 현재 단계에 정지. restore는 rejected에서 직전 상태로 복구. 두 액션은 사유(message)와 최신 version 필수. 이력 누락, 잘못된 상태, 버전 충돌은 409. 완료 건과 결제 원장은 변경하지 않는다. revert는 진행 중(active) 주문을 한 단계 되돌린다. 사유 선택. 첫 단계 불가. 양산에서 샘플로 이동해도 active 유지."
       }
     },
     "/api/admin/oem/products/{id}/photos": {
@@ -1783,7 +1790,8 @@
                 "type": "string",
                 "enum": [
                   "advance",
-                  "complete"
+                  "complete",
+                  "revert"
                 ]
               },
               "message": {
@@ -2041,7 +2049,8 @@
             "format": "uuid"
           },
           "orderCode": {
-            "type": "string"
+            "type": "string",
+            "description": "신규 BEN-YYYY-0001 (KST, 전체 공통 순번), 기존 번호 유지"
           },
           "kind": {
             "enum": [
@@ -2126,6 +2135,44 @@
           },
           "qcRequested": {
             "type": "boolean"
+          },
+          "managerName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "assistantName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "factoryId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "고객은 활성 연결된 공장만 조회"
+          },
+          "factoryName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "purchaseItemCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "주문 상품 ID 중복 제외 개수"
+          },
+          "productNumbers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
           }
         }
       },
@@ -2152,16 +2199,12 @@
             "maxLength": 160
           },
           "factoryId": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "uuid",
-                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "고객은 활성 연결된 공장만 조회"
           },
           "unitPrice": {
             "anyOf": [
@@ -2248,6 +2291,12 @@
           },
           "runs": {
             "type": "integer"
+          },
+          "factoryName": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       }

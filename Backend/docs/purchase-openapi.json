@@ -2123,7 +2123,8 @@
             "format": "uuid"
           },
           "orderCode": {
-            "type": "string"
+            "type": "string",
+            "description": "신규 BEN-YYYY-0001 (KST, 전체 공통 순번), 기존 번호 유지"
           },
           "accountId": {
             "type": "string",
@@ -2156,6 +2157,18 @@
               "null"
             ],
             "description": "진행 상태와 단계, 버전 및 진행률"
+          },
+          "purchaseItemCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "주문 상품 ID 중복 제외 개수"
+          },
+          "productNumbers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
           }
         },
         "required": []

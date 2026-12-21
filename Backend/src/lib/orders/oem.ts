@@ -1,5 +1,6 @@
 import { and, asc, count, desc, eq, ilike, inArray } from "drizzle-orm";
 import { z } from "zod";
+import { factoryLookup } from "./summary";
 import { getDb } from "@/db/client";
 import {
   accounts,
@@ -46,7 +47,8 @@ async function decorate(rows: (typeof products.$inferSelect)[], customer?: strin
   if (!rows.length) return [];
   const ids = rows.map((r) => r.id);
   const db = getDb();
-  const [images, history] = await Promise.all([
+  const [factory, images, history] = await Promise.all([
+    factoryLookup(db, rows, customer),
     db
       .select({ id: photos.id, productId: photos.productId, name: photos.name })
       .from(photos)
@@ -75,7 +77,7 @@ async function decorate(rows: (typeof products.$inferSelect)[], customer?: strin
       ...row,
       qualityMemo: customer ? undefined : row.qualityMemo,
       quality: customer ? undefined : row.quality,
-      factoryId: customer ? undefined : row.factoryId,
+      ...factory(row.factoryId),
       images: images.filter((i) => i.productId === row.id),
       history: linked,
       runs: completed.length,

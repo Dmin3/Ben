@@ -95,7 +95,7 @@ export const command = z.discriminatedUnion("action", [
       .refine((v) => Number(v) > 0),
   }),
   z.strictObject({ version, action: z.enum(["request_info", "reject", "restore"]), message: reason }),
-  z.strictObject({ version, action: z.enum(["advance", "complete"]), message: reason.optional() }),
+  z.strictObject({ version, action: z.enum(["advance", "complete", "revert"]), message: reason.optional() }),
 ]);
 export type Command = z.output<typeof command> | z.output<typeof reply>;
 export function transition(
@@ -151,6 +151,11 @@ export function transition(
       case "quote":
         if (status === "active" && stage === "mass") return { quoteCny: cmd.quoteCny };
         break;
+      case "revert": {
+        const index = stages[kind].indexOf(stage);
+        if (status === "active" && index > 0) return { stage: stages[kind][index - 1], qcRequested: false };
+        break;
+      }
       case "advance":
         if (status === "active" && next) return { stage: next, qcRequested: false };
         break;

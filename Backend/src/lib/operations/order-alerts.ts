@@ -13,6 +13,7 @@ const actions = [
   "approve",
   "quote",
   "advance",
+  "revert",
   "complete",
   "schedule",
 ];

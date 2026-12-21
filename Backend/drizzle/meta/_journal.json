@@ -134,6 +134,13 @@
       "when": 1797564561947,
       "tag": "0018_split_order_details",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797814240731,
+      "tag": "0019_short_order_codes",
+      "breakpoints": true
     }
   ]
 }

@@ -64,12 +64,6 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
     afterEach(async () => {
         for (const id of memberIds)
             await revokeMemberSessions(id);
-        if (factoryIds.length) {
-            const files = await db().select().from(factoryFiles).where(inArray(factoryFiles.factoryId, factoryIds));
-            for (const f of files)
-                await cleanupObject(f.objectKey);
-            await db().delete(factories).where(inArray(factories.id, factoryIds));
-        }
         if (noticeIds.length)
             await db().delete(notices).where(inArray(notices.id, noticeIds));
         if (financeIds.length)
@@ -91,6 +85,12 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
         }
         if (accountIds.length)
             await db().delete(accounts).where(inArray(accounts.id, accountIds));
+        if (factoryIds.length) {
+            const files = await db().select().from(factoryFiles).where(inArray(factoryFiles.factoryId, factoryIds));
+            for (const f of files)
+                await cleanupObject(f.objectKey);
+            await db().delete(factories).where(inArray(factories.id, factoryIds));
+        }
         if (userIds.length)
             await db().delete(users).where(inArray(users.id, userIds));
         if (redisKeys.length)
@@ -174,6 +174,46 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
         expect((await json("/api/orders",owner)).items[0].details).toEqual(details);
         expect((await json(path,admin,"POST",{action:"advance",version:10})).stage).toBe("inbound");
     },30000);
+    it("moves back one step and scopes assigned names and factory links",async()=>{
+        const f=await json("/api/admin/factories",admin,"POST",{code:"test-"+randomUUID(),name:"factory-test",region:"Seoul",primaryCategory:"coat",contactName:"internal"});
+        factoryIds.push(f.id);
+        const input={kind:"production",requestKey:randomUUID(),productName:"jacket",shipping:"sea",destination:"Seoul",
+            category:"outer",process:"sample",dueDate:"2027-02-01",quantities:[{color:"red",size:"M",qty:5}]};
+        const created=await json("/api/orders",owner,"POST",input);
+        expect(created.orderCode).toMatch(/^BEN-[0-9]{4}-[0-9]{4,}$/);
+        expect((await json("/api/orders",owner,"POST",input)).orderCode).toBe(created.orderCode);
+        const path="/api/orders/"+created.id;
+        const actions="/api/admin/orders/"+created.id+"/actions";
+        const mass=await json(actions,admin,"POST",{action:"approve",version:0,managerId:admin.userId,assistantId:root.userId,factoryId:f.id});
+        const product="/api/oem/products/"+mass.oemProductId;
+        await json("/api/admin/oem/products/"+mass.oemProductId,admin,"PATCH",{visible:true,quality:"A",qualityMemo:"secret"});
+        expect(await json(path,sub)).toMatchObject({factoryId:null,factoryName:null});
+        expect(await json(product,owner)).toMatchObject({factoryId:null,factoryName:null});
+        await json("/api/admin/factories/"+f.id+"/accounts/"+owner.accountId,admin,"PUT",{status:"ACTIVE"});
+        const linked={factoryId:f.id,factoryName:"factory-test"};
+        for(const row of [await json(path,owner),(await json("/api/orders",sub)).items[0]]){
+            expect(row).toMatchObject({...linked,managerName:"ops-test",assistantName:"ops-test"});
+            expect(row).not.toHaveProperty("managerId");
+            expect(row).not.toHaveProperty("assistantId");
+        }
+        for(const item of [await json(product,owner),(await json("/api/oem/products",sub)).items[0]]){
+            expect(item).toMatchObject(linked);
+            expect(item).not.toHaveProperty("quality");
+            expect(item).not.toHaveProperty("qualityMemo");
+        }
+        expect((await call(product,other)).status).toBe(404);
+        await json(actions,admin,"POST",{action:"quote",version:1,quoteCny:"95.00"});
+        const back={action:"revert",version:2};
+        expect((await call(actions,owner,"POST",back)).status).toBe(403);
+        const requests=await Promise.all([admin,root].map(u=>call(actions,u,"POST",back)));
+        expect(requests.map(r=>r.status).sort()).toEqual([200,409]);
+        const sample=await json(path,owner);
+        expect(sample).toMatchObject({stage:"sample",status:"active",quoteCny:"95.00",oemProductId:mass.oemProductId});
+        expect(sample.history.at(-1).action).toBe("revert");
+        expect((await json("/api/notifications",sub)).orders[0].action).toBe("revert");
+        expect((await call(actions,admin,"POST",{...back,version:3})).status).toBe(409);
+        expect(await json(actions,admin,"POST",{action:"advance",version:3})).toMatchObject({stage:"mass",status:"active",quoteCny:"95.00",oemProductId:mass.oemProductId});
+    },60000);
     it("scopes order review, handles retries and advances once under contention", async () => {
         const input = {kind:"production",requestKey:randomUUID(),productName:"coat",shipping:"sea",destination:"Seoul",
             category:"outer",process:"sample",dueDate:"2027-02-01",quantities:[{color:"black",size:"M",qty:10}]};

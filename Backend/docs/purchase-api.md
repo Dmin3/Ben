@@ -1,5 +1,8 @@
 # 사입 API 계약
 
+- 사입 주문 목록·상세와 생성 응답에 purchaseItemCount(서로 다른 상품 ID 수), productNumbers(주문 시점의 중복 제거 품번 배열)를 제공한다. 색상·사이즈만 다른 동일 상품은 한 품목이다.
+- 신규 사입 orderCode는 생산·물류와 동일한 BEN-YYYY-0001 형식의 공통 순번이다. 기존 주문번호와 UUID는 유지된다. 관리자 revert는 주문 상태만 이동하며 원장을 재처리하지 않는다.
+
 - 프론트 코드는 변경하지 않는다. 기본 경로 `/api/purchase`, 운영자 경로 `/api/admin/purchase`.
 - JWT Bearer 또는 기존 로그인 쿠키. 운영자는 SUPER_ADMIN/ADMIN, 고객은 MAIN/SUB. 고객만 장바구니와 주문 생성 가능.
 - accountId 미지정 또는 null이면 공용, 지정 시 해당 화주 전용. 판매 중지 또는 soldOut=true인 상품은 담기와 주문을 차단한다.

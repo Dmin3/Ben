@@ -7,6 +7,7 @@ import {
   jsonb,
   numeric,
   pgTable,
+  pgSequence,
   text,
   timestamp,
   uniqueIndex,
@@ -14,6 +15,8 @@ import {
 } from "drizzle-orm/pg-core";
 import { accounts, factories, users } from "./schema";
 import { purchaseOrders } from "./purchase-schema";
+
+export const orderCodeSequence = pgSequence("order_code_seq");
 
 const created = () => timestamp("created_at", { withTimezone: true }).defaultNow().notNull();
 const account = () =>
