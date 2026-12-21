@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { registerMainAccount } from "@/lib/auth/service";
 import { setAuthCookies } from "@/lib/auth/cookies";
-import { jsonError } from "@/lib/http";
+import { AppError, jsonError } from "@/lib/http";
 import { readRequestBody } from "@/lib/request-body";
 
 const schema = z.object({
@@ -41,6 +41,9 @@ export async function POST(request: Request) {
     setAuthCookies(response, result.tokens);
     return response;
   } catch (error) {
+    if (error instanceof AppError) {
+      console.warn("MAIN_SIGNUP_REJECTED", { status: error.status, code: error.code });
+    }
     return jsonError(error);
   }
 }

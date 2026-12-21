@@ -8,6 +8,7 @@ import { issueTokenPair } from "@/lib/auth/jwt";
 import { createSession, revokeMemberSessions, sessionExists } from "@/lib/auth/session-store";
 import type { AuthContext } from "@/lib/auth/types";
 import { hashPassword } from "@/lib/auth/password";
+import { signupProof, commitSignup } from "@/lib/auth/phone-verification";
 import { ensureRedisConnected } from "@/lib/redis";
 import { getEnv } from "@/lib/env";
 import { cleanupObject } from "@/lib/storage/objects";
@@ -61,6 +62,42 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
         other = await actor("USER");
         sub = await actor("USER", owner.accountId);
     });
+    it("keeps signup proof on conflict and rollback, then admits one concurrent retry", async () => {
+        const redis = await ensureRedisConnected();
+        const phone = "010" + String(Math.floor(Math.random() * 100000000)).padStart(8, "0");
+        const token = randomUUID();
+        const key = `auth:sms:verified:${token}`;
+        redisKeys.push(key);
+        await redis.set(key, JSON.stringify({ phone, purpose: "MAIN_SIGNUP" }), "EX", 90);
+        const data = {
+            accountCode: token.slice(0, 20), phone, phoneVerificationToken: token,
+            name: "test", accountName: "test", businessRegistrationNumber: "0000000000",
+            password: randomUUID(), email: owner.email,
+        };
+        const signup = () => call("/api/auth/main/register", undefined, "POST", data);
+        const conflict = await signup();
+        expect(conflict.status).toBe(409);
+        const body = await conflict.text();
+        expect(JSON.parse(body).error.code).toBe("EMAIL_EXISTS");
+        expect(await redis.ttl(key)).toBeGreaterThan(0);
+        await expect(signupProof(token, phone, "SUB_SIGNUP")).rejects.toMatchObject({ code: "PHONE_VERIFICATION_MISMATCH" });
+        const proof = await signupProof(token, phone, "MAIN_SIGNUP");
+        const ttl = await redis.pttl(key);
+        await expect(commitSignup(proof, async () => { throw new Error("rollback"); })).rejects.toThrow("rollback");
+        expect(await redis.pttl(key)).toBeLessThanOrEqual(ttl);
+        data.email = token + "@example.invalid";
+        const results = await Promise.all([signup(), signup()]);
+        const rows = await db().select().from(accountMembers).innerJoin(users, eq(users.id, accountMembers.userId)).where(eq(users.email, data.email));
+        for (const row of rows) {
+            userIds.push(row.users.id);
+            accountIds.push(row.account_members.accountId);
+            memberIds.push(row.account_members.id);
+        }
+        expect(rows).toHaveLength(1);
+        expect(results.filter(r => r.status === 201)).toHaveLength(1);
+        expect(await redis.exists(key)).toBe(0);
+        expect((await signup()).status).toBe(400);
+    }, 30000);
     afterEach(async () => {
         for (const id of memberIds)
             await revokeMemberSessions(id);
