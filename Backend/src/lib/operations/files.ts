@@ -58,8 +58,7 @@ export async function upload(kind: Kind, id: string, actor: AuthContext, req: Re
     const visibility = f.form.get("visibility") ?? "INTERNAL";
     if (!["INTERNAL", "CUSTOMERS"].includes(String(visibility)))
         throw new AppError(400, "INVALID_VISIBILITY", "파일 공개 범위를 확인하세요.");
-    // Reuse the already protected CloudFront/IAM prefix; resource ownership stays in DB.
-    const key = await storeObject("invoices", f.bytes, f.type);
+    const key = await storeObject(kind === "notice" ? "notices" : "factories", f.bytes, f.type);
     try {
         return await getDb().transaction(async (tx) => {
             await lockOperator(tx, actor);
