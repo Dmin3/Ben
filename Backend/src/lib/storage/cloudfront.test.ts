@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { areas, newKey, validKey } from "./keys";
 import { signedFileUrl } from "./cloudfront";
 
 let dir: string;
@@ -23,6 +24,16 @@ it("creates a cryptographically valid, object-scoped URL expiring in 60 seconds"
   vi.stubEnv("CLOUDFRONT_URL", "https://d3gfn2gr5w7h89.cloudfront.net");
   vi.stubEnv("CLOUDFRONT_PUBLIC_KEY_ID", "TESTKEY");
   vi.stubEnv("CLOUDFRONT_PRIVATE_KEY_FILE", file);
+  vi.stubEnv("S3_DOMAIN_PREFIXES_ENABLED", "true");
+  for (const area of areas) {
+    const key = newKey(area, "s3");
+    expect(key.startsWith("ben/" + area + "/")).toBe(true);
+    expect(await signedFileUrl("s3:" + key)).toContain("/" + key + "?");
+    expect(validKey(key.replace(area, "../" + area))).toBe(false);
+  }
+  vi.stubEnv("S3_DOMAIN_PREFIXES_ENABLED", "false");
+  expect(newKey("orders", "s3")).toMatch(/^ben[/]invoices[/]/);
+  expect(newKey("oem", "s3")).toMatch(/^ben[/]purchase[/]/);
   vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-02T00:00:00Z"));
   const key = "ben/purchase/2026/12/12345678-1234-1234-1234-123456789abc";
   const url = new URL((await signedFileUrl(`s3:${key}`))!);

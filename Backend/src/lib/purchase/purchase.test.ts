@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { activities,workOrders } from "@/db/schema";
+import ExcelJS from "exceljs";
+import { readObject, deleteObject } from "@/lib/storage/objects";
+import { activities,workOrders,purchaseImportFiles } from "@/db/schema";
 import { users, accounts, accountMembers, depositTransactions as ledger, purchaseProducts, purchaseVariants, purchaseImages, purchaseCarts, purchaseOrders, purchaseOrderItems } from "@/db/schema";
 import type { AuthContext } from "@/lib/auth/types";
 import { issueTokenPair } from "@/lib/auth/jwt";
@@ -180,6 +182,34 @@ describe.skipIf(process.env.BEN_PURCHASE_DB_TEST !== "1")("purchase database int
     const [at, st, ot] = await Promise.all([token(admin), token(sub), token(other)]);
     async function request(path: string, access: string, method = "GET", body?: unknown) {
       return fetch(base + path, { method, headers: { Authorization: "Bearer " + access, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    }
+    const book = new ExcelJS.Workbook();
+    const sheet = book.addWorksheet("items");
+    sheet.addRow(["market","shopNumber","productNumber","unitPrice","sizes","colors","moq","leadTime","memo"]);
+    sheet.addRow(["M","S",randomUUID(),"35","F","black",10,"3d","test"]);
+    const bytes = Buffer.from(await book.xlsx.writeBuffer());
+    const form = new FormData();
+    form.set("file", new Blob([new Uint8Array(bytes)]), "items.xlsx");
+    const upload = () => fetch(base + "/api/admin/purchase/products/import", {
+      method: "POST", headers: { Authorization: "Bearer " + at }, body: form,
+    });
+    const imported = await upload();
+    expect(imported.status).toBe(201);
+    const id = (await imported.json()).items[0].id;
+    productIds.push(id);
+    const archives = () => getDb().select().from(purchaseImportFiles).where(eq(purchaseImportFiles.createdBy, admin.userId));
+    try {
+      expect((await upload()).ok).toBe(false);
+      const rows = await archives();
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ productIds: [id], originalName: "items.xlsx" });
+      expect(rows[0].objectKey).toMatch(/^local:ben[/]submissions[/]/);
+      expect(await readObject({objectKey: rows[0].objectKey, contentBase64: null})).toEqual(bytes);
+    } finally {
+      for (const row of await archives()) {
+        await getDb().delete(purchaseImportFiles).where(eq(purchaseImportFiles.id, row.id));
+        await deleteObject(row.objectKey);
+      }
     }
     const payload = { market: "M", shopNumber: "S", productNumber: randomUUID(), unitPrice: "35", sizes: ["F"], colors: [{ name: "블랙" }] };
     expect((await request("/api/admin/purchase/products", st, "POST", payload)).status).toBe(403);

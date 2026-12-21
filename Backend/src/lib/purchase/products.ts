@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { isNull, and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { accounts, purchaseProducts as products, purchaseVariants as variants, purchaseImages as images } from "@/db/schema";
+import { accounts, purchaseImportFiles, purchaseProducts as products, purchaseVariants as variants, purchaseImages as images } from "@/db/schema";
 import { AppError } from "@/lib/http";
 import type { ListQuery, ProductInput, ProductPatch } from "./schemas";
 
@@ -40,7 +40,7 @@ async function replaceVariants(tx: Tx, id: string, sizes: string[], colors: Prod
   });
 }
 
-export async function createProducts(actor: string, inputs: ProductInput[]) {
+export async function createProducts(actor: string, inputs: ProductInput[], archive?: { originalName: string; objectKey: string; sizeBytes: number }) {
   return getDb().transaction(async tx => {
     const result = [];
     for (const input of inputs) {
@@ -50,6 +50,9 @@ export async function createProducts(actor: string, inputs: ProductInput[]) {
       await replaceVariants(tx, product.id, sizes, colors,fields.optionGroups);
       result.push(product);
     }
+    if (archive) await tx.insert(purchaseImportFiles).values({
+      ...archive, createdBy: actor, productIds: result.map(p => p.id),
+    });
     return result;
   });
 }

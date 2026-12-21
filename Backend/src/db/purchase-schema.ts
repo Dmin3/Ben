@@ -2,6 +2,16 @@ import { boolean, check, index, integer, jsonb, numeric, pgTable, text, timestam
 import { sql } from "drizzle-orm";
 import { accounts, users } from "./schema";
 
+export const purchaseImportFiles = pgTable("purchase_import_files", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+  originalName: text("original_name").notNull(),
+  objectKey: text("object_key").notNull().unique(),
+  sizeBytes: integer("size_bytes").notNull(),
+  productIds: uuid("product_ids").array().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 export const purchaseProducts = pgTable("purchase_products", {
   id: uuid("id").primaryKey().defaultRandom(),
   accountId: uuid("account_id").references(()=>accounts.id),

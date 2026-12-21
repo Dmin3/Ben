@@ -12,7 +12,7 @@ export async function upload(req: Request, id: string, accountId: string) {
   const [order] = await db.select({ id: workOrders.id }).from(workOrders).where(where);
   if (!order) throw missing();
   const { bytes, type, name } = await parseFile(req);
-  const objectKey = await storeObject("invoices", bytes, type);
+  const objectKey = await storeObject("orders", bytes, type);
   try {
     return await db.transaction(async (tx) => {
       const [row] = await tx.select().from(workOrders).where(where).for("update");

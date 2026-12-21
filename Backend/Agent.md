@@ -255,3 +255,8 @@
 - 비활성·SSO_ONLY 계정은 거절한다. 동일 이메일·비밀번호로 활성 소속이 여러 개면 임의 선택하지 않고 409 MULTIPLE_MEMBERSHIPS를 반환한다. SMS 가입 정책은 변경하지 않는다.
 
 - 검증·배포 완료: 61개 테스트 통과, lint/TypeScript/Docker build 성공. 운영 backend image=ben-backend:email-login-20261208, frontend=3045bbd 유지. Chrome 실제 고객 로그인 폼으로 테스트 이메일 로그인 후 고객 홈·소속·계정명 표시 확인. DB 마이그레이션 없음.
+
+## 파일 보관 정책 (0020)
+신규 파일은 `ben/{업무}/YYYY/MM/UUID`에 저장한다. 사입 사진 `purchase`, 제작 사진 `oem`, 주문 첨부 `orders`, 공장 `factories`, 공지 `notices`, 인보이스 `invoices`, 사입 일괄 등록 원본 `submissions`를 사용한다. `qc`는 예약 경로다. 기존 키는 그대로 읽는다.
+0020 마이그레이션 후 사입 엑셀 등록 시 원본을 보관하고 `purchase_import_files`에 원본명, 바이트 수, 등록자, 시각, 저장 키와 상품 ID 목록을 기록한다. 상품과 보관 기록은 한 트랜잭션으로 처리하며 실패하면 업로드 파일 삭제를 시도한다. JSON 요청은 보관 대상에서 제외한다. 별도 원본 다운로드 API는 없다.
+CloudFront `ben/*` 전체에 신뢰 키 그룹을 적용한 후 `S3_DOMAIN_PREFIXES_ENABLED=true`를 설정한다. 비활성화 시 S3 쓰기는 기존 purchase, invoices 경로만 사용한다.

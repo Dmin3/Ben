@@ -143,7 +143,7 @@ export async function saveOem(
 export async function uploadPhoto(req: Request, id: string, actor: AuthContext) {
   const { name, type, bytes } = await parseFile(req);
   if (!type.startsWith("image/")) throw new AppError(400, "IMAGE_REQUIRED", "이미지만 등록 가능합니다.");
-  const objectKey = await storeObject("purchase", bytes, type);
+  const objectKey = await storeObject("oem", bytes, type);
   try {
     return await getDb().transaction(async (tx) => {
       await lockOperator(tx, actor);

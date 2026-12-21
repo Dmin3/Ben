@@ -1,3 +1,4 @@
+import { validKey } from "./keys";
 import { readFile } from "node:fs/promises";
 import { getSignedUrl } from "@aws-sdk/cloudfront-signer";
 
@@ -5,7 +6,7 @@ import { getSignedUrl } from "@aws-sdk/cloudfront-signer";
 export async function signedFileUrl(objectKey: string | null) {
   if (process.env.CLOUDFRONT_ENABLED !== "true" || !objectKey?.startsWith("s3:")) return null;
   const key = objectKey.slice(3);
-  if (!/^ben\/(purchase|invoices)\/(?:\d{4}\/(?:0[1-9]|1[0-2])\/)?[a-f0-9-]{36}$/.test(key)) throw new Error("Invalid CDN object key");
+  if (!validKey(key)) throw new Error("Invalid CDN object key");
   const domain = new URL(process.env.CLOUDFRONT_URL ?? "");
   if (domain.protocol !== "https:" || domain.pathname !== "/" || domain.search || domain.hash || domain.username || domain.password) throw new Error("Invalid CLOUDFRONT_URL");
   const keyPairId = process.env.CLOUDFRONT_PUBLIC_KEY_ID;
