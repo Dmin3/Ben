@@ -1,3 +1,5 @@
+import { purchaseSummary } from "@/lib/orders/summary";
+import { nextOrderCode } from "@/lib/orders/code";
 import { createHash, randomUUID } from "node:crypto";
 import { workOrders } from "@/db/schema";
 import { progress } from "@/lib/orders/workflow";
@@ -41,7 +43,7 @@ export async function placeOrder(auth: AuthContext, input: OrderInput) {
     if (total !== cents(input.expectedTotal)) throw new AppError(409, "PRICE_CHANGED", "최신 금액을 확인하고 다시 주문해 주세요.");
     const [balance] = await tx.select({ value: sql<string>`coalesce(sum(${ledger.amount}),0)::text` }).from(ledger).where(eq(ledger.accountId, auth.accountId));
     if (cents(balance.value) < total) throw new AppError(409, "INSUFFICIENT_BALANCE", "예치금이 부족합니다.");
-    const [order] = await tx.insert(orders).values({ orderCode: `PO-${randomUUID()}`, accountId: auth.accountId, createdBy: auth.userId,
+    const [order] = await tx.insert(orders).values({ orderCode: await nextOrderCode(tx), accountId: auth.accountId, createdBy: auth.userId,
       total: decimal(total), shippingMethod: input.shippingMethod, requestKey: input.requestKey, requestHash }).returning();
     await tx.insert(orderItems).values(selected.map(row => ({ orderId: order.id, productId: row.product.id, variantId: row.variant.id,
       quantity: row.quantity, amount: decimal(cents(row.product.unitPrice) * BigInt(row.quantity)), note: row.note,
@@ -59,12 +61,13 @@ export async function placeOrder(auth: AuthContext, input: OrderInput) {
 
 async function withProgress<T extends {id:string}>(items:T[]){
   if(!items.length) return [];
+  const summarize=await purchaseSummary(getDb(),items.map(i=>i.id));
   const workflows=await getDb().select({id:workOrders.id,kind:workOrders.kind,stage:workOrders.stage,status:workOrders.status,version:workOrders.version})
     .from(workOrders).where(inArray(workOrders.purchaseId,items.map(i=>i.id)));
   const lookup=new Map(workflows.map(row=>[row.id,row]));
   return items.map(item=>{
     const row=lookup.get(item.id);
-    return {...item,workflow:row?{...row,...progress(row)}:null};
+    return {...item,...summarize(item.id),workflow:row?{...row,...progress(row)}:null};
   });
 }
 export async function listOrders(query: ListQuery, accountId?: string) {

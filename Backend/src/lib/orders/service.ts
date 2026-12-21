@@ -19,6 +19,7 @@ import { audit } from "@/lib/operations/audit";
 import { like, lockOperator, offset } from "@/lib/operations/core";
 import { orderDetail } from "@/lib/purchase/orders";
 import { payloads, readDetails } from "./details";
+import { orderSummary } from "./summary";
 import { present } from "./intake";
 import { filters, transition, type Command } from "./workflow";
 
@@ -62,9 +63,15 @@ export async function list(q: z.output<typeof filters>, customerId?: string) {
       .offset(offset(q)),
     db.select({ n: count() }).from(orders).innerJoin(accounts, join).where(where),
   ]);
+  const summarize = await orderSummary(
+    db,
+    rows.map((r) => r.order),
+    customerId,
+  );
   return {
     items: rows.map(({ order, details, customerName }) => ({
       ...present(order, details, !customerId),
+      ...summarize(order),
       customerName,
     })),
     total: total.n,
@@ -76,7 +83,8 @@ export async function detail(id: string, accountId?: string) {
   const db = getDb();
   const [row] = await db.select().from(orders).where(scope(id, accountId));
   if (!row) throw missing();
-  const [history, files, purchase] = await Promise.all([
+  const [summarize, history, files, purchase] = await Promise.all([
+    orderSummary(db, [row], accountId),
     db
       .select()
       .from(orderEvents)
@@ -90,6 +98,7 @@ export async function detail(id: string, accountId?: string) {
   ]);
   return {
     ...present(row, await readDetails(db, id), !accountId),
+    ...summarize(row),
     purchase,
     files,
     history: history.map((e) => ({ ...e, actorId: accountId ? undefined : e.actorId })),
@@ -174,6 +183,7 @@ export async function change(actor: AuthContext, id: string, cmd: Command) {
     });
     if (customerReply) await notifyReply(tx, saved);
     else await audit(tx, actor.userId, "ORDER", cmd.action, id, message, updates, row.accountId);
-    return present(saved, details, !customerReply);
+    const summarize = await orderSummary(tx, [saved], customerReply ? actor.accountId : undefined);
+    return { ...present(saved, details, !customerReply), ...summarize(saved) };
   });
 }

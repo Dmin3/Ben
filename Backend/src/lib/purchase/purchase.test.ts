@@ -194,10 +194,19 @@ describe.skipIf(process.env.BEN_PURCHASE_DB_TEST !== "1")("purchase database int
     const orderResponse = await request("/api/purchase/orders", st, "POST", { requestKey: randomUUID(), cartItemIds: [row.id], expectedTotal: "70", shippingMethod: "SEA" });
     expect(orderResponse.status).toBe(201);
     const order = await orderResponse.json();
+    expect(order).toMatchObject({purchaseItemCount:1,productNumbers:[payload.productNumber]});
+    expect(order.orderCode).toMatch(/^BEN-[0-9]{4}-[0-9]{4,}$/);
+    const summary=(await (await request("/api/orders?kind=purchase",st)).json()).items[0];
+    expect(summary).toMatchObject({orderCode:order.orderCode,purchaseItemCount:1,productNumbers:[payload.productNumber]});
     const action="/api/admin/orders/"+order.id+"/actions";
     for(const [version,cmd] of ["reject","restore"].entries()){
       const result=await request(action,at,"POST",{version,action:cmd,message:"test"});
       expect(await result.json()).toMatchObject({stage:"order",status:version?"active":"rejected",details:{shipping:"SEA",totalCny:"70.00"}});
+      expect(await balance()).toBe("30.00");
+    }
+    for(const [index,cmd] of ["advance","revert"].entries()){
+      const r=await request(action,at,"POST",{version:index+2,action:cmd});
+      expect(await r.json()).toMatchObject({stage:index?"order":"inbound",purchaseItemCount:1,productNumbers:[payload.productNumber]});
       expect(await balance()).toBe("30.00");
     }
     expect((await request("/api/purchase/orders/" + order.id, ot)).status).toBe(404);

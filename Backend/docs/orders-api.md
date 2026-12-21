@@ -31,7 +31,13 @@ POST /api/orders JSON. 새 주문마다 requestKey UUID를 생성한다. 같은 
 - reject와 restore는 사유와 최신 버전이 필요하다. 아래 반려·원복 예시 참고.
 - 승인 `{"version":2,"action":"approve","managerId":"운영자 UUID"}` → active. assistantId와 생산 factoryId는 선택이다. assign은 담당자만 재배정한다.
 - 양산 견적 `{"version":3,"action":"quote","quoteCny":"1500.00"}`. 금액은 수기 입력하며 자동 차감하지 않는다.
-- `{"version":4,"action":"advance"}`로 다음 단계 이동. 배송 단계에서 complete로 종료한다. 단계 건너뛰기·역행과 취소·환불은 지원하지 않는다. 견적 입력을 다음 단계의 필수 조건으로 두지 않았다.
+- `{"version":4,"action":"advance"}`로 다음 단계 이동. 배송 단계에서 complete로 종료한다. 단계 건너뛰기와 취소·환불은 지원하지 않는다. 견적 입력을 다음 단계의 필수 조건으로 두지 않았다.
+
+## 이전 단계로 이동 및 목록 확장
+- 기존 POST /api/admin/orders/{id}/actions 요청에 `{"action":"revert","version":4,"message":"단계 선택 정정"}` 사용. message는 선택이다. 관리자만 active에서 한 단계씩 이동한다. 첫 단계·진행 외 상태·버전 충돌은 409. 양산 → 샘플도 active를 유지해 advance로 다시 진행한다. 이전 단계에서 QC를 다시 요청할 수 있도록 대기 플래그는 해제한다. 견적·담당자·제작상품·결제·출고 예정일은 유지한다. 이력과 알림에 기록된다.
+- 신규 orderCode는 BEN-한국연도-최소 네 자리 일련번호(예: BEN-2026-0001)다. 종류·연도 공통 증가값이며 결번 가능. 기존 번호와 URL의 UUID는 바뀌지 않는다.
+- 고객 및 관리자 주문 목록·상세에 managerName, assistantName, factoryId, factoryName, purchaseItemCount, productNumbers 추가. 미배정은 null. 품목 수는 옵션을 합친 고유 상품 ID 수이며 품번 배열은 중복 제거한다. 비사입은 0과 빈 배열이다.
+- 고객은 자사에 활성 연결된 활성 공장만 ID와 이름을 받는다. 연결되지 않았거나 비활성인 경우 두 값 모두 null이다. 담당자 이메일·연락처·내부 ID는 고객에게 제공하지 않는다.
 
 ## 단계별 반려와 원복
 URL은 기존 `POST /api/admin/orders/{id}/actions`를 사용한다. ADMIN/SUPER_ADMIN 전용이며 단계명은 서버에서 확인한다. 생산 7단계, 사입 6단계, 물류 5단계에 동일한 액션을 사용한다.
@@ -50,7 +56,7 @@ URL은 기존 `POST /api/admin/orders/{id}/actions`를 사용한다. ADMIN/SUPER
 {"action":"restore","version":4,"message":"고객과 양산 재개 합의"}
 ```
 
-- mass/active → mass/rejected → mass/active. 샘플 반려 시 pending 또는 needs_info로 원복한다. 배송 진행 중에는 반려가 가능하나 completed는 잠긴다.
+- mass/active → mass/rejected → mass/active. 샘플에서 반려하면 직전의 pending, needs_info 또는 active 상태로 원복한다. 배송 진행 중에는 반려가 가능하나 completed는 잠긴다.
 - 공백 제외 1~500자 사유를 고객 이력과 알림에서도 볼 수 있다. 원복은 임의 단계 이동이 아니다. 반려 중에는 restore만 허용한다.
 - 담당자, 견적, 출고 예정일, QC 확인 요청, OEM 연결, 주문 품목과 결제는 유지한다. 반려·원복만으로 환불이나 재차감은 발생하지 않는다.
 - 사유 누락은 400, 잘못된 상태·버전 또는 직전 이력 누락은 409. 충돌 시 상세를 다시 조회한다.
@@ -59,7 +65,7 @@ URL은 기존 `POST /api/admin/orders/{id}/actions`를 사용한다. ADMIN/SUPER
 ## 제작상품
 - 관리자 GET/POST /api/admin/oem/products, GET/PATCH /api/admin/oem/products/{id}. 필수 accountId, name, category. factoryId, unitPrice(CNY 문자열), moq, moqUnit(pcs/ea), avgLeadDays(수기), quality(A/B/C), qualityMemo, visible 지원. 등록 후 화주 변경 불가.
 - 첫 양산 승인 시 연결된 상품이 없으면 비공개로 자동 생성한다. POST /api/admin/oem/products/{id}/photos는 multipart file 이미지 1장, 최대 10장. GET/DELETE 같은 경로/{fileId}.
-- 고객 GET /api/oem/products, /api/oem/products/{id}, /api/oem/products/{id}/photos/{fileId}. 자사 공개 상품만 허용. 내부 품질·공장 ID 제외. history는 연결 주문, runs와 lastMadeAt은 배송 완료 기준 집계다.
+- 고객 GET /api/oem/products, /api/oem/products/{id}, /api/oem/products/{id}/photos/{fileId}. 자사 공개 상품만 허용. 내부 품질·메모 제외. factoryId·factoryName은 주문과 동일한 공개 범위 적용. history는 연결 주문, runs와 lastMadeAt은 배송 완료 기준 집계다.
 - 생산 재주문은 process=reorder 및 oemProductId를 전달해 기존 상품 이력을 이어간다. 상품 ID가 없으면 신규 상품으로 처리한다.
 - 전체 계약은 orders-openapi.json, 비로그인 차단 점검은 orders-auth.postman_collection.json 참고.
 
