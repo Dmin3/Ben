@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { day, num } from '@/lib/format'
+import { useOemProducts } from '@/lib/oem'
 import { badgeOf, isDelayed, shortCode, totalQty, useOrder, useOrderActions, type OrderDetail } from '@/lib/orders'
 import { cn } from '@/lib/utils'
 import type { ReorderState } from '../products/reorder'
@@ -119,6 +120,7 @@ export default function OrderDetailPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { data: order, isPending } = useOrder(useParams().id)
+  const { data: oemProducts = [] } = useOemProducts()
   const [params, setParams] = useSearchParams()
 
   const raw = params.get('tab')
@@ -139,8 +141,12 @@ export default function OrderDetailPage() {
   const title = order.purchase ? [...new Set(order.purchase.items.map((i) => i.snapshot.productNumber))].join(', ') : order.productName
   const qty = order.purchase ? order.purchase.items.reduce((s, i) => s + i.quantity, 0) : totalQty(order)
   const source = d.supplier ?? d.factory
-  // ponytail: 이름만 넘긴다. 제작상품 API 연동 때 oemProductId도 넘겨 이력을 잇는다
-  const reorder = () => navigate('/orders/new/production', { state: { reorder: { productName: order.productName, factoryId: '' } satisfies ReorderState } })
+  // 공개된 제작상품에 연결된 오더면 그 상품 이력에 잇는다 (숨긴 상품을 보내면 BE가 거절한다)
+  const product = oemProducts.find((x) => x.id === order.oemProductId)
+  const reorder = () =>
+    navigate('/orders/new/production', {
+      state: { reorder: { productName: product?.name ?? order.productName, category: product?.category ?? d.category ?? '', oemProductId: product?.id } satisfies ReorderState },
+    })
 
   return (
     <div className="space-y-5">

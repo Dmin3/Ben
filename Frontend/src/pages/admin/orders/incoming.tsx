@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
 import { Download } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -10,26 +9,19 @@ import type { KindTab } from '@/components/order/kind-tabs'
 import { ORDER_KINDS } from '@/components/order/steps'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { getJson, must } from '@/lib/api'
 import { download } from '@/lib/download'
 import { day, num } from '@/lib/format'
 import { fileUrl, shortCode, totalQty, useOrder, useOrderActions, useOrders, type ApiOrder, type OrderDetail } from '@/lib/orders'
 import { cn } from '@/lib/utils'
 import { RequestTab } from '@/pages/customer/orders/tabs'
 import { useManagers } from '../customers/data'
-import type { AdminFactory } from '../factories/data'
+import { useFactoryChoices } from '../factories/data'
 import { panel } from '../styles'
 import { PageHead, Pick, StatusChips } from '../ui'
 
 type Tab = 'waiting' | 'info_requested'
 const p = 'adminPages.incoming'
 
-// ponytail: 공장 선택지는 앞 100곳만. 넘으면 검색형 선택으로 바꾼다
-const useFactoryChoices = () =>
-  useQuery({
-    queryKey: ['admin', 'factories', 'choices'],
-    queryFn: async () => (await must(getJson<{ items: AdminFactory[] }>('/api/admin/factories?status=ACTIVE&pageSize=100'))).items,
-  }).data ?? []
 
 function Section({ title, children, className }: { title: ReactNode; children: ReactNode; className?: string }) {
   return (
