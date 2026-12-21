@@ -21,7 +21,7 @@ import {
   sessionExists,
 } from "@/lib/auth/session-store";
 import { getEnv } from "@/lib/env";
-import { consumePhoneVerification, normalizePhone } from "@/lib/auth/phone-verification";
+import { commitSignup, signupProof, normalizePhone } from "@/lib/auth/phone-verification";
 import type {
   AuthContext,
   AuthMethod,
@@ -86,7 +86,8 @@ export async function registerMainAccount(input: {
   phoneVerificationToken: string;
 }) {
   const db = getDb();
-  const phone = await consumePhoneVerification(input.phoneVerificationToken, input.phone, "MAIN_SIGNUP");
+  const proof = await signupProof(input.phoneVerificationToken, input.phone, "MAIN_SIGNUP");
+  const phone = proof.phone;
   const accountCode = normalizeAccountCode(input.accountCode);
   const email = input.email.trim().toLowerCase();
   const normalizedBusinessNumber = normalizeBusinessNumber(input.businessRegistrationNumber);
@@ -108,7 +109,7 @@ export async function registerMainAccount(input: {
   }
 
   const passwordHash = await hashPassword(input.password);
-  const result = await db.transaction(async (tx) => {
+  const result = await commitSignup(proof, () => db.transaction(async (tx) => {
     const [user] = await tx
       .insert(users)
       .values({ email, emailVerified: false, phone, phoneVerifiedAt: new Date(), name: input.name.trim() })
@@ -141,7 +142,7 @@ export async function registerMainAccount(input: {
       passwordHash,
     });
     return { user, account, member };
-  });
+  }));
 
   const session = await startSession({
     userId: result.user.id,
@@ -613,9 +614,10 @@ export async function requestMembership(userId: string, name: string, invitation
   const db = getDb();
   const [currentUser] = await db.select({ phone: users.phone }).from(users).where(eq(users.id, userId)).limit(1);
   if (!currentUser) throw new AppError(404, "USER_NOT_FOUND", "사용자를 찾을 수 없습니다.");
-  const phone = currentUser.phone ?? (rawPhone && verificationToken
-    ? await consumePhoneVerification(verificationToken, rawPhone, "SSO_SIGNUP")
-    : null);
+  const proof = !currentUser.phone && rawPhone && verificationToken
+    ? await signupProof(verificationToken, rawPhone, "SSO_SIGNUP")
+    : undefined;
+  const phone = currentUser.phone ?? proof?.phone;
   if (!phone) throw new AppError(400, "PHONE_VERIFICATION_REQUIRED", "SSO에서 휴대폰번호를 제공하지 않아 SMS 인증이 필요합니다.");
   const [account] = await db
     .select({ id: accounts.id })
@@ -626,7 +628,7 @@ export async function requestMembership(userId: string, name: string, invitation
   const [occupied] = await db.select({ id: users.id }).from(users).where(eq(users.phone, phone)).limit(1);
   if (occupied && occupied.id !== userId) throw new AppError(409, "PHONE_EXISTS", "이미 가입된 휴대폰번호입니다.");
 
-  await db.transaction(async (tx) => {
+  await commitSignup(proof, () => db.transaction(async (tx) => {
     const [validCode] = await tx.select({ id: accounts.id }).from(accounts).where(and(eq(accounts.id, account.id), eq(accounts.invitationCode, invitationCode), eq(accounts.active, true))).for("update");
     if (!validCode) throw new AppError(400, "INVALID_INVITATION_CODE", "초대코드가 만료되었거나 유효하지 않습니다.");
     await tx.update(users).set({ name: name.trim(), phone, phoneVerifiedAt: new Date(), updatedAt: new Date() }).where(eq(users.id, userId));
@@ -647,7 +649,7 @@ export async function requestMembership(userId: string, name: string, invitation
       accountId: account.id,
       status: "PENDING",
     });
-  });
+  }));
   return { status: "PENDING" as const, message: "소속 승인 요청이 접수되었습니다." };
 }
 
@@ -660,7 +662,8 @@ export async function registerSubAccountRequest(input: {
   phoneVerificationToken: string;
 }) {
   const db = getDb();
-  const phone = await consumePhoneVerification(input.phoneVerificationToken, input.phone, "SUB_SIGNUP");
+  const proof = await signupProof(input.phoneVerificationToken, input.phone, "SUB_SIGNUP");
+  const phone = proof.phone;
   const email = input.email.trim().toLowerCase();
   const [account] = await db.select({ id: accounts.id }).from(accounts)
     .where(and(eq(accounts.invitationCode, input.invitationCode), eq(accounts.active, true))).limit(1);
@@ -672,7 +675,7 @@ export async function registerSubAccountRequest(input: {
   if (sameEmail.length) throw new AppError(409, "EMAIL_EXISTS", "이미 가입된 이메일입니다.");
   if (samePhone.length) throw new AppError(409, "PHONE_EXISTS", "이미 가입된 휴대폰번호입니다.");
   const passwordHash = await hashPassword(input.password);
-  return db.transaction(async (tx) => {
+  return commitSignup(proof, () => db.transaction(async (tx) => {
     const [validCode] = await tx.select({ id: accounts.id }).from(accounts).where(and(eq(accounts.id, account.id), eq(accounts.invitationCode, input.invitationCode), eq(accounts.active, true))).for("update");
     if (!validCode) throw new AppError(400, "INVALID_INVITATION_CODE", "초대코드가 만료되었거나 유효하지 않습니다.");
     const [user] = await tx.insert(users).values({
@@ -686,7 +689,7 @@ export async function registerSubAccountRequest(input: {
       status: "PENDING",
     }).returning({ id: membershipRequests.id, status: membershipRequests.status });
     return request;
-  });
+  }));
 }
 
 export async function createMainForOnboarding(userId: string, input: {
@@ -700,8 +703,9 @@ export async function createMainForOnboarding(userId: string, input: {
   const db = getDb();
   const [user] = await db.select({ id: users.id, phone: users.phone }).from(users).where(eq(users.id, userId)).limit(1);
   if (!user) throw new AppError(404, "USER_NOT_FOUND", "사용자를 찾을 수 없습니다.");
-  const phone = user.phone ?? (input.phone && input.phoneVerificationToken
-    ? await consumePhoneVerification(input.phoneVerificationToken, input.phone, "SSO_SIGNUP") : null);
+  const proof = !user.phone && input.phone && input.phoneVerificationToken
+    ? await signupProof(input.phoneVerificationToken, input.phone, "SSO_SIGNUP") : undefined;
+  const phone = user.phone ?? proof?.phone;
   if (!phone) throw new AppError(400, "PHONE_VERIFICATION_REQUIRED", "SMS 휴대폰 인증이 필요합니다.");
   const accountCode = normalizeAccountCode(input.accountCode);
   const businessNumber = normalizeBusinessNumber(input.businessRegistrationNumber);
@@ -712,7 +716,7 @@ export async function createMainForOnboarding(userId: string, input: {
   ]);
   if (sameCode.length) throw new AppError(409, "ACCOUNT_CODE_EXISTS", "이미 사용 중인 고객사 코드입니다.");
   if (sameBusiness.length) throw new AppError(409, "BUSINESS_NUMBER_EXISTS", "이미 등록된 사업자등록번호입니다.");
-  const created = await db.transaction(async (tx) => {
+  const created = await commitSignup(proof, () => db.transaction(async (tx) => {
     await tx.update(users).set({ name: input.name.trim(), phone, phoneVerifiedAt: new Date(), updatedAt: new Date() }).where(eq(users.id, userId));
     const [account] = await tx.insert(accounts).values({
       code: accountCode, name: input.accountName.trim(), ownerUserId: userId,
@@ -724,7 +728,7 @@ export async function createMainForOnboarding(userId: string, input: {
       ssoProvider: identity?.provider ?? null, permissions: ["*"],
     }).returning();
     return { account, member };
-  });
+  }));
   const session = await startSession({ userId, accountId: created.account.id, memberId: created.member.id, memberType: "MAIN", role: "OWNER" });
   return { ...session, accountCode };
 }

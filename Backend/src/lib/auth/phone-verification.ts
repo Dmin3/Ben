@@ -99,3 +99,47 @@ export async function consumePhoneVerification(token: string, rawPhone: string, 
   }
   return phone;
 }
+
+// Check without consuming. A separate atomic claim guards the DB transaction.
+export async function signupProof(token: string, rawPhone: string, purpose: "MAIN_SIGNUP" | "SUB_SIGNUP" | "SSO_SIGNUP") {
+  const phone = normalizePhone(rawPhone);
+  const redis = await ensureRedisConnected();
+  const key = `auth:sms:verified:${token}`;
+  const raw = await redis.get(key);
+  if (!raw || raw.startsWith("claimed:")) {
+    throw new AppError(400, "PHONE_VERIFICATION_REQUIRED", "휴대폰 인증이 필요하거나 만료되었습니다.");
+  }
+  const record = JSON.parse(raw);
+  if (record.phone !== phone || record.purpose !== purpose) {
+    throw new AppError(400, "PHONE_VERIFICATION_MISMATCH", "휴대폰 인증 정보가 일치하지 않습니다.");
+  }
+  return { phone, key, raw };
+}
+
+export async function commitSignup<T>(
+  proof: Awaited<ReturnType<typeof signupProof>> | undefined,
+  transaction: () => Promise<T>,
+): Promise<T> {
+  if (!proof) return transaction();
+  const redis = await ensureRedisConnected();
+  const marker = "claimed:" + randomBytes(16).toString("hex");
+  const swap = `
+    if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
+    if ARGV[2] == '' then return redis.call('DEL', KEYS[1]) end
+    redis.call('SET', KEYS[1], ARGV[2], 'KEEPTTL')
+    return 1
+  `;
+  if (!await redis.eval(swap, 1, proof.key, proof.raw, marker)) {
+    throw new AppError(400, "PHONE_VERIFICATION_REQUIRED", "휴대폰 인증이 필요하거나 만료되었습니다.");
+  }
+  let committed = false;
+  try {
+    const result = await transaction();
+    committed = true;
+    return result;
+  } finally {
+    // Never restore an expired proof or make a committed signup retryable.
+    await redis.eval(swap, 1, proof.key, marker, committed ? "" : proof.raw)
+      .catch(() => console.error("SIGNUP_PROOF_FINALIZE_FAILED", { committed }));
+  }
+}
