@@ -67,7 +67,7 @@ export async function alertPage(accountId: string, page: number, pageSize: numbe
 
 export async function listAlerts(accountId: string, page: number, pageSize: number) {
   return getDb().select({ id: depositAlerts.id, type: depositAlerts.type, message: depositAlerts.message,
-    date: depositAlerts.createdAt, link: depositAlerts.link }).from(depositAlerts)
+    direction: depositAlerts.direction, amount: depositAlerts.amount, date: depositAlerts.createdAt, link: depositAlerts.link }).from(depositAlerts)
     .where(eq(depositAlerts.accountId, accountId)).orderBy(desc(depositAlerts.createdAt), desc(depositAlerts.id))
     .limit(pageSize).offset((page - 1) * pageSize);
 }

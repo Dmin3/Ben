@@ -54,3 +54,7 @@ GET /api/deposit/alerts는 현재 회사의 items, total(전체 알림 수), pag
 GET /api/deposit의 remittanceAccounts에서 holder는 수취인, holderAddress는 수취인 주소, bank는 은행명, address는 은행 주소, swift와 account는 각각 SWIFT와 계좌번호다. 기존 수취인 주소 미등록이면 null이다. 활성 계좌만 응답한다.
 
 확인된 여섯 문자열 필드를 JSON으로 표준 입력에 전달해 `node --env-file=.env.local scripts/register-tt.mjs`를 실행한다. 원격 DB는 CONFIRM_TT_DATABASE에 해당 호스트명을 명시해야 한다. 같은 swift·account가 있으면 누락된 수취인 주소만 보완한다. 기존 값 충돌 시 중단한다. DB 마이그레이션은 송금 정보를 등록하지 않는다.
+
+## 승인 안내의 잔액 방향
+
+GET /api/deposit의 alerts, GET /api/deposit/alerts의 items 및 GET /api/notifications의 alerts에서 신규 승인 안내는 기존 type=confirmed를 유지하고 direction과 amount를 추가한다. CREDIT는 실제 잔액 증가, DEBIT는 감소다. amount는 양수 절댓값을 소수 둘째 자리까지 문자열로 반환한다(CNY). 100위안 입금 취소 승인은 {"type":"confirmed","direction":"DEBIT","amount":"100.00"}이다. 과거 안내와 수동 안내는 두 값이 null일 수 있으며 본문으로 방향을 추정하지 않는다.

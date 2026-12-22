@@ -126,7 +126,7 @@ async function decorate(rows: (typeof products.$inferSelect)[],admin:boolean) {
     visibility: admin ? (p.accountId ? "SELECTED" : "ALL") : undefined,
     accountIds: admin ? (p.accountId ? [p.accountId,...extra.filter(e=>e.productId===p.id).map(e=>e.accountId)] : []) : undefined,
     shopMemo:admin?p.shopMemo:undefined, currency: "CNY", variants: options.filter(v => v.productId === p.id),
-    images: photos.filter(i => i.productId === p.id).map(i => ({ ...i, url: `/api/purchase/images/${i.id}` })) }));
+    images: photos.filter(i => i.productId === p.id).map(i => ({ ...i, url: `/api/purchase/images/${i.id}`, thumbnailUrl: `/api/purchase/images/${i.id}?size=thumb` })) }));
 }
 
 export async function productDetail(id: string, admin = false,accountId?:string) {

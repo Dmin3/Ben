@@ -1,3 +1,4 @@
+import { thumbnail } from "@/lib/storage/thumbnails";
 import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { factoryLookup, matchingFactory } from "./summary";
@@ -38,7 +39,7 @@ export const oemPatch = oemInput
 export const oemFilters = paging.extend({
   accountId: z.uuid().optional(), category: label.optional(), factoryId: z.uuid().optional(),
   origin: z.enum(["manual", "first"]).optional(),
-  sort: z.enum(["created", "recent", "runs", "priceLow", "priceHigh"]).optional(),
+  sort: z.enum(["customer", "created", "recent", "runs", "priceLow", "priceHigh"]).optional(),
 });
 const missing = () => new AppError(404, "OEM_NOT_FOUND", "제작상품을 찾을 수 없습니다.");
 const scope = (id: string, customer?: string) =>
@@ -82,7 +83,8 @@ async function decorate(rows: (typeof products.$inferSelect)[], customer?: strin
       qualityMemo: customer ? undefined : row.qualityMemo,
       quality: customer ? undefined : row.quality,
       ...factory(row.factoryId),
-      images: images.filter((i) => i.productId === row.id),
+      images: images.filter((i) => i.productId === row.id).map(i=>({...i,
+        thumbnailUrl: `/api/${customer ? "" : "admin/"}oem/products/${row.id}/photos/${i.id}?size=thumb`})) ,
       history: linked,
       runs: completed.length,
       lastMadeAt: completed[0]?.updatedAt ?? null,
@@ -100,15 +102,15 @@ export async function listOem(q: z.output<typeof oemFilters>, customer?: string)
   const completed = sql`from ${orders} w where ${linked} and w.status = 'completed'`;
   const sorts = {
     created: [],
+    customer: customer ? [] : [asc(accounts.name), asc(accounts.id)],
     recent: [sql`coalesce((select max(w.updated_at) ${completed}), ${products.createdAt}) desc`],
     runs: [sql`(select count(*) ${completed}) desc`],
     priceLow: [sql`${products.unitPrice} asc nulls last`],
     priceHigh: [sql`${products.unitPrice} desc nulls last`],
   };
-  const where = and(
+  const base = and(
     customer ? eq(products.visible, true) : undefined,
     accountId ? eq(products.accountId, accountId) : undefined,
-    q.category ? eq(products.category, q.category) : undefined,
     q.factoryId ? and(eq(products.factoryId, q.factoryId), customer ? matchingFactory(products.factoryId, customer) : undefined) : undefined,
     q.origin ? eq(products.origin, q.origin) : undefined,
     q.q ? or(
@@ -118,15 +120,16 @@ export async function listOem(q: z.output<typeof oemFilters>, customer?: string)
     ) : undefined,
   );
   const db = getDb();
-  const rows = await db
-    .select()
-    .from(products)
-    .where(where)
-    .orderBy(...sorts[q.sort ?? "created"], desc(products.createdAt), desc(products.id))
-    .limit(q.pageSize)
-    .offset(offset(q));
-  const [total] = await db.select({ n: count() }).from(products).where(where);
-  return { items: await decorate(rows, customer), total: total.n, page: q.page, pageSize: q.pageSize };
+  const where = and(base, q.category ? eq(products.category, q.category) : undefined);
+  const [page, categories] = await Promise.all([
+    db.select({ product: products }).from(products).innerJoin(accounts, eq(accounts.id, products.accountId))
+      .where(where).orderBy(...sorts[q.sort ?? "created"], desc(products.createdAt), desc(products.id))
+      .limit(q.pageSize).offset(offset(q)),
+    db.select({ category: products.category, n: count() }).from(products).where(base).groupBy(products.category),
+  ]);
+  const categoryCounts = Object.fromEntries(categories.map(c => [c.category, c.n]));
+  const total = categories.reduce((sum,c) => sum + (!q.category || c.category === q.category ? c.n : 0), 0);
+  return { items: await decorate(page.map(r=>r.product), customer), total, categoryCounts, page: q.page, pageSize: q.pageSize };
 }
 export async function saveOem(
   actor: AuthContext,
@@ -181,13 +184,14 @@ export async function uploadPhoto(req: Request, id: string, actor: AuthContext) 
     throw error;
   }
 }
-export async function readPhoto(id: string, fileId: string, customer?: string) {
+export async function readPhoto(id: string, fileId: string, customer?: string, preview?: Request) {
   const [row] = await getDb()
-    .select({ name: photos.name, contentType: photos.type, objectKey: photos.objectKey })
+    .select({ thumbnailKey: photos.thumbnailKey, name: photos.name, contentType: photos.type, objectKey: photos.objectKey })
     .from(photos)
     .innerJoin(products, eq(products.id, photos.productId))
     .where(and(scope(id, customer), eq(photos.id, fileId)));
   if (!row) throw missing();
+  if (preview) return thumbnail(preview,"oem",fileId,{...row,contentBase64:null});
   return privateDownload(row);
 }
 export async function deletePhoto(id: string, fileId: string, actor: AuthContext) {
@@ -201,5 +205,6 @@ export async function deletePhoto(id: string, fileId: string, actor: AuthContext
     return row;
   });
   await cleanupObject(file.objectKey);
+  if (file.thumbnailKey) await cleanupObject(file.thumbnailKey);
   return { deleted: true };
 }

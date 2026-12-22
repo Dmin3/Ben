@@ -607,6 +607,14 @@
                     },
                     "pageSize": {
                       "type": "integer"
+                    },
+                    "categoryCounts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "description": "category 외 동일 검색·권한 조건, 페이지 적용 전 집계"
                     }
                   }
                 }
@@ -695,6 +703,17 @@
               "format": "uuid"
             },
             "required": true
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "thumb"
+              ]
+            },
+            "description": "생략 시 원본. thumb는 최대 360px WebP, 재검증 시 If-None-Match 사용"
           }
         ],
         "responses": {
@@ -702,6 +721,12 @@
             "description": "성공",
             "content": {
               "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
                 "schema": {
                   "type": "string",
                   "format": "binary"
@@ -723,6 +748,12 @@
           },
           "409": {
             "description": "상태 또는 버전 충돌"
+          },
+          "304": {
+            "description": "접근 권한 확인 후 썸네일 변경 없음"
+          },
+          "422": {
+            "description": "사진 변환 불가"
           }
         }
       }
@@ -960,6 +991,18 @@
               ]
             },
             "in": "query"
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "created",
+                "customer"
+              ],
+              "default": "created"
+            }
           }
         ],
         "responses": {
@@ -1296,7 +1339,8 @@
                 "recent",
                 "runs",
                 "priceLow",
-                "priceHigh"
+                "priceHigh",
+                "customer"
               ]
             },
             "in": "query"
@@ -1324,6 +1368,14 @@
                     },
                     "pageSize": {
                       "type": "integer"
+                    },
+                    "categoryCounts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "description": "category 외 동일 검색·권한 조건, 페이지 적용 전 집계"
                     }
                   }
                 }
@@ -1504,6 +1556,17 @@
               "format": "uuid"
             },
             "required": true
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "thumb"
+              ]
+            },
+            "description": "생략 시 원본. thumb는 최대 360px WebP, 재검증 시 If-None-Match 사용"
           }
         ],
         "responses": {
@@ -1511,6 +1574,12 @@
             "description": "성공",
             "content": {
               "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
                 "schema": {
                   "type": "string",
                   "format": "binary"
@@ -1532,6 +1601,12 @@
           },
           "409": {
             "description": "상태 또는 버전 충돌"
+          },
+          "304": {
+            "description": "접근 권한 확인 후 썸네일 변경 없음"
+          },
+          "422": {
+            "description": "사진 변환 불가"
           }
         }
       },
@@ -2704,7 +2779,19 @@
           "images": {
             "type": "array",
             "items": {
-              "type": "object"
+              "type": "object",
+              "properties": {
+                "thumbnailUrl": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
             }
           },
           "history": {

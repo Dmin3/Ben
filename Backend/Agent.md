@@ -279,3 +279,11 @@ CloudFront `ben/*` 전체에 신뢰 키 그룹을 적용한 후 `S3_DOMAIN_PREFI
 - 사입은 purchase_products.account_id가 첫 대상(null은 공용), purchase_product_accounts는 추가 대상이다. 변경 시 동일 트랜잭션으로 교체한다. 검색·이미지·장바구니·결제도 audience를 사용한다.
 - account_certificates는 비공개 저장 키와 메타데이터를 보관한다. 교체 커밋 후 이전 객체를 정리한다. remittance_accounts.holder_address는 은행 주소와 분리하며 실제 계좌 등록은 검증 후 별도 실행한다.
 - FE는 승인 상태에 따라 PATCH 경로 선택, 수정 후 상세 갱신, 신규 이력 라벨, accountIds 전체 선택 및 TT 상수 교체가 필요하다. 상세 계약은 docs/orders-api.md, purchase-api.md, admin-customers-api.md, deposit-api.md 참조.
+
+## PR #33 후속 (0024_pr33_followup)
+
+- 승인된 TT 계좌만 기존 register-tt.mjs로 운영 DB에 별도 등록했다. 신규 코드 및 0024는 로컬 전용 작업이다. 다음 배포 시 먼저 마이그레이션을 적용한다.
+- 고객·관리자 제작상품 categoryCounts, 관리자 주문·제작상품 sort=customer(건수 기준), 승인 알림 direction 및 amount를 제공한다. 취소는 실제 증감 방향으로 처리한다. 기존 알림은 null 유지.
+- 사입 GET /api/admin/purchase/products/import 확장 양식과 POST 입력, 고객번호 다중 지정, 사입·제작 사진 thumbnailUrl을 지원한다. docs/purchase-api.md, orders-api.md, deposit-api.md 및 storage.md 참조.
+- 전일 집계는 KST 오늘 변경된 주문의 직전 버전과 최초 편집 전 납기를 사용한다. 고객사 잔액은 현재 페이지 대상 일괄 집계, 음수 필터는 한 번 집계한 금액을 카운트와 페이지에서 공유한다.
+- FE 후속: 고객사별 보기만 sort=customer 지정, categoryCounts·direction·amount 사용, 목록 thumbnailUrl 적용, 신규 엑셀 양식 다운로드 연결.

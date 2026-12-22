@@ -63,7 +63,7 @@ export async function list(q: z.output<typeof filters>, customerId?: string) {
       .innerJoin(accounts, join)
       .innerJoin(payloads, eq(payloads.orderId, orders.id))
       .where(where)
-      .orderBy(desc(orders.createdAt), desc(orders.id))
+      .orderBy(...(!customerId && q.sort === "customer" ? [asc(accounts.name), asc(accounts.id)] : []), desc(orders.createdAt), desc(orders.id))
       .limit(q.pageSize)
       .offset(offset(q)),
     db.select(orderCounts(conditions)).from(orders).innerJoin(accounts, join)

@@ -6,7 +6,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   return endpoint(async () => {
     await operator(req);
     const id = uuid((await params).id);
-    return readPhoto(id, uuid((await params).fileId));
+    return readPhoto(id, uuid((await params).fileId), undefined, req.nextUrl.searchParams.get("size") === "thumb" ? req : undefined);
   });
 }
 

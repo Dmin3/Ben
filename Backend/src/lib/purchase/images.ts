@@ -27,18 +27,19 @@ export async function uploadImage(productId: string, file: File) {
   }); } catch (error) { if (objectKey) await cleanupObject(objectKey); throw error; }
 }
 export async function deleteImage(productId: string, id: string) {
-  const objectKey = await getDb().transaction(async tx => {
+  const deleted = await getDb().transaction(async tx => {
     await lockProduct(tx, productId);
-    const removed = await tx.delete(images).where(and(eq(images.id, id), eq(images.productId, productId))).returning({ id: images.id, objectKey: images.objectKey });
+    const removed = await tx.delete(images).where(and(eq(images.id, id), eq(images.productId, productId))).returning({ id: images.id, objectKey: images.objectKey, thumbnailKey:images.thumbnailKey });
     if (!removed.length) throw new AppError(404, "IMAGE_NOT_FOUND", "사진이 없습니다.");
     const remaining = await tx.select({ id: images.id }).from(images).where(eq(images.productId, productId)).orderBy(asc(images.position));
     for (const [position, row] of remaining.entries()) await tx.update(images).set({ position }).where(eq(images.id, row.id));
-    return removed[0].objectKey;
+    return removed[0];
   });
-  if (objectKey) await cleanupObject(objectKey);
+  if (deleted.objectKey) await cleanupObject(deleted.objectKey);
+  if (deleted.thumbnailKey) await cleanupObject(deleted.thumbnailKey);
 }
 export async function imageRecord(id: string, admin: boolean,accountId?:string) {
-  const [row] = await getDb().select({ objectKey: images.objectKey, contentBase64: images.contentBase64, contentType: images.contentType }).from(images)
+  const [row] = await getDb().select({ thumbnailKey: images.thumbnailKey, objectKey: images.objectKey, contentBase64: images.contentBase64, contentType: images.contentType }).from(images)
     .innerJoin(products, eq(products.id, images.productId)).where(and(eq(images.id, id), admin ? undefined : and(eq(products.active,true),audience(accountId))));
   if (!row) throw new AppError(404, "IMAGE_NOT_FOUND", "사진이 없습니다.");
   return row;

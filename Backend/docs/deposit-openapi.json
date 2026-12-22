@@ -113,7 +113,24 @@
                     "alerts": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "type": "object",
+                        "properties": {
+                          "direction": {
+                            "enum": [
+                              "CREDIT",
+                              "DEBIT",
+                              null
+                            ],
+                            "description": "실제 잔액 증가·감소, 과거/수기 알림은 null"
+                          },
+                          "amount": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "위안화 절댓값, 소수점 두 자리"
+                          }
+                        }
                       }
                     },
                     "invoices": {
@@ -528,6 +545,21 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "direction": {
+                            "enum": [
+                              "CREDIT",
+                              "DEBIT",
+                              null
+                            ],
+                            "description": "실제 잔액 증가·감소, 과거/수기 알림은 null"
+                          },
+                          "amount": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "위안화 절댓값, 소수점 두 자리"
                           }
                         },
                         "required": [

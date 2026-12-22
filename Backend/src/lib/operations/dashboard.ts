@@ -161,12 +161,26 @@ export async function adminHome() {
       late: number;
       shipping: number;
     }>(sql`
-      with past as (select distinct on(order_id) order_id,status,stage,ship_date from order_events
-        where created_at<(${today}::date::timestamp at time zone 'Asia/Seoul') order by order_id,version desc),
-      snapshots as (
-        select 'today' period,kind,stage,ship_date,d.due_date due,${today}::date as snapshot_day from work_orders w join order_detail_payloads d on w.id=d.order_id where status='active'
-        union all select 'previous',w.kind,p.stage,p.ship_date,d.due_date,${today}::date-1
-        from past p join work_orders w on w.id=p.order_id join order_detail_payloads d on d.order_id=w.id where p.status='active')
+      with changed as (
+        select order_id,min(version) first_version,
+          min(version) filter(where action in ('admin_edit','customer_edit')) first_edit
+        from order_events where created_at >= (${today}::date::timestamp at time zone 'Asia/Seoul')
+        group by order_id
+      ), snapshots as (
+        select 'today' period,w.kind,w.stage,w.ship_date,d.due_date due,${today}::date snapshot_day
+        from work_orders w join order_detail_payloads d on w.id=d.order_id where w.status='active'
+        union all
+        select 'previous',w.kind,w.stage,w.ship_date,d.due_date,${today}::date-1
+        from work_orders w join order_detail_payloads d on w.id=d.order_id
+        where w.status='active' and not exists(select 1 from changed c where c.order_id=w.id)
+        union all
+        select 'previous',w.kind,p.stage,p.ship_date,
+          case when c.first_edit is null then d.due_date else edit.prior_due_date end,${today}::date-1
+        from changed c join order_events p on p.order_id=c.order_id and p.version=c.first_version-1
+        join work_orders w on w.id=c.order_id join order_detail_payloads d on d.order_id=w.id
+        left join order_events edit on edit.order_id=c.order_id and edit.version=c.first_edit
+        where p.status='active'
+      )
       select period,kind,stage,count(*)::int n,count(*) filter(where due<snapshot_day)::int late,
         count(*) filter(where ship_date=snapshot_day and stage not in ('customs','delivery'))::int shipping
       from snapshots group by period,kind,stage`),

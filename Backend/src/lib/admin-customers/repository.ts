@@ -1,6 +1,6 @@
 import { certificateInfo } from "@/lib/certificates";
 import { displayBusinessNumber } from "@/lib/business-number";
-import { and, asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db/client";
 import { accountAddresses, accountContacts, accountManagementEvents, accountManagerAssignments,
@@ -16,7 +16,6 @@ const fields = {
   active: accounts.active, joinedAt: accounts.createdAt, memberLimit: accounts.memberLimit,
   owner: { userId: owner.id, name: owner.name, email: owner.email, phone: owner.phone },
   manager: { userId: manager.id, name: manager.name, email: manager.email, title: benStaffProfiles.title },
-  balance: sql<string>`coalesce((select sum(amount) from deposit_transactions where account_id = ${accounts.id}), 0)::text`,
   memberCount: sql<number>`(select count(*)::int from account_members where account_id = ${accounts.id} and status = 'ACTIVE')`,
 };
 function customerRows() {
@@ -25,22 +24,51 @@ function customerRows() {
     .leftJoin(manager, eq(manager.id, accountManagerAssignments.managerUserId))
     .leftJoin(benStaffProfiles, eq(benStaffProfiles.userId, manager.id));
 }
+async function balances(ids: string[]) {
+  if (!ids.length) return new Map<string,string>();
+  const result = await getDb().select({id:depositTransactions.accountId,
+    amount:sql<string>`sum(${depositTransactions.amount})::text`})
+    .from(depositTransactions).where(inArray(depositTransactions.accountId,ids))
+    .groupBy(depositTransactions.accountId);
+  return new Map(result.map(row=>[row.id,row.amount]));
+}
+
 export async function listCustomers(query: CustomerQuery) {
   const where = and(eq(owner.systemRole, "USER"),
-    query.negativeBalance === "true" ? sql`${accounts.id} in (
-      select account_id from deposit_transactions group by account_id having sum(amount) < 0
-    )` : undefined,
     query.status === "ALL" ? undefined : eq(accounts.active, query.status === "ACTIVE"),
     query.managerUserId ? eq(accountManagerAssignments.managerUserId, query.managerUserId) : undefined,
     query.q ? or(ilike(accounts.name, search(query.q)), ilike(accounts.code, search(query.q)),
       ilike(owner.name, search(query.q)), ilike(owner.email, search(query.q))) : undefined);
-  const [items, totals] = await Promise.all([
-    customerRows().where(where).orderBy(desc(accounts.createdAt), asc(accounts.id)).limit(query.pageSize).offset((query.page - 1) * query.pageSize),
-    getDb().select({ total: count() }).from(accounts).innerJoin(owner, eq(owner.id, accounts.ownerUserId))
-      .leftJoin(accountManagerAssignments, eq(accountManagerAssignments.accountId, accounts.id)).where(where),
-  ]);
-  return { items: items.map(item => ({ ...item, manager: item.manager?.userId ? item.manager : null, status: item.active ? "ACTIVE" : "SUSPENDED" })),
-    total: totals[0].total, page: query.page, pageSize: query.pageSize };
+  const offset = (query.page - 1) * query.pageSize;
+  const page = (ids?:string[]) => customerRows().where(ids ? inArray(accounts.id,ids) : where)
+    .orderBy(desc(accounts.createdAt), asc(accounts.id)).limit(query.pageSize).offset(ids ? 0 : offset);
+  async function load() {
+    if (query.negativeBalance === "true") {
+      // Page the aggregated balances once. A left join retains total on an empty page.
+      const rows = await getDb().execute<{id:string|null; amount:string; total:number}>(sql`
+        with negative as (
+          select accounts.id,accounts.created_at,sum(d.amount)::text amount
+          from accounts join users customer_owner on customer_owner.id=accounts.owner_user_id
+          left join account_manager_assignments on account_manager_assignments.account_id=accounts.id
+          join deposit_transactions d on d.account_id=accounts.id
+          where ${where} group by accounts.id having sum(d.amount)<0
+        )
+        select p.id,p.amount,t.total from (select count(*)::int total from negative) t
+        left join (select * from negative order by created_at desc,id limit ${query.pageSize} offset ${offset}) p on true`);
+      const amounts = new Map(rows.flatMap(r => r.id ? [[r.id,r.amount] as const] : []));
+      const items = amounts.size ? await page([...amounts.keys()]) : [];
+      return {items, amounts, total:rows[0].total};
+    }
+    const [items, [totals]] = await Promise.all([
+      page(),
+      getDb().select({ total: count() }).from(accounts).innerJoin(owner, eq(owner.id, accounts.ownerUserId))
+        .leftJoin(accountManagerAssignments, eq(accountManagerAssignments.accountId, accounts.id)).where(where),
+    ]);
+    return {items, amounts: await balances(items.map(item=>item.id)), total:totals.total};
+  }
+  const {items,amounts,total}=await load();
+  return { items: items.map(item => ({ ...item, balance:amounts.get(item.id) ?? "0", manager: item.manager?.userId ? item.manager : null, status: item.active ? "ACTIVE" : "SUSPENDED" })),
+    total, page: query.page, pageSize: query.pageSize };
 }
 export async function customerDetail(id: string) {
   const [customer] = await customerRows().where(and(eq(accounts.id, id), eq(owner.systemRole, "USER")));
@@ -64,7 +92,7 @@ export async function customerDetail(id: string) {
       .from(purchaseOrders).where(eq(purchaseOrders.accountId, id)),
     db.select().from(accountManagementEvents).where(eq(accountManagementEvents.accountId, id)).orderBy(desc(accountManagementEvents.createdAt)).limit(20),
   ]);
-  return { ...customer, manager: customer.manager?.userId ? customer.manager : null, status: customer.active ? "ACTIVE" : "SUSPENDED", company: { ...company[0], certificate: await certificateInfo(id), businessNo: displayBusinessNumber(company[0].businessNo, company[0].businessNumberLast4) }, contact: contact[0] ?? null,
+  return { ...customer, balance: (await balances([id])).get(id) ?? "0", manager: customer.manager?.userId ? customer.manager : null, status: customer.active ? "ACTIVE" : "SUSPENDED", company: { ...company[0], certificate: await certificateInfo(id), businessNo: displayBusinessNumber(company[0].businessNo, company[0].businessNumberLast4) }, contact: contact[0] ?? null,
     addresses, members, recentTransactions, recentPurchaseOrders, purchaseSummary: summary[0], recentManagementEvents: events };
 }
 export async function listManagers(query: Pick<CustomerQuery, "q" | "page" | "pageSize">) {

@@ -449,7 +449,7 @@
     "/api/admin/purchase/products/import": {
       "post": {
         "summary": "운영자 상품 일괄 등록",
-        "description": "최대 100개. 모두 검증 후 트랜잭션으로 등록. JSON items 또는 2MiB 이하 XLSX 첫 시트. 헤더: market,shopNumber,productNumber,unitPrice,sizes,colors,moq,leadTime,memo. sizes/colors는 | 구분. 수식 금지. 사진은 별도 업로드.",
+        "description": "기존 9열 및 확장 17열 지원. 확장 양식은 customerNos에 ALL 또는 | 구분 고객번호 필수. 옵션 예시 소재=면|린넨;핏=기본|오버. 첫 시트 최대 100개, 2MiB.",
         "security": [
           {
             "bearerAuth": []
@@ -529,6 +529,25 @@
                 ]
               }
             }
+          }
+        }
+      },
+      "get": {
+        "summary": "관리자용 사입 엑셀 양식 다운로드",
+        "responses": {
+          "200": {
+            "description": "신규 17열 양식",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "운영자 전용"
           }
         }
       }
@@ -703,6 +722,12 @@
                   "type": "string",
                   "format": "binary"
                 }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
               }
             }
           },
@@ -732,8 +757,27 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
+          },
+          "304": {
+            "description": "접근 권한 확인 후 썸네일 변경 없음"
+          },
+          "422": {
+            "description": "사진 변환 불가"
           }
-        }
+        },
+        "parameters": [
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "thumb"
+              ]
+            },
+            "description": "생략 시 원본. thumb는 최대 360px WebP, 재검증 시 If-None-Match 사용"
+          }
+        ]
       }
     },
     "/api/purchase/cart": {
@@ -1801,6 +1845,10 @@
           },
           "url": {
             "type": "string"
+          },
+          "thumbnailUrl": {
+            "type": "string",
+            "description": "목록 및 상세 조회용"
           }
         },
         "required": [
