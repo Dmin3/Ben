@@ -169,6 +169,13 @@
       "when": 1797934715072,
       "tag": "0023_customer_features",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797938782736,
+      "tag": "0024_pr33_followup",
+      "breakpoints": true
     }
   ]
 }

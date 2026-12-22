@@ -1,3 +1,4 @@
+import { thumbnail } from "@/lib/storage/thumbnails";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import { purchaseAuth } from "@/lib/purchase/auth";
@@ -9,6 +10,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ imageId: st
   try {
     const auth = await purchaseAuth(req);
     const row = await imageRecord(z.uuid().parse((await ctx.params).imageId), ["ADMIN", "SUPER_ADMIN"].includes(auth.accountRole),auth.accountId);
+    if (req.nextUrl.searchParams.get("size")==="thumb") return await thumbnail(req,"purchase",(await ctx.params).imageId,row);
     const url = await signedFileUrl(row.objectKey);
     if (url) return new Response(null, { status: 302, headers: { Location: url, "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" } });
     return new Response(new Uint8Array(await readObject(row)), {

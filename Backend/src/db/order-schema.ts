@@ -44,6 +44,7 @@ export const oemProducts = pgTable(
   (t) => [index("oem_customer").on(t.accountId)],
 );
 export const oemPhotos = pgTable("oem_photos", {
+  thumbnailKey: text("thumbnail_key"),
   id: uuid("id").defaultRandom().primaryKey(),
   productId: uuid("product_id")
     .notNull()
@@ -135,6 +136,7 @@ export const orderEvents = pgTable(
       .notNull()
       .references(() => users.id),
     action: text("action").notNull(),
+    priorDueDate: date("prior_due_date"),
     stage: text("stage").notNull(),
     status: text("status").notNull(),
     shipDate: date("ship_date"),

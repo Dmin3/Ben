@@ -100,3 +100,9 @@ URL은 기존 `POST /api/admin/orders/{id}/actions`를 사용한다. ADMIN/SUPER
 ```
 
 위 예시는 물류다. 생산은 supplier를 보내지 않는다. 기존 접수와 동일한 유형별 검증을 사용하고 선택 항목은 null로 제거한다. quantities는 배열 전체를 교체한다. 주문번호·유형·제작상품 연결·담당자·견적·단계는 변경할 수 없다. 첨부 삭제와 수정 성공 시 200으로 `{"id":"주문 UUID","version":9}`를 반환한다. 다음 작업 전에 상세를 갱신한다. 409 STALE_ORDER는 새로 조회 후 확인, ORDER_LOCKED는 현재 수정 불가. 타사 주문은 404. 이력은 customer_edit, admin_edit, delete_attachment로 기록한다.
+
+## 고객사 정렬과 제작상품 카테고리 집계
+
+- GET /api/admin/orders?sort=customer&page=1&pageSize=20 및 GET /api/admin/oem/products?sort=customer 지원. 고객사명 오름차순, 동일 이름은 계정 ID, 같은 고객사에서는 생성일과 ID 내림차순으로 정렬한다. 건수 기준 페이지를 유지하므로 한 고객사가 두 페이지에 걸칠 수 있다. 오더별 보기와 최신 한 건 조회는 기존 생략 또는 sort=created를 사용한다.
+- GET /api/oem/products 및 관리자 목록의 categoryCounts는 category만 제외한 동일 조건(고객사·공개·검색어·공장·등록 경로)의 카테고리별 개수다. total은 선택한 카테고리를 포함한다. 예를 들어 category=상의일 때 total=2, categoryCounts={"상의":2,"하의":5}. 결과에 없는 키는 0으로 표시한다.
+- 제작상품 images[].thumbnailUrl 또는 기존 사진 URL에 ?size=thumb 사용. 최대 360px WebP이며 원본 URL은 유지한다. 권한을 재검사한 뒤 ETag 일치 시 304, 변환할 수 없으면 422를 반환한다.

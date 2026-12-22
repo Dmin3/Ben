@@ -2,7 +2,8 @@ import { randomUUID, createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { remittanceAccounts, accountCertificates, orderFiles, workOrders } from "@/db/schema";
+import sharp from "sharp";
+import { oemProducts, orderEvents, remittanceAccounts, accountCertificates, orderFiles, workOrders } from "@/db/schema";
 import { oauthIdentities, activities, notices, financeDocuments, factories, accountMembers, accounts, users, localCredentials, factoryFiles, depositRequests, depositTransactions, depositAlerts, operatorNotifications } from "@/db/schema";
 import { issueTokenPair } from "@/lib/auth/jwt";
 import { createSession, revokeMemberSessions, sessionExists } from "@/lib/auth/session-store";
@@ -140,6 +141,39 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
         for (const list of [userIds, accountIds, memberIds, factoryIds, noticeIds, financeIds, redisKeys])
             list.length = 0;
     }, 30000);
+    it("groups customer pages and counts all visible categories with other filters intact",async()=>{
+        const term=randomUUID();
+        for (const [person,name] of [[owner,"AAA"],[other,"BBB"]] as const) {
+            await db().update(accounts).set({name}).where(eq(accounts.id,person.accountId));
+            await json("/api/orders",person,"POST",{kind:"logistics",supplier:"test",productName:term,requestKey:randomUUID(),destination:"home",shipping:"sea"});
+            for (const category of ["coat","shirt"]) {
+                await db().insert(oemProducts).values({accountId:person.accountId,name:term,category,visible:true,origin:"manual"});
+            }
+        }
+        await db().insert(oemProducts).values({accountId:owner.accountId,name:term,category:"hidden",visible:false,origin:"manual"});
+        const orders="/api/admin/orders?sort=customer&q="+term+"&pageSize=1&page=";
+        expect((await json(orders+"1",admin)).items[0].customerName).toBe("AAA");
+        expect((await json(orders+"2",admin)).items[0].customerName).toBe("BBB");
+        const products="/api/admin/oem/products?sort=customer&q="+term+"&pageSize=2&page=";
+        expect((await json(products+"2",admin)).items.map((r:{accountId:string})=>r.accountId)).toEqual([owner.accountId,other.accountId]);
+        const filtered=await json("/api/oem/products?q="+term+"&category=coat",sub);
+        expect(filtered.total).toBe(1);
+        expect(filtered.categoryCounts).toEqual({coat:1,shirt:1});
+        expect((await json("/api/oem/products?q="+term+"&category=missing",owner)).total).toBe(0);
+    },30000);
+    it("keeps yesterday's overdue count after an operator changes the due date",async()=>{
+        const row=await json("/api/orders",owner,"POST",{kind:"logistics",requestKey:randomUUID(),supplier:"mall",
+            productName:"prior",destination:"Seoul",shipping:"air",dueDate:"2000-01-01"});
+        const path="/api/admin/orders/"+row.id;
+        await json(path+"/actions",admin,"POST",{version:0,action:"approve",managerId:admin.userId});
+        await db().update(orderEvents).set({createdAt:new Date(Date.now()-172800000)}).where(eq(orderEvents.orderId,row.id));
+        const before=(await json("/api/admin/dashboard",admin)).delayed;
+        await json(path,admin,"PATCH",{version:1,details:{dueDate:"2099-01-01"}});
+        await json(path,admin,"PATCH",{version:2,details:{memo:"note"}});
+        const after=(await json("/api/admin/dashboard",admin)).delayed;
+        expect(after.value).toBe(before.value-1);
+        expect(after.diff).toBe(before.diff-1);
+    },30000);
     it("hands edits to operators only after approval and preserves the outbound stage", async()=>{
         const row=await json("/api/orders",owner,"POST",{kind:"logistics",requestKey:randomUUID(),supplier:"mall",
             productName:"test",destination:"Seoul",shipping:"air"});
@@ -362,11 +396,18 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
         expect(product.history).toHaveLength(1);
         expect(product).not.toHaveProperty("qualityMemo");
         const photo=new FormData();
-        photo.set("file",new Blob([new Uint8Array([137,80,78,71,13,10,26,10])],{type:"image/png"}),"photo.png");
+        photo.set("file",new Blob([new Uint8Array(await sharp({create:{width:720,height:360,channels:3,background:"red"}}).png().toBuffer())],{type:"image/png"}),"photo.png");
         const image=await json(adminPath+"/photos",admin,"POST",photo);
         try {
             expect((await call(oemPath+"/photos/"+image.id,other)).status).toBe(404);
             expect((await call(oemPath+"/photos/"+image.id,owner)).status).toBe(200);
+            const url=oemPath+"/photos/"+image.id+"?size=thumb";
+            const response=await call(url,owner);
+            expect(response.status).toBe(200);
+            expect(await sharp(Buffer.from(await response.arrayBuffer())).metadata()).toMatchObject({width:360,height:180,format:"webp"});
+            const cached=(user:Actor)=>fetch(base+url,{headers:{authorization:"Bearer "+user.accessToken,"If-None-Match":response.headers.get("etag")!}});
+            expect((await cached(owner)).status).toBe(304);
+            expect((await cached(other)).status).toBe(404);
         } finally {
             await json(adminPath+"/photos/"+image.id,admin,"DELETE");
         }
@@ -472,6 +513,12 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
         const debitRequest = await debit.json();
         expect(debitRequest.status).toBe("PENDING");
         await json(approve, root, "POST", { ids: [debitRequest.id] });
+        const alerts=await json("/api/deposit/alerts",owner);
+        expect(alerts.items).toMatchObject([
+            {type:"confirmed",direction:"DEBIT",amount:"200.00"},
+            {type:"confirmed",direction:"DEBIT",amount:"100.10"},
+            {type:"confirmed",direction:"CREDIT",amount:"100.10"},
+        ]);
         ledger = await db().select().from(depositTransactions).where(eq(depositTransactions.accountId, owner.accountId));
         expect(ledger).toHaveLength(3);
         expect(ledger.reduce((s, r) => s + cents(r.amount), BigInt(0))).toBe(cents("-200.00"));

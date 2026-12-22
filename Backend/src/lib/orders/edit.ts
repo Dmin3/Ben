@@ -27,10 +27,10 @@ async function lockEditable(tx: Tx, actor: AuthContext, id: string, version: num
   return row;
 }
 
-async function record(tx: Tx, row: Order, actor: AuthContext, action: string, productName = row.productName) {
+async function record(tx: Tx, row: Order, actor: AuthContext, action: string, productName = row.productName, priorDueDate?: string) {
   const version = row.version + 1;
   await tx.update(workOrders).set({version, productName, updatedAt:new Date()}).where(eq(workOrders.id,row.id));
-  await tx.insert(orderEvents).values({orderId:row.id, actorId:actor.userId, action, version,
+  await tx.insert(orderEvents).values({orderId:row.id, actorId:actor.userId, action, version, priorDueDate,
     stage:row.stage, status:row.status, shipDate:row.shipDate, qcRequested:row.qcRequested});
   return {id:row.id,version};
 }
@@ -39,6 +39,7 @@ export function editOrder(actor: AuthContext, id: string, patch: z.output<typeof
   return getDb().transaction(async tx => {
     const row = await lockEditable(tx,actor,id,patch.version,admin);
     const details = await readDetails(tx,id);
+    const priorDueDate = typeof details.dueDate === "string" ? details.dueDate : undefined;
     const fields = Object.keys(patch.details ?? {});
     for (const key of fields) {
       if (["oemProductId","requestKey","kind","productName","__proto__","constructor","prototype"].includes(key))
@@ -52,7 +53,7 @@ export function editOrder(actor: AuthContext, id: string, patch: z.output<typeof
     await insertDetails(tx,id,input,true);
     if (patch.productName) fields.push("productName");
     if (admin) await audit(tx,actor.userId,"ORDER","edit",id,undefined,{fields},row.accountId);
-    return record(tx,row,actor,admin ? "admin_edit" : "customer_edit",input.productName);
+    return record(tx,row,actor,admin ? "admin_edit" : "customer_edit",input.productName,priorDueDate);
   });
 }
 

@@ -56,6 +56,7 @@ export const purchaseImages = pgTable("purchase_product_images", {
   contentType: text("content_type").notNull(),
   contentBase64: text("content_base64"),
   objectKey: text("object_key"),
+  thumbnailKey: text("thumbnail_key"),
   sizeBytes: integer("size_bytes").notNull(),
 }, t => [index("purchase_images_product_idx").on(t.productId)]);
 

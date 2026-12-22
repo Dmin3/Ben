@@ -89,7 +89,13 @@ export async function reviewDeposits(actor: AuthContext, input: z.infer<typeof r
                 }
                 const [entry] = await tx.insert(depositTransactions).values({ accountId: r.accountId, amount: r.amount, description: r.description, occurredOn: r.occurredOn, orderCode: r.orderCode, requestKey: r.id, createdBy: r.createdBy, reversalOf: r.reversalOf }).returning();
                 transactionId = entry.id;
-                await tx.insert(depositAlerts).values({ accountId: r.accountId, createdBy: actor.userId, type: "confirmed", message: `예치금 ${r.amount} CNY 내역이 승인되었습니다.`, link: "history" });
+                const debit = entry.amount.startsWith("-");
+                const amount = entry.amount.replace(/^-/, "");
+                await tx.insert(depositAlerts).values({
+                    accountId: r.accountId, createdBy: actor.userId, type: "confirmed",
+                    direction: debit ? "DEBIT" : "CREDIT", amount,
+                    message: `예치금 ${amount} CNY ${debit ? "차감" : "입금"}이 승인되었습니다.`, link: "history",
+                });
             }
             const [updated] = await tx.update(depositRequests).set({ status: action, reviewedBy: actor.userId, reviewedAt: new Date(), reviewReason: input.reason ?? null, transactionId }).where(eq(depositRequests.id, r.id)).returning();
             await audit(tx, actor.userId, "DEPOSIT", action, r.id, input.reason, { transactionId, amount: r.amount }, r.accountId);

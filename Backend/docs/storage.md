@@ -24,3 +24,9 @@ CloudFront `ben/*` 전체에 신뢰 키 그룹을 적용한 후 `S3_DOMAIN_PREFI
 공식 AWS SDK 참고: https://docs.aws.amazon.com/sdk-for-javascript/v3/developer-guide/javascript_s3_code_examples.html
 
 신규 키의 연월은 Asia/Seoul 기준이다. 날짜가 없는 기존 키도 조회·삭제할 수 있으며 기존 객체는 이동하지 않는다.
+
+## 사입·제작상품 썸네일
+
+목록에는 thumbnailUrl, 확대에는 기존 원본 URL을 사용한다. 최초 요청 때만 원본을 읽어 방향을 보정하고 최대 360×360 안에 비율을 유지해 WebP로 저장한다. 기존 사진도 일괄 변환 없이 사용한다. 원본과 같은 저장 드라이버 및 영역에 별도 키를 발급한다. 사진 삭제 시 둘 다 정리한다.
+
+권한 검사 후에만 private, no-cache 및 ETag를 허용하며, If-None-Match 일치 시 저장소 재조회 없이 304다. CloudFront 서명 구성 시 내부에서 서명 URL을 통해 미리보기를 읽는다. 3200만 화소 초과·손상 시 422, 동시 대기 100건 초과 시 503. 프론트는 원본 또는 기본 이미지를 대체 표시한다.

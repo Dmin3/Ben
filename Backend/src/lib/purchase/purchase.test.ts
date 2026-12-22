@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
+import { importTemplate, parseWorkbook } from "./import";
 import ExcelJS from "exceljs";
+import sharp from "sharp";
 import { readObject, deleteObject } from "@/lib/storage/objects";
 import { activities,workOrders,purchaseImportFiles } from "@/db/schema";
 import { users, accounts, accountMembers, depositTransactions as ledger, purchaseProducts, purchaseVariants, purchaseImages, purchaseCarts, purchaseOrders, purchaseOrderItems } from "@/db/schema";
@@ -174,6 +176,27 @@ describe.skipIf(process.env.BEN_PURCHASE_DB_TEST !== "1")("purchase database int
     expect((await productDetail(p.id)).images).toHaveLength(9);
     await expect(uploadImage(p.id, new File(["hello"], "fake.png"))).rejects.toMatchObject({ code: "INVALID_IMAGE" });
   });
+  it("imports extended Excel columns and restricts visibility to customer numbers",async()=>{
+    const n1="0"+randomUUID(),n2="0"+randomUUID();
+    await getDb().update(accounts).set({customerNo:n1}).where(eq(accounts.id,main.accountId));
+    await getDb().update(accounts).set({customerNo:n2}).where(eq(accounts.id,other.accountId));
+    const book=new ExcelJS.Workbook();
+    await book.xlsx.load(new Uint8Array(await importTemplate()).buffer);
+    const row=book.worksheets[0].addRow(["","",randomUUID(),"13","F","blue",1,"","",n1+"|"+n2,
+      "outer","coat","1688","https://example.org/item","box",12,"소재=면|린넨;핏=기본|오버"]);
+    const parse=async()=>parseWorkbook(new File([new Uint8Array(await book.xlsx.writeBuffer())],"new.xlsx"));
+    const inputs=await parse();
+    expect(inputs[0].accountIds).toEqual([main.accountId,other.accountId]);
+    const [p]=await createProducts(admin.userId,inputs);
+    productIds.push(p.id);
+    expect((await productDetail(p.id,false,other.accountId)).variants).toHaveLength(4);
+    row.getCell(10).value="unknown-"+randomUUID();
+    await expect(parse()).rejects.toMatchObject({code:"INVALID_IMPORT_ROW"});
+    row.getCell(10).value="";
+    await expect(parse()).rejects.toMatchObject({code:"INVALID_IMPORT_ROW"});
+    row.getCell(10).value="ALL";
+    expect((await parse())[0].visibility).toBe("ALL");
+  });
   it("rolls back an entire duplicate bulk import", async () => {
     const p = await product();
     const fields = productInput.parse({ market: "M", shopNumber: "S", productNumber: p.productNumber, unitPrice: "1", sizes: ["F"], colors: [{ name: "색상" }] });
@@ -190,6 +213,13 @@ describe.skipIf(process.env.BEN_PURCHASE_DB_TEST !== "1")("purchase database int
     async function request(path: string, access: string, method = "GET", body?: unknown) {
       return fetch(base + path, { method, headers: { Authorization: "Bearer " + access, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
     }
+    const templateUrl="/api/admin/purchase/products/import";
+    expect((await request(templateUrl,st)).status).toBe(403);
+    const downloaded=await request(templateUrl,at);
+    expect(downloaded.status).toBe(200);
+    const template=new ExcelJS.Workbook();
+    await template.xlsx.load(await downloaded.arrayBuffer());
+    expect(template.worksheets[0].getCell("J1").text).toBe("customerNos");
     const book = new ExcelJS.Workbook();
     const sheet = book.addWorksheet("items");
     sheet.addRow(["market","shopNumber","productNumber","unitPrice","sizes","colors","moq","leadTime","memo"]);
@@ -206,6 +236,18 @@ describe.skipIf(process.env.BEN_PURCHASE_DB_TEST !== "1")("purchase database int
     productIds.push(id);
     const archives = () => getDb().select().from(purchaseImportFiles).where(eq(purchaseImportFiles.createdBy, admin.userId));
     try {
+      const photoBytes=await sharp({create:{width:100,height:800,channels:3,background:"blue"}}).png().toBuffer();
+      const image=await uploadImage(id,new File([new Uint8Array(photoBytes)],"blue.png",{type:"image/png"}));
+      try {
+        const url=image.url+"?size=thumb";
+        const [preview,second]=await Promise.all([request(url,st),request(url,ot)]);
+        expect(second.status).toBe(200);
+        expect(await sharp(Buffer.from(await preview.arrayBuffer())).metadata()).toMatchObject({format:"webp",height:360});
+        await updateProduct(id,{accountId:main.accountId});
+        const denied=await fetch(base+url,{headers:{authorization:"Bearer "+ot,"if-none-match":preview.headers.get("etag")!}});
+        expect(denied.status).toBe(404);
+        await updateProduct(id,{accountId:null});
+      } finally { await deleteImage(id,image.id); }
       expect((await upload()).ok).toBe(false);
       const rows = await archives();
       expect(rows).toHaveLength(1);

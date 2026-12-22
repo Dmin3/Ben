@@ -65,6 +65,7 @@ export const intake = z.discriminatedUnion("kind", [
     .refine((v) => !!v.supplier || !!v.factory, "발송처가 필요합니다."),
 ]);
 export const filters = paging.extend({
+  sort: z.enum(["created", "customer"]).optional(),
   accountId: z.uuid().optional(),
   managerId: z.uuid().optional(),
   kind: z.enum(["production", "purchase", "logistics"]).optional(),

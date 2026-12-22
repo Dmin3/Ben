@@ -98,3 +98,16 @@ POST /api/admin/purchase/products 및 PATCH /api/admin/purchase/products/{id}에
 - 지정 공개는 `{"visibility":"SELECTED","accountIds":["고객사 UUID 1","고객사 UUID 2"]}`. 배열만 보내도 지정 공개로 처리한다.
 - 기존 accountId와 동시 지정, 비어 있는 지정 대상, 존재하지 않는 고객사는 400. 변경 시 전체 대상 목록을 교체한다.
 - 관리자 응답은 visibility, accountIds를 제공한다. 고객 응답에는 다른 고객사 ID가 포함되지 않는다. 공개 해제 후 검색·목록·상세·이미지·장바구니·신규 결제에서 제외한다. 기존 결제 내역은 보존한다.
+
+## 확장 엑셀과 목록 사진 (PR #33)
+
+관리자 GET /api/admin/purchase/products/import로 양식을 내려받고 동일 경로에 multipart file로 POST한다. 기존 9열은 공용 상품으로 계속 지원한다. 확장판은 다음 17열의 순서를 유지한다.
+
+```text
+market,shopNumber,productNumber,unitPrice,sizes,colors,moq,leadTime,memo,customerNos,category,productName,source,productUrl,saleUnit,boxQuantity,optionGroups
+```
+
+- customerNos는 ALL(전체) 또는 고객 목록에 표시되는 고객번호를 |로 구분한다. 예: 00123|00456. 앞자리 0이 유지되도록 텍스트로 입력한다. customer_no가 null인 회사만 기존 표시값인 code를 사용한다. 비어 있거나 중복·미등록·모호한 번호가 있으면 전체를 거부한다.
+- source는 market(기본), 1688, taobao. 시장은 market·shopNumber, 온라인은 productUrl이 필수다. 상품명은 productName, 카테고리는 category다.
+- saleUnit은 pcs(기본), ea, pair, set, box 중 하나다. box는 boxQuantity 양의 정수가 필수다. optionGroups 예시: 소재=면|린넨;핏=기본|오버. sizes, colors도 |로 나눈다. 기존 2MiB, 첫 시트 100개, 수식 금지, 조합 500개 제한을 적용한다.
+- GET /api/purchase/images/{imageId}?size=thumb 또는 상품 조회 images[].thumbnailUrl은 최대 360px WebP다. 원본은 url을 사용한다. 권한 확인 후 If-None-Match 일치 시 304, 변환 실패는 422다.

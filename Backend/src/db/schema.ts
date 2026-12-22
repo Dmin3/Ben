@@ -46,6 +46,8 @@ export const depositSchedules = pgTable("deposit_schedules", {
 });
 
 export const depositAlerts = pgTable("deposit_alerts", {
+  direction: text("direction").$type<"CREDIT" | "DEBIT">(),
+  amount: numeric("amount", { precision: 18, scale: 2 }),
   id: uuid("id").primaryKey().defaultRandom(),
   accountId: uuid("account_id").notNull().references(() => accounts.id),
   type: text("type").notNull(),
