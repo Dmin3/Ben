@@ -1,17 +1,21 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, Ellipsis, Plus, Search, X } from 'lucide-react'
+import { Ellipsis, Search, X } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { FieldError } from '@/components/form/field'
+import { PhotoGrid } from '@/components/photo-grid'
 import { Swatch } from '@/components/swatch'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
 import { deleteJson, patchJson, postJson, type ApiResult } from '@/lib/api'
 import { yuan } from '@/lib/format'
+import { COLORS, SIZES } from '@/lib/options'
+import { useDebounced, usePage } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
 import {
   ITEMS_KEY,
@@ -31,13 +35,13 @@ import { FormPick, PageHead, Pick, UnitInput } from '../ui'
 
 const p = 'adminPages.sourcing'
 const PAGE_SIZE = 5
-const MAX_PHOTOS = 3
 const SOURCES = ['market', '1688', 'taobao'] as const satisfies PurchaseSource[]
 const CATEGORIES = ['apparel', 'shoes', 'bag', 'goods', 'living', 'etc'] as const
 const UNITS = ['ea', 'pcs', 'pair', 'set', 'box'] as const
 /** 판매중 / 품절(보이지만 담기 막힘) / 판매 중지(숨김) */
 const STATUSES = ['on', 'soldOut', 'off'] as const
 const MAX_GROUPS = 8
+const sizesOf = (category: string | null) => SIZES[category as keyof typeof SIZES] ?? []
 // 예전에는 BE에 구매처 칸이 없어 1688·타오바오를 시장 이름에, 링크를 가게번호에 넣었다. 그렇게 저장된 품목도 바르게 읽는다
 const legacySource = (i: SourcingItem): PurchaseSource => (i.source !== 'market' ? i.source : i.market === '1688' ? '1688' : i.market === '타오바오' ? 'taobao' : 'market')
 
@@ -103,13 +107,19 @@ function Chip({ active, onClick, children, onRemove, removeLabel }: { active?: b
   )
 }
 
-/** 옵션 이름 (사이즈·컬러) */
-function OptionName({ children }: { children: ReactNode }) {
+/** 사이즈·컬러 고르기: 자주 쓰는 값을 여러 개 고른다. 목록에 없는 값은 옆 칸에 직접 넣는다 */
+function OptionPick({ label, value, onChange, options }: { label: string; value: string[]; onChange: (v: string[]) => void; options: { value: string; icon?: ReactNode }[] }) {
+  const { t } = useTranslation()
   return (
-    <span className="mr-1 inline-flex h-9 w-28 items-center justify-between rounded-lg border bg-card px-3 text-[13px]">
-      {children}
-      <ChevronDown className="size-3.5 text-muted-foreground" />
-    </span>
+    <Select multiple value={value} onValueChange={onChange}>
+      <SelectTrigger aria-label={label} className="mr-1 w-28 bg-card px-3 text-[13px] data-[size=default]:h-9">{label}</SelectTrigger>
+      <SelectContent alignItemWithTrigger={false} align="start" className="max-h-72">
+        {options.length === 0 && <p className="px-2 py-1.5 text-sm text-muted-foreground">{t(`${p}.categoryFirst`)}</p>}
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value} className="py-1.5">{o.icon}{o.value}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 
@@ -135,7 +145,7 @@ const upload = (productId: string, file: File) => {
   return postJson<Photo>(`/api/admin/purchase/products/${productId}/images`, body)
 }
 
-/** 왼쪽: 품목 등록·수정 폼 */
+/** 오른쪽: 품목 등록·수정 폼 */
 function ItemForm({ initial, onReset }: { initial: Form; onReset: () => void }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -158,6 +168,13 @@ function ItemForm({ initial, onReset }: { initial: Form; onReset: () => void }) 
     return null
   }
 
+  const sizeList = sizesOf(form.category)
+  // 카테고리를 바꾸면 이전 카테고리 목록에서 고른 사이즈는 빼고, 직접 넣은 값과 겹치는 값은 남긴다
+  const setCategory = (c: string) => {
+    const next = sizesOf(c)
+    set('category', c)
+    set('sizes', form.sizes.filter((s) => next.includes(s) || !sizeList.includes(s)))
+  }
   const addSizes = (values: string[]) => set('sizes', [...form.sizes, ...values.filter((v) => !form.sizes.includes(v))])
   const setGroup = (i: number, g: OptionGroup | null) => set('groups', g ? form.groups.map((x, n) => (n === i ? g : x)) : form.groups.filter((_, n) => n !== i))
   const addColor = () => {
@@ -168,15 +185,17 @@ function ItemForm({ initial, onReset }: { initial: Form; onReset: () => void }) 
   }
 
   // 수정 중인 품목은 사진을 바로 올리고 지운다. 새 품목은 등록할 때 함께 올린다
-  const addPhoto = async (file: File) => {
-    if (!editing) return set('files', [...form.files, { file, url: URL.createObjectURL(file) }])
+  const addPhotos = async (files: File[]) => {
+    if (!editing) return set('files', [...form.files, ...files.map((file) => ({ file, url: URL.createObjectURL(file) }))])
     setUploading(true)
-    const photo = await call(upload(form.id!, file))
-    setUploading(false)
-    if (photo) {
-      set('photos', [...form.photos, photo])
-      refresh()
+    const added = [...form.photos]
+    for (const file of files) {
+      const photo = await call(upload(form.id!, file))
+      if (photo) added.push(photo)
     }
+    setUploading(false)
+    set('photos', added)
+    refresh()
   }
   const removePhoto = async (i: number) => {
     if (!editing) return set('files', form.files.filter((_, n) => n !== i))
@@ -185,9 +204,9 @@ function ItemForm({ initial, onReset }: { initial: Form; onReset: () => void }) 
     set('photos', form.photos.filter((x) => x.id !== photo.id))
     refresh()
   }
-  const shown = editing ? form.photos.map((x) => x.url) : form.files.map((x) => x.url)
+  const shown = (editing ? form.photos.map((x) => x.url) : form.files.map((x) => x.url)).map((src, n) => ({ id: src, src, name: t(`${p}.photoN`, { n: n + 1 }) }))
 
-  const submit = (asNew: boolean) => handleSubmit(async (form) => {
+  const submit = handleSubmit(async (form) => {
     const price = Number(form.price)
     const market = form.source === 'market'
     const groups = form.groups.map((g) => ({ name: g.name.trim(), values: g.values })).filter((g) => g.name && g.values.length)
@@ -213,15 +232,15 @@ function ItemForm({ initial, onReset }: { initial: Form; onReset: () => void }) 
       leadTime: form.lead || null,
       memo: form.memo || null,
     }
-    const saved = asNew || !form.id
+    const saved = !form.id
       ? await call(postJson<{ id: string }>('/api/admin/purchase/products', { ...body, active: form.status !== 'off' }))
       : // BE PATCH는 빠진 moq·active를 기본값(1·판매 중)으로 덮어쓴다. 현재 값을 항상 같이 보낸다
         await call(patchJson<{ id: string }>(`/api/admin/purchase/products/${form.id}`, { ...body, active: form.status !== 'off' }))
     // 새 품목 사진은 등록된 다음 순서대로 올린다 (첫 장이 대표)
-    if (saved && (asNew || !form.id)) for (const f of form.files) await call(upload(saved.id, f.file))
+    if (saved && !form.id) for (const f of form.files) await call(upload(saved.id, f.file))
     if (!saved) return
     await refresh()
-    toast.success(t(asNew ? `${p}.registered` : `${p}.updated`, { code: body.productNumber }))
+    toast.success(t(form.id ? `${p}.updated` : `${p}.registered`, { code: body.productNumber }))
     onReset()
   }, () => toast.error(t('adminPages.validation.check'))) // 폼이 길어 빨간 칸이 화면 밖일 수 있다
 
@@ -243,60 +262,18 @@ function ItemForm({ initial, onReset }: { initial: Form; onReset: () => void }) 
           options={[{ value: 'all', label: t(`${p}.allCustomers`) }, ...customers.map((c) => ({ value: c.id, label: c.name }))]}
         />
       </Row>
-      <Row label={t(`${p}.category`)}>
+      <Row label={t(`${p}.category`)} required>
         <div className="flex flex-wrap items-center gap-1.5">
           {CATEGORIES.map((c) => (
-            <Chip key={c} active={form.category === c} onClick={() => set('category', form.category === c ? null : c)}>{t(`${p}.categories.${c}`)}</Chip>
+            <Chip key={c} active={form.category === c} onClick={() => setCategory(c)}>{t(`${p}.categories.${c}`)}</Chip>
           ))}
         </div>
+        <FieldError error={errors.category?.message} className="mt-1.5" />
       </Row>
 
       <Row label={t(`${p}.photos`)} sub={t(`${p}.photosHint`)}>
-        <div className="flex flex-wrap gap-2">
-          {shown.map((url, i) => (
-            <div key={url} className="relative size-24 overflow-hidden rounded-xl bg-muted">
-              <img src={url} alt={t(`${p}.photoN`, { n: i + 1 })} className="size-full object-cover" />
-              {i === 0 && <span className="absolute top-1.5 left-1.5 rounded bg-foreground px-1.5 py-0.5 text-[10px] font-bold text-background">{t(`${p}.cover`)}</span>}
-              <button
-                type="button"
-                aria-label={t(`${p}.removePhoto`)}
-                onClick={() => removePhoto(i)}
-                className="absolute top-1.5 right-1.5 rounded-full bg-foreground/60 p-0.5 text-background hover:bg-foreground"
-              >
-                <X className="size-3" />
-              </button>
-            </div>
-          ))}
-          {Array.from({ length: MAX_PHOTOS - shown.length }, (_, n) => (
-            <label
-              key={`slot-${n}`}
-              className={cn(
-                'flex size-24 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border border-dashed text-primary hover:bg-muted/50',
-                n === 0 && 'border-solid bg-muted/60',
-              )}
-            >
-              <Plus className="size-4" />
-              {n === 0 && (
-                <>
-                  <span className="text-[11px] font-semibold">{t(`${p}.addPhoto`)}</span>
-                  <span className="text-[10px] text-muted-foreground">{t(`${p}.dropHint`)}</span>
-                </>
-              )}
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                aria-label={t(`${p}.addPhoto`)}
-                className="sr-only"
-                disabled={busy}
-                onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  if (file) addPhoto(file)
-                  e.target.value = ''
-                }}
-              />
-            </label>
-          ))}
-        </div>
+        {/* BE 사진 한도: 장당 5MB */}
+        <PhotoGrid photos={shown} maxMB={5} busy={busy} onAdd={addPhotos} onRemove={removePhoto} />
       </Row>
 
       <Row label={t(`${p}.source`)} required>
@@ -350,7 +327,13 @@ function ItemForm({ initial, onReset }: { initial: Form; onReset: () => void }) 
       <Row label={t(`${p}.options`)} sub={t(`${p}.optionsSub`)} required>
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <OptionName>{t(`${p}.sizes`)}</OptionName>
+            <OptionPick
+              label={t(`${p}.sizes`)}
+              value={form.sizes}
+              // 고른 순서와 상관없이 작은 사이즈부터. 직접 넣은 값은 뒤에
+              onChange={(v) => set('sizes', [...sizeList.filter((s) => v.includes(s)), ...v.filter((s) => !sizeList.includes(s))])}
+              options={sizeList.map((s) => ({ value: s }))}
+            />
             {form.sizes.map((v) => (
               <Chip key={v} removeLabel={t(`${p}.removeColor`, { name: v })} onRemove={() => set('sizes', form.sizes.filter((x) => x !== v))}>{v}</Chip>
             ))}
@@ -358,7 +341,12 @@ function ItemForm({ initial, onReset }: { initial: Form; onReset: () => void }) 
           </div>
           <FieldError error={errors.sizes?.message} />
           <div className="flex flex-wrap items-center gap-1.5">
-            <OptionName>{t(`${p}.colors`)}</OptionName>
+            <OptionPick
+              label={t(`${p}.colors`)}
+              value={form.colors.map((c) => c.name)}
+              onChange={(v) => set('colors', v.map((name) => [...form.colors, ...COLORS].find((c) => c.name === name)!))}
+              options={COLORS.map((c) => ({ value: c.name, icon: <Swatch hex={c.hex} /> }))}
+            />
             {form.colors.map((c) => (
               <Chip key={c.name} removeLabel={t(`${p}.removeColor`, { name: c.name })} onRemove={() => set('colors', form.colors.filter((x) => x.name !== c.name))}>
                 <Swatch hex={c.hex} /> {c.name}
@@ -367,6 +355,7 @@ function ItemForm({ initial, onReset }: { initial: Form; onReset: () => void }) 
             <form onSubmit={(e) => { e.preventDefault(); addColor() }} className="flex items-center gap-1">
               <input type="color" value={colorHex} onChange={(e) => setColorHex(e.target.value)} aria-label={t(`${p}.colorPick`)} className="size-9 cursor-pointer rounded-lg border bg-card p-1" />
               <Input className="h-9 w-24 border-dashed" value={colorName} onChange={(e) => setColorName(e.target.value)} placeholder={t(`${p}.addValue`)} aria-label={t(`${p}.colorName`)} />
+              {colorName.trim() && <Button type="submit" variant="outline" className="h-9">{t(`${p}.add`)}</Button>}
             </form>
           </div>
           <FieldError error={errors.colors?.message} />
@@ -450,19 +439,17 @@ function ItemForm({ initial, onReset }: { initial: Form; onReset: () => void }) 
         <Input className="h-10" maxLength={2000} {...register('memo')} placeholder={t(`${p}.memoPlaceholder`)} />
       </Row>
 
-      <div className="grid grid-cols-3 gap-2 border-t pt-4">
+      <div className="grid grid-cols-2 gap-2 border-t pt-4">
         <Button variant="outline" className="h-12" onClick={onReset}>{t('adminPages.cancel')}</Button>
-        <Button variant="outline" className="h-12" disabled={!editing || busy} onClick={submit(false)}>{t(`${p}.saveEdit`)}</Button>
-        <Button className="h-12 font-bold" disabled={busy} onClick={submit(true)}>{t(`${p}.register`)}</Button>
+        <Button className="h-12 font-bold" disabled={busy} onClick={submit}>{t(editing ? `${p}.saveEdit` : `${p}.register`)}</Button>
       </div>
     </section>
   )
 }
 
-/** 사입 품목 등록: 왼쪽 등록 폼, 오른쪽 등록된 품목(고객 사입 화면에 그대로 공개) */
+/** 사입 품목 등록: 왼쪽 등록된 품목(고객 사입 화면에 그대로 공개), 오른쪽 등록 폼 */
 export default function SourcingItems() {
   const { t } = useTranslation()
-  const { data: items = [] } = useSourcingItems(true)
   const queryClient = useQueryClient()
   const onError = useSourcingError()
   const excelInput = useRef<HTMLInputElement>(null)
@@ -476,12 +463,12 @@ export default function SourcingItems() {
   }
   const [query, setQuery] = useState('')
   const [market, setMarket] = useState<string>('all')
-  const [page, setPage] = useState(1)
-
-  const q = query.trim().toLowerCase()
-  const rows = items.filter((i) => (market === 'all' || i.market === market) && (!q || [i.code, i.name, i.shop, i.market].some((v) => v?.toLowerCase().includes(q))))
-  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
-  const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  const q = useDebounced(query.trim())
+  const [page, setPage] = usePage(q, market)
+  const { data } = useSourcingItems({ q, market: market === 'all' ? undefined : market, page, pageSize: PAGE_SIZE }, true)
+  const shown = data?.items ?? []
+  const total = data?.total ?? 0
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const edit = (i: SourcingItem) => open(toForm(i))
 
   // 엑셀(.xlsx, 첫 시트 최대 100개) 일괄 등록. 한 줄이라도 틀리면 BE가 전부 등록하지 않는다
@@ -518,25 +505,24 @@ export default function SourcingItems() {
           </>
         }
       />
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        <ItemForm key={formKey} initial={initial} onReset={() => open(EMPTY)} />
-
+      {/* OEM 제작상품과 같은 배치: 왼쪽 등록된 품목, 오른쪽 등록·수정 */}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <section className={cn(panel, 'p-5')}>
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="text-base font-bold">
-              {t(`${p}.listTitle`)} <span className="text-sm font-normal text-muted-foreground">{t(`${p}.listCount`, { count: items.length })}</span>
+              {t(`${p}.listTitle`)} <span className="text-sm font-normal text-muted-foreground">{t(`${p}.listCount`, { count: total })}</span>
             </h2>
             <Badge variant="success">{t(`${p}.public`)}</Badge>
           </div>
           <div className="mb-3 flex flex-wrap gap-2">
             <div className="relative min-w-40 flex-1">
               <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={query} onChange={(e) => { setQuery(e.target.value); setPage(1) }} placeholder={t(`${p}.searchPlaceholder`)} aria-label={t('adminPages.search')} className="h-10 pl-9" />
+              <Input value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} placeholder={t(`${p}.searchPlaceholder`)} aria-label={t('adminPages.search')} className="h-10 pl-9" />
             </div>
             {(['all', ...MARKETS] as const).map((m) => {
               const value = m === 'all' ? 'all' : MARKET_NAMES[m]
               return (
-                <Chip key={m} active={market === value} onClick={() => { setMarket(value); setPage(1) }}>
+                <Chip key={m} active={market === value} onClick={() => setMarket(value)}>
                   {m === 'all' ? t('sourcing.all') : t(`sourcing.markets.${m}`)}
                 </Chip>
               )
@@ -591,6 +577,8 @@ export default function SourcingItems() {
             </div>
           )}
         </section>
+
+        <ItemForm key={formKey} initial={initial} onReset={() => open(EMPTY)} />
       </div>
     </div>
   )

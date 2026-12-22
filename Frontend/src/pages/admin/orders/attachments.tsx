@@ -39,7 +39,7 @@ export function Attachments({ orderId, files }: { orderId: string; files: OrderF
         return (
           <Dialog key={f.id}>
             <DialogTrigger
-              aria-label={t('adminPages.viewLarge', { name: f.name })}
+              aria-label={t('common.viewLarge', { name: f.name })}
               className="group min-w-0 rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <Thumb file={f} url={url} />

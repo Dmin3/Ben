@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { FilterChips } from '@/components/filter-chips'
-import { FormDate } from '@/components/form/date-input'
+import { DateInput, FormDate } from '@/components/form/date-input'
 import { Field } from '@/components/form/field'
 import { Pager } from '@/components/pager'
 import { Badge } from '@/components/ui/badge'
@@ -26,7 +26,7 @@ const TABS = ['all', 'in', 'use', 'pending', 'rejected'] as const
 type Tab = (typeof TABS)[number]
 const p = 'adminPages.deposit'
 
-/** 예치금 등록: 저장하면 수퍼관리자 승인 대기로 들어간다 (수퍼관리자 본인 등록도 같다) */
+/** 예치금 등록: 저장하면 최고관리자 승인 대기로 들어간다 (최고관리자 본인 등록도 같다) */
 function EntryForm() {
   const { t } = useTranslation()
   const f = `${p}.form`
@@ -136,6 +136,8 @@ export default function AdminDeposit() {
   const tab = TABS.find((v) => v === params.get('tab')) ?? 'all'
   const [query, setQuery] = useState('')
   const [customerId, setCustomerId] = useState<string | null>(null)
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
   const [page, setPage] = useState(1)
   const customers = useCustomerList()
   const { data: summary } = useDepositSummary()
@@ -145,8 +147,9 @@ export default function AdminDeposit() {
 
   const isRequest = tab === 'pending' || tab === 'rejected'
   const accountId = customerId && customerId !== 'all' ? customerId : undefined
-  const ledger = useLedger({ type: tab === 'in' ? 'in' : tab === 'use' ? 'out' : 'all', accountId, q, page }, !isRequest)
-  const requests = useRequests({ status: tab === 'rejected' ? 'REJECTED' : 'PENDING', accountId, q, page }, isRequest)
+  const filter = { accountId, q, from: from || undefined, to: to || undefined, page }
+  const ledger = useLedger({ type: tab === 'in' ? 'in' : tab === 'use' ? 'out' : 'all', ...filter }, !isRequest)
+  const requests = useRequests({ status: tab === 'rejected' ? 'REJECTED' : 'PENDING', ...filter }, isRequest)
   const active = isRequest ? requests : ledger
   const rows: Row[] = isRequest ? (requests.data?.items ?? []).map(fromRequest) : (ledger.data?.items ?? []).map(fromLedger)
   const pick = (v: Tab) => {
@@ -164,7 +167,7 @@ export default function AdminDeposit() {
 
   return (
     <div className="space-y-4">
-      <PageHead title={t(`${p}.title`)} desc={t(`${p}.desc`)} actions={<Button variant="outline" disabled={!rows.length} onClick={exportCsv}><Download /> {t(`${p}.excel`)}</Button>} />
+      <PageHead title={t(`${p}.title`)} desc={t(`${p}.desc`)} />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label={t(`${p}.kpi.total`)} value={cny(Number(summary?.balance ?? 0))} unit={t('adminPages.yuanUnit')} tone={Number(summary?.balance) < 0 ? 'danger' : 'default'} note={t(`${p}.kpi.totalNote`)} />
         <Stat label={t(`${p}.kpi.monthIn`)} value={signed(Number(summary?.monthIn ?? 0))} unit={t('adminPages.yuanUnit')} tone="primary" note={t(`${p}.kpi.monthNote`)} />
@@ -206,6 +209,18 @@ export default function AdminDeposit() {
             placeholder={t(`${p}.allCustomers`)}
             options={[{ value: 'all', label: t(`${p}.allCustomers`) }, ...customers.map((c) => ({ value: c.id, label: c.name }))]}
           />
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <DateInput className="w-36" label={t(`${p}.from`)} placeholder={t(`${p}.from`)} value={from} max={to} onChange={(v) => {
+              setFrom(v)
+              setPage(1)
+            }} clearable />
+            ~
+            <DateInput className="w-36" label={t(`${p}.to`)} placeholder={t(`${p}.to`)} value={to} min={from} onChange={(v) => {
+              setTo(v)
+              setPage(1)
+            }} clearable />
+          </div>
+          <Button variant="outline" className="ml-auto h-10" disabled={!rows.length} onClick={exportCsv}><Download /> {t(`${p}.excel`)}</Button>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[860px]">

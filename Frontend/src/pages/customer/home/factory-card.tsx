@@ -19,7 +19,7 @@ export function FactoryCard() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { data, isPending } = useFactories()
-  const factories = (data ?? []).slice(0, 3)
+  const factories = (data?.items ?? []).slice(0, 3)
 
   return (
     <Card>

@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input'
 import { num, yuan } from '@/lib/format'
 import { cn, uuid } from '@/lib/utils'
 import { getJson, postJson } from '@/lib/api'
-import { CART_KEY, cents, fromCents, marketLabel, optionText, useCart, useCartActions, useSourcingError, useSourcingItems, variantOf, type CartEntry, type CartLine, type SourcingItem } from './data'
+import { CART_KEY, cents, fromCents, marketLabel, optionText, useCart, useCartActions, useSourcingError, useSourcingItemsOf, variantOf, type CartEntry, type CartLine, type SourcingItem } from './data'
 
 const box = 'rounded-2xl bg-card ring-1 ring-border'
 
@@ -151,8 +151,8 @@ export default function SourcingCart() {
   const queryClient = useQueryClient()
   const onError = useSourcingError()
   const cartActions = useCartActions()
-  const { data: items = [] } = useSourcingItems()
   const { data: cart = [] } = useCart()
+  const { items, isPending: loading } = useSourcingItemsOf(cart.map((e) => e.itemId))
   // 예치금 잔액 (1/100 위안 정수)
   const { data: balance = 0 } = useQuery({
     queryKey: ['deposit', 'summary'],
@@ -243,7 +243,7 @@ export default function SourcingCart() {
               // 요청 사항이 바뀌면 입력칸을 새 값으로 다시 그린다
               return item ? (
                 <EntryCard key={`${e.itemId}:${e.note}`} entry={e} item={item} isChecked={isChecked} setChecked={setChecked} />
-              ) : (
+              ) : loading ? null : (
                 <UnavailableEntry key={e.itemId} entry={e} />
               )
             })}
@@ -281,7 +281,7 @@ export default function SourcingCart() {
                   <Link to="/deposit" className="font-semibold underline">{t('home.deposit.charge')}</Link>
                 </p>
               )}
-              <Button className="h-14 w-full text-base font-bold" disabled={!chosen.length || short || busy} onClick={order}>
+              <Button className="h-14 w-full text-base font-bold" disabled={loading || !chosen.length || short || busy} onClick={order}>
                 {t('sourcing.cartPage.order', { count: chosen.length })}
               </Button>
               <p className="text-center text-xs leading-relaxed whitespace-pre-line break-keep text-muted-foreground">{t('sourcing.cartPage.orderHint')}</p>

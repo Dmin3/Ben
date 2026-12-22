@@ -51,8 +51,8 @@ export function ScopeSection() {
           />
         </Field>
 
-        <Field label={t('newOrder.fields.inspection')} htmlFor="inspection">
-          <Input id="inspection" placeholder={t('newOrder.fields.inspectionPlaceholder')} {...register('inspection')} />
+        <Field label={t('newOrder.fields.inspection')} htmlFor="inspection" error={errors.inspection?.message}>
+          <Input id="inspection" placeholder={t('newOrder.fields.inspectionPlaceholder')} {...register('inspection')} aria-invalid={!!errors.inspection} />
         </Field>
       </div>
 

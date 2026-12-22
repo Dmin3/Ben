@@ -47,6 +47,16 @@ export async function must<T>(call: Promise<ApiResult<T>>) {
   return res.data
 }
 
+/** 쪽으로 나뉜 목록을 끝까지 읽는다. 서버에 조건이 없어 화면이 거르는 목록과 선택지용. url에는 쪽 크기까지 적는다 */
+export async function getAll<T extends { id: string } | { userId: string }>(url: string): Promise<T[]> {
+  const read = (page: number) => must(getJson<{ items: T[]; total: number }>(`${url}&page=${page}`))
+  const first = await read(1)
+  const pages = first.items.length ? Math.ceil(first.total / first.items.length) : 1
+  const rest = await Promise.all(Array.from({ length: pages - 1 }, (_, i) => read(i + 2)))
+  // 읽는 사이에 새 줄이 끼면 같은 줄이 두 쪽에 걸쳐 온다
+  return [...new Map([first, ...rest].flatMap((p) => p.items).map((x) => ['id' in x ? x.id : x.userId, x])).values()]
+}
+
 /** 빈 값(undefined, '')은 빼고 쿼리스트링으로 */
 export const qs = (o: Record<string, string | number | undefined>) =>
   new URLSearchParams(Object.entries(o).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)]))

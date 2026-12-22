@@ -4,13 +4,15 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { FilterChips } from '@/components/filter-chips'
+import { Pager } from '@/components/pager'
 import { KindBadge } from '@/components/order/kind-badge'
 import { KIND_STEPS, ORDER_KINDS, type OrderKind } from '@/components/order/steps'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { day, kstDate, num } from '@/lib/format'
-import { badgeOf, isDelayed, shortCode, totalQty, useOrders, type ApiOrder } from '@/lib/orders'
+import { useDebounced, usePage } from '@/lib/hooks'
+import { badgeOf, isDelayed, ORDER_PAGE_SIZE, shortCode, totalQty, useAllOrders, useOrders, type ApiOrder } from '@/lib/orders'
 import { cn } from '@/lib/utils'
 import { useCustomerList, useManagers } from '../customers/data'
 import { panel, td, th } from '../styles'
@@ -23,10 +25,8 @@ const FILTERS: Filter[] = ['all', 'waiting', 'needs_check', 'normal', 'ship_toda
 const waiting = (o: ApiOrder) => o.quoteStatus === 'pending' || (o.kind === 'logistics' && o.stage === 'inbound')
 /** 오늘 출고 예정: 아직 출고 전인 오더 (홈 지표와 같은 BE 규칙) */
 const shipsToday = (o: ApiOrder) => o.shipDate === kstDate() && !['customs', 'delivery'].includes(o.stage)
-// 완료·반려된 오더는 각자의 칩에서만 보인다. 지연은 홈 지표와 숫자가 맞게 배지가 '확인 필요'인 오더도 넣는다
+// 진행 중 오더의 칩. 완료·반려는 서버가 거른다. 지연은 홈 지표와 숫자가 맞게 배지가 '확인 필요'인 오더도 넣는다
 const inFilter = (o: ApiOrder, f: Filter) => {
-  if (f === 'completed' || f === 'rejected') return o.status === f
-  if (o.status !== 'active') return false
   if (f === 'all') return true
   if (f === 'waiting') return waiting(o)
   if (f === 'ship_today') return shipsToday(o)
@@ -110,30 +110,43 @@ export default function OrderBoard({ kind }: { kind?: OrderKind }) {
   const rejectRestore = useRejectRestore()
   const managers = useManagers().data ?? []
   const nameOf = (id: string | null | undefined) => managers.find((m) => m.userId === id)?.name
-  const balances = new Map(useCustomerList().map((c) => [c.id, c.balance]))
+  const customers = useCustomerList()
+  const balances = new Map(customers.map((c) => [c.id, c.balance]))
 
   // 진행 중(승인된) 오더와 완료·반려된 오더. 검토·보완 중은 신규 오더 확인에서 본다
-  // ponytail: 상태별 최근 100건만 받아 화면에서 거른다. 넘으면 검색·필터를 서버 쿼리로 옮긴다
-  const active = useOrders({ status: 'active', kind }, true).data?.items ?? []
-  const rejected = useOrders({ status: 'rejected', kind }, true).data?.items ?? []
-  const completed = useOrders({ status: 'completed', kind }, true).data?.items ?? []
-  const all = [...active, ...completed, ...rejected]
-  const q = query.trim().toLowerCase()
-  const ofKind = all.filter((o) => tab === 'all' || o.kind === tab)
-  const matched = ofKind.filter(
+  // 진행 중은 칩(지연·오늘 출고 등)을 화면이 계산하므로 전부 받고, 계속 쌓이는 완료·반려는 서버에서 한 쪽씩 받는다
+  const term = useDebounced(query.trim())
+  const [page, setPage] = usePage(filter, step, tab, customer, manager, term, view)
+  const active = useAllOrders({ status: 'active', kind }, true)
+  const accountId = customer && customer !== 'all' ? customer : undefined
+  const managerId = manager && manager !== 'all' ? manager : undefined
+  const pastQuery = { kind: kind ?? (tab === 'all' ? undefined : tab), stage: step || undefined, accountId, managerId, q: term }
+  const completed = useOrders({ ...pastQuery, status: 'completed', page: filter === 'completed' ? page : 1 }, true).data
+  const rejected = useOrders({ ...pastQuery, status: 'rejected', page: filter === 'rejected' ? page : 1 }, true).data
+  const q = term.toLowerCase()
+  const matched = active.filter(
     (o) =>
+      (tab === 'all' || o.kind === tab) &&
       (!step || o.stage === step) &&
-      (!customer || customer === 'all' || o.accountId === customer) &&
-      (!manager || manager === 'all' || o.managerId === manager || o.assistantId === manager) &&
+      (!accountId || o.accountId === accountId) &&
+      (!managerId || o.managerId === managerId || o.assistantId === managerId) &&
       (!q || [o.orderCode, o.productName, o.customerName].some((v) => v?.toLowerCase().includes(q))),
   )
-  const rows = matched.filter((o) => inFilter(o, filter))
-  const customers = [...new Map(all.map((o) => [o.accountId!, o.customerName ?? '-'])).entries()].map(([id, name]) => ({ id, name }))
-  const groups = customers.map((c) => ({ c, orders: rows.filter((o) => o.accountId === c.id) })).filter((g) => g.orders.length)
+  // 서버에서 한 쪽만 받은 목록 (완료·반려). 고객사별 전체 개수는 알 수 없다
+  const paged = filter === 'completed' ? completed : filter === 'rejected' ? rejected : undefined
+  const isPast = filter === 'completed' || filter === 'rejected'
+  const rows = isPast ? (paged?.items ?? []) : matched.filter((o) => inFilter(o, filter))
+  const total = isPast ? (paged?.total ?? 0) : rows.length
+  const groupOf = (list: ApiOrder[]) =>
+    [...new Map(list.map((o) => [o.accountId!, o.customerName ?? '-'])).entries()].map(([id, name]) => ({ c: { id, name }, orders: list.filter((o) => o.accountId === id) }))
+  const groups = groupOf(rows)
+  // 고객사별 보기는 고객사끼리 모은 뒤 쪽을 나눈다
+  const ordered = view === 'customer' ? groups.flatMap((g) => g.orders) : rows
+  const shown = isPast ? ordered : ordered.slice((page - 1) * ORDER_PAGE_SIZE, page * ORDER_PAGE_SIZE)
 
   const kindTabs = (['all', ...ORDER_KINDS] as const).map((k) => ({ value: k, label: t(`${p}.kinds.${k}`), count: active.filter((o) => k === 'all' || o.kind === k).length }))
   const waitingLabel = kind === 'logistics' ? 'inbound_wait' : kind ? 'quote' : 'waiting'
-  const filterChips = FILTERS.map((f) => ({ value: f, label: t(`${p}.filters.${f === 'waiting' ? waitingLabel : f}`), count: matched.filter((o) => inFilter(o, f)).length }))
+  const filterChips = FILTERS.map((f) => ({ value: f, label: t(`${p}.filters.${f === 'waiting' ? waitingLabel : f}`), count: f === 'completed' ? completed?.total : f === 'rejected' ? rejected?.total : matched.filter((o) => inFilter(o, f)).length }))
 
   const cols = COLS[kind ?? 'all']
   const colCount = cols.length + 6 + (kind ? 1 : 0) + (view === 'order' ? 1 : 0)
@@ -218,7 +231,7 @@ export default function OrderBoard({ kind }: { kind?: OrderKind }) {
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative w-full sm:w-72">
               <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t(`${p}.searchPlaceholder`)} aria-label={t('adminPages.search')} className="h-10 pl-9" />
+              <Input value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} placeholder={t(`${p}.searchPlaceholder`)} aria-label={t('adminPages.search')} className="h-10 pl-9" />
             </div>
             <Pick
               className="w-36"
@@ -289,9 +302,10 @@ export default function OrderBoard({ kind }: { kind?: OrderKind }) {
                 </tr>
               </tbody>
             ) : view === 'order' ? (
-              <tbody>{rows.map((o) => row(o, true))}</tbody>
+              <tbody>{shown.map((o) => row(o, true))}</tbody>
             ) : (
-              groups.map(({ c, orders }) => {
+              groupOf(shown).map(({ c, orders: visible }) => {
+                const orders = groups.find((g) => g.c.id === c.id)!.orders
                 const open = !collapsed.includes(c.id)
                 const delayed = orders.filter((o) => badgeOf(o) === 'delayed').length
                 const check = orders.filter((o) => badgeOf(o) === 'needs_check').length
@@ -302,7 +316,7 @@ export default function OrderBoard({ kind }: { kind?: OrderKind }) {
                       <td colSpan={colCount} className="px-3 py-3">
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                           <Link to={`/admin/customers/${c.id}`} className="font-bold hover:underline">{c.name}</Link>
-                          <span className="text-xs">{t(`${p}.${filter === 'rejected' ? 'rejectedCount' : filter === 'completed' ? 'completedCount' : 'activeCount'}`, { count: orders.length })}</span>
+                          {!isPast && <span className="text-xs">{t(`${p}.activeCount`, { count: orders.length })}</span>}
                           {delayed > 0 && <Badge variant="danger">{t(`${p}.delayedCount`, { count: delayed })}</Badge>}
                           {check > 0 && <Badge variant="warning">{t(`${p}.checkCount`, { count: check })}</Badge>}
                           <span className="ml-auto text-xs text-muted-foreground">
@@ -323,7 +337,7 @@ export default function OrderBoard({ kind }: { kind?: OrderKind }) {
                         </div>
                       </td>
                     </tr>
-                    {open && orders.map((o) => row(o))}
+                    {open && visible.map((o) => row(o))}
                   </tbody>
                 )
               })
@@ -331,8 +345,9 @@ export default function OrderBoard({ kind }: { kind?: OrderKind }) {
           </table>
         </div>
         <div className="border-t px-4 py-3 text-xs text-muted-foreground">
-          {t(`${p}.footer`, { customers: groups.length, orders: rows.length })}
+          {isPast ? t(`${p}.footerOrders`, { orders: total }) : t(`${p}.footer`, { customers: groups.length, orders: total })}
         </div>
+        <Pager page={page} total={total} pageSize={ORDER_PAGE_SIZE} onChange={setPage} className="border-t p-3" />
       </section>
     </div>
   )

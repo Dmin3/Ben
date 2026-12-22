@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { deleteJson, getJson, must, patchJson, postJson, putJson } from '@/lib/api'
+import { deleteJson, getAll, getJson, must, patchJson, postJson, putJson } from '@/lib/api'
 import { useApiDone } from '@/lib/hooks'
 
 // 관리자 공장 관리 (BE docs/operations-api.md "공장")
@@ -49,9 +49,8 @@ export const useAdminFactories = (q: string, status: 'ALL' | FactoryStatus, page
 export const useAdminFactory = (id: string | undefined) =>
   useQuery({ queryKey: [...KEY, 'detail', id], queryFn: () => must(getJson<FactoryDetail>(base(id!))), enabled: !!id, retry: noRetryOnBadId })
 
-// ponytail: 이슈·파일은 최근 100건까지. 넘으면 페이지를 붙인다
 export const useAdminFactoryIssues = (id: string | undefined) =>
-  useQuery({ queryKey: [...KEY, 'issues', id], queryFn: async () => (await must(getJson<Page<FactoryIssue>>(`${base(id!)}/issues?pageSize=100`))).items, enabled: !!id })
+  useQuery({ queryKey: [...KEY, 'issues', id], queryFn: () => getAll<FactoryIssue>(`${base(id!)}/issues?pageSize=100`), enabled: !!id })
 
 export const useAdminFactoryFiles = (id: string | undefined) =>
   useQuery({ queryKey: [...KEY, 'files', id], queryFn: async () => (await must(getJson<{ items: FactoryFile[] }>(`${base(id!)}/files`))).items, enabled: !!id })
@@ -107,9 +106,9 @@ export const toInput = ({ factory: f, internal: i, tags }: FactoryDetail): Facto
   email: i?.email ?? '',
 })
 
-// ponytail: 공장 선택지는 앞 100곳만. 넘으면 검색형 선택으로 바꾼다
+/** 거래 중인 공장 전부 (선택지) */
 export const useFactoryChoices = () =>
   useQuery({
     queryKey: [...KEY, 'choices'],
-    queryFn: async () => (await must(getJson<Page<AdminFactory>>('/api/admin/factories?status=ACTIVE&pageSize=100'))).items,
+    queryFn: () => getAll<AdminFactory>('/api/admin/factories?status=ACTIVE&pageSize=100'),
   }).data ?? []

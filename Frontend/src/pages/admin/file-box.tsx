@@ -1,14 +1,15 @@
 import { FileText, Trash2 } from 'lucide-react'
-import { useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { FilePicker } from '@/components/file-picker'
 import { ask } from '@/components/ui/ask'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
 import { download } from '@/lib/download'
+import { cn } from '@/lib/utils'
 import { fileSize } from '@/pages/customer/factories/data'
 
 const p = 'adminPages.factories'
-const MAX_BYTES = 10 * 1024 * 1024 // BE 첨부 한도
 
 /** 첨부 목록과 올리기·받기·지우기 (공장 파일, 공지 첨부). children은 올리기 버튼 앞에 둔다 (공개 범위 선택 등) */
 export function FileBox({
@@ -27,26 +28,25 @@ export function FileBox({
   children?: ReactNode
 }) {
   const { t } = useTranslation()
-  const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const run = async (fn: () => Promise<unknown>, okMsg: string) => {
     setBusy(true)
     if (await fn()) toast.success(okMsg)
     setBusy(false)
   }
-  const pick = async (file: File | undefined) => {
-    if (input.current) input.current.value = ''
-    if (!file) return
-    if (file.size > MAX_BYTES) return toast.error(t(`${p}.errors.FILE_TOO_LARGE`))
-    await run(() => upload(file), t(`${p}.uploaded`))
-  }
-
   return (
     <div>
       <div className="mb-3 flex justify-end gap-2">
         {children}
-        <Button className="h-10" disabled={busy} onClick={() => input.current?.click()}>{t(`${p}.upload`)}</Button>
-        <input ref={input} type="file" accept="application/pdf,image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
+        <FilePicker
+          accept="application/pdf,image/png,image/jpeg,image/webp"
+          multiple={false}
+          disabled={busy}
+          onFiles={([file]) => run(() => upload(file), t(`${p}.uploaded`))}
+          className={cn(buttonVariants(), 'h-10')}
+        >
+          {t(`${p}.upload`)}
+        </FilePicker>
       </div>
       <p className="mb-2 text-xs text-muted-foreground">{hint}</p>
       {files.length === 0 ? (

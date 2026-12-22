@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { FieldError } from '@/components/form/field'
+import { Pager } from '@/components/pager'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -16,11 +17,12 @@ import { useDepositActions, useRequests } from './data'
 
 const p = 'adminPages.deposit.approvals'
 
-/** 승인 대기 (수퍼관리자 전용): 등록된 예치금 요청을 승인·반려한다. 승인해야 고객 잔액에 들어간다 */
+/** 승인 대기 (최고관리자 전용): 등록된 예치금 요청을 승인·반려한다. 승인해야 고객 잔액에 들어간다 */
 export default function DepositApprovals() {
   const { t } = useTranslation()
-  // 한 번에 처리할 수 있는 최대 100건을 받아 화면에 보이는 것만 승인한다 (나중에 생긴 요청은 묵시적으로 승인하지 않는다)
-  const { data, isPending } = useRequests({ status: 'PENDING', pageSize: 100 })
+  // 한 번에 처리할 수 있는 최대 100건씩 보여 주고 화면에 보이는 것만 승인한다 (나중에 생긴 요청은 묵시적으로 승인하지 않는다)
+  const [page, setPage] = useState(1)
+  const { data, isPending } = useRequests({ status: 'PENDING', page, pageSize: 100 })
   const pending = data?.items ?? []
   const total = data?.total ?? 0
   const { approve, reject } = useDepositActions()
@@ -64,7 +66,6 @@ export default function DepositApprovals() {
           </>
         }
       />
-      {total > pending.length && <p className="mb-3 text-xs text-muted-foreground">{t(`${p}.more`, { shown: pending.length, total })}</p>}
       {pending.length === 0 ? (
         <p className={cn(panel, 'py-16 text-center text-sm text-muted-foreground')}>{t(isPending ? 'adminPages.deposit.loading' : `${p}.empty`)}</p>
       ) : (
@@ -111,6 +112,7 @@ export default function DepositApprovals() {
                 )
               })}
             </ul>
+            <Pager page={page} total={total} pageSize={100} onChange={setPage} className="border-t p-3" />
           </section>
 
           {current && (

@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { getJson, must, patchJson, putJson, type ApiResult } from '@/lib/api'
+import { getAll, getJson, must, patchJson, putJson, type ApiResult } from '@/lib/api'
 import { useApiDone } from '@/lib/hooks'
 
 // 관리자 고객사 관리 API (BE docs/admin-customers-api.md). 금액은 소수 정밀도를 지킨 문자열로 온다
@@ -61,12 +61,11 @@ export const useCustomer = (id: string | undefined) =>
     retry: (count, error) => ![400, 404].includes((error as Error & { status?: number }).status ?? 0) && count < 2,
   })
 
-// ponytail: 고객사 이름표는 100곳(BE 최대)까지. 고객사가 더 많아지면 주문 API가 이름을 같이 주도록 BE에 요청한다
-// ponytail: 고객사 선택지·이름표는 앞 100곳(BE 최대)만. 고객사가 100곳을 넘으면 검색형 선택으로 바꾼다
+/** 고객사 전부 (선택지·이름표·예치금 부족). ponytail: 고르기 불편할 만큼 많아지면 검색형 선택으로 바꾼다 */
 export const useCustomerList = () =>
   useQuery({
     queryKey: [...KEY, 'names'],
-    queryFn: async () => (await must(getJson<Page<CustomerRow>>('/api/admin/customers?pageSize=100'))).items,
+    queryFn: () => getAll<CustomerRow>('/api/admin/customers?pageSize=100'),
   }).data ?? []
 
 export const useCustomerNames = () => {
@@ -74,11 +73,11 @@ export const useCustomerNames = () => {
   return (accountId: string) => names.get(accountId) ?? '-'
 }
 
-// ponytail: 담당자 후보는 100명까지만 받는다. 운영자가 더 많아지면 검색 상자로 바꾼다
+/** 담당자 후보 전부 */
 export const useManagers = () =>
   useQuery({
     queryKey: [...KEY, 'managers'],
-    queryFn: async () => (await must(getJson<Page<Manager>>('/api/admin/customers/managers?pageSize=100'))).items,
+    queryFn: () => getAll<Manager>('/api/admin/customers/managers?pageSize=100'),
   })
 
 /** 담당자 배정·이용 정지. 성공하면 목록과 상세를 다시 읽는다. 실패하면 문구를 띄우고 false */

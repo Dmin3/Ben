@@ -1,6 +1,6 @@
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
-import { deleteJson, getJson, must, putJson, type ApiResult } from '@/lib/api'
+import { deleteJson, getAll, getJson, must, putJson, qs, type ApiResult } from '@/lib/api'
 import { useErrorToast } from '@/lib/hooks'
 
 // 사입 API (BE docs/purchase-api.md). 금액은 CNY 소수 둘째 자리 문자열로 오간다
@@ -126,22 +126,44 @@ export const optionText = (options: Record<string, string> = {}) => Object.value
 export const ITEMS_KEY = ['sourcing', 'items']
 export const CART_KEY = ['sourcing', 'cart']
 
-/**
- * 사입 상품 목록. admin이면 판매 중지 상품까지 (운영자 API).
- * ponytail: 한 번에 100개까지만 받아 화면에서 거른다. 상품이 100개를 넘으면 서버 검색·페이지로 바꾼다
- */
-export const useSourcingItems = (admin = false) =>
+type ItemQuery = { q?: string; market?: string; page?: number; pageSize: number }
+const productsUrl = (admin: boolean) => `/api/${admin ? 'admin/' : ''}purchase/products`
+
+/** 사입 상품 한 쪽, 최신순. admin이면 판매 중지 상품까지 (운영자 API) */
+export const useSourcingItems = (query: ItemQuery, admin = false, enabled = true) =>
   useQuery({
-    queryKey: [...ITEMS_KEY, admin ? 'admin' : 'customer'],
+    queryKey: [...ITEMS_KEY, admin ? 'admin' : 'customer', query],
     queryFn: async () => {
-      const data = await must(getJson<Page<ApiProduct>>(`/api/${admin ? 'admin/' : ''}purchase/products?pageSize=100`))
-      return data.items.map(toItem)
+      const data = await must(getJson<Page<ApiProduct>>(`${productsUrl(admin)}?${qs(query)}`))
+      return { items: data.items.map(toItem), total: data.total }
     },
+    placeholderData: keepPreviousData,
+    enabled,
+  })
+
+/** 조건에 맞는 상품 전부. ponytail: 가격순·신상은 BE에 조건이 없어 전부 받아 화면이 정한다. BE가 받으면 useSourcingItems로 옮긴다 */
+export const useAllSourcingItems = (query: Pick<ItemQuery, 'q' | 'market'>, enabled: boolean) =>
+  useQuery({
+    queryKey: [...ITEMS_KEY, 'all', query],
+    queryFn: async () => (await getAll<ApiProduct>(`${productsUrl(false)}?${qs({ ...query, pageSize: 100 })}`)).map(toItem),
+    placeholderData: keepPreviousData,
+    enabled,
+  })
+
+/** 장바구니에 담긴 상품들. 판매 중지된 상품(404)은 빠진다 */
+export const useSourcingItemsOf = (ids: string[]) =>
+  useQueries({
+    queries: ids.map((id) => ({
+      queryKey: [...ITEMS_KEY, 'detail', id],
+      queryFn: async () => toItem(await must(getJson<ApiProduct>(`${productsUrl(false)}/${id}`))),
+      retry: (count: number, error: Error & { status?: number }) => error.status !== 404 && count < 2,
+    })),
+    combine: (list) => ({ items: list.flatMap((r) => r.data ?? []), isPending: list.some((r) => r.isPending) }),
   })
 
 // 장바구니: BE는 컬러·사이즈 조합(variant)별 한 줄. 화면은 상품별로 묶는다
 type ApiCartItem = { id: string; quantity: number; note: string; available: boolean; amount: string; variant: ApiVariant; product: ApiProduct }
-export type CartLine = { id: string; variantId: string; color: string; size: string; options: Record<string, string>; qty: number; available: boolean }
+export type CartLine = { id: string; variantId: string; color: string; size: string; options: Record<string, string>; qty: number; amount: string; available: boolean }
 /** product: 판매 중지돼 목록에 없는 상품도 장바구니에서 보여주고 지울 수 있게 기본 정보를 같이 둔다 */
 export type CartEntry = { itemId: string; note: string; lines: CartLine[]; product: { code: string; market: string; shop: string; active: boolean } }
 
@@ -154,7 +176,7 @@ export const useCart = () =>
       for (const row of data.items) {
         const p = row.product
         const entry = entries.get(p.id) ?? { itemId: p.id, note: row.note, lines: [], product: { code: p.productNumber, market: p.market ?? '', shop: p.shopNumber ?? '', active: p.active } }
-        entry.lines.push({ id: row.id, variantId: row.variant.id, color: row.variant.color, size: row.variant.size, options: row.variant.options ?? {}, qty: row.quantity, available: row.available })
+        entry.lines.push({ id: row.id, variantId: row.variant.id, color: row.variant.color, size: row.variant.size, options: row.variant.options ?? {}, qty: row.quantity, amount: row.amount, available: row.available })
         entries.set(row.product.id, entry)
       }
       // BE는 줄을 무작위 id 순으로 준다. 다시 읽어도 자리가 바뀌지 않게 품번, 컬러, 사이즈 순으로 고정

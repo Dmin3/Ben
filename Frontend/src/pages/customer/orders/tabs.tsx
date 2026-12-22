@@ -1,7 +1,8 @@
 import { Download, FileText, Upload } from 'lucide-react'
-import { useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { FilePicker } from '@/components/file-picker'
 import { toast } from 'sonner'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { download } from '@/lib/download'
@@ -128,27 +129,30 @@ export function RequestTab({ order }: { order: OrderDetail }) {
 export function FilesTab({ order }: { order: OrderDetail }) {
   const { t } = useTranslation()
   const { upload } = useOrderActions()
-  const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const open = order.status === 'pending' || order.status === 'needs_info'
 
-  const add = async (files: FileList | null) => {
+  const add = async (files: File[]) => {
     setBusy(true)
     let ok = 0
-    for (const f of files ?? []) if (await upload(order.id, f)) ok++
+    for (const f of files) if (await upload(order.id, f)) ok++
     setBusy(false)
     if (ok) toast.success(t('orderDetail.filesAdded', { count: ok }))
-    if (input.current) input.current.value = ''
   }
 
   return (
     <div className="space-y-3">
       {open && (
         <>
-          <input ref={input} type="file" multiple hidden accept="application/pdf,image/jpeg,image/png,image/webp" onChange={(e) => add(e.target.files)} />
-          <Button variant="outline" disabled={busy} onClick={() => input.current?.click()}>
+          <FilePicker
+            accept="application/pdf,image/jpeg,image/png,image/webp"
+            room={10 - order.files.length}
+            disabled={busy}
+            onFiles={add}
+            className={buttonVariants({ variant: 'outline' })}
+          >
             <Upload /> {t('orderDetail.addFiles')}
-          </Button>
+          </FilePicker>
         </>
       )}
       {order.files.length === 0 ? (

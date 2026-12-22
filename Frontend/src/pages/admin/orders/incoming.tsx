@@ -6,13 +6,15 @@ import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { FilterChips } from '@/components/filter-chips'
 import { FieldError } from '@/components/form/field'
+import { Pager } from '@/components/pager'
 import { KindBadge } from '@/components/order/kind-badge'
 import type { KindTab } from '@/components/order/kind-tabs'
 import { ORDER_KINDS } from '@/components/order/steps'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { day, num } from '@/lib/format'
-import { shortCode, totalQty, useOrder, useOrderActions, useOrders, type ApiOrder, type OrderDetail } from '@/lib/orders'
+import { ORDER_PAGE_SIZE, shortCode, totalQty, useAllOrders, useOrder, useOrderActions, type ApiOrder, type OrderDetail } from '@/lib/orders'
+import { usePage } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
 import { RequestTab } from '@/pages/customer/orders/tabs'
 import { useManagers } from '../customers/data'
@@ -182,14 +184,16 @@ function Detail({ order, onDone }: { order: ApiOrder; onDone: () => void }) {
 /** 신규 오더 확인: 왼쪽 접수 목록(검토·보완 중), 오른쪽 선택한 오더 확인·배정 */
 export default function IncomingOrders() {
   const { t } = useTranslation()
-  const pending = useOrders({ status: 'pending' }, true).data?.items ?? []
-  const needsInfo = useOrders({ status: 'needs_info' }, true).data?.items ?? []
+  const pending = useAllOrders({ status: 'pending' }, true)
+  const needsInfo = useAllOrders({ status: 'needs_info' }, true)
   const [tab, setTab] = useState<Tab>('waiting')
   const [kind, setKind] = useState<KindTab>('all')
   const ofKind = (l: ApiOrder[]) => (kind === 'all' ? l : l.filter((o) => o.kind === kind))
   const rows = ofKind(tab === 'waiting' ? pending : needsInfo)
   const [selectedId, setSelectedId] = useState<string>()
-  const selected = rows.find((o) => o.id === selectedId) ?? rows[0]
+  const [page, setPage] = usePage(tab, kind)
+  const shown = rows.slice((page - 1) * ORDER_PAGE_SIZE, page * ORDER_PAGE_SIZE)
+  const selected = rows.find((o) => o.id === selectedId) ?? shown[0]
   const all = [...pending, ...needsInfo]
 
   const tabs = [
@@ -218,8 +222,9 @@ export default function IncomingOrders() {
         <p className={cn(panel, 'py-16 text-center text-sm text-muted-foreground')}>{t(`${p}.empty`)}</p>
       ) : (
         <div className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
+          <div className="space-y-3">
           <ul className="space-y-2.5">
-            {rows.map((o) => {
+            {shown.map((o) => {
               const qty = totalQty(o)
               return (
                 <li key={o.id}>
@@ -248,6 +253,8 @@ export default function IncomingOrders() {
               )
             })}
           </ul>
+          <Pager page={page} total={rows.length} pageSize={ORDER_PAGE_SIZE} onChange={(n) => { setPage(n); setSelectedId(undefined) }} />
+          </div>
           {selected && <Detail key={selected.id} order={selected} onDone={() => setSelectedId(undefined)} />}
         </div>
       )}

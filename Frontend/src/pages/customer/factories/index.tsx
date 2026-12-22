@@ -4,9 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { FactoryGradeBadge } from '@/components/factory/grade-badge'
 import { SearchInput } from '@/components/form/search-input'
+import { Pager } from '@/components/pager'
 import { yuan } from '@/lib/format'
+import { useDebounced, usePage } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
-import { useFactories, type FactoryRow as Factory } from './data'
+import { PAGE_SIZE, useFactories, type FactoryRow as Factory } from './data'
 
 const COLS = 'lg:grid lg:grid-cols-[minmax(0,1fr)_100px_80px_80px_130px_80px_20px] lg:items-center lg:gap-4'
 
@@ -36,12 +38,11 @@ function FactoryName({ f }: { f: Factory }) {
 export default function Factories() {
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
-  const { data: factories = [], isPending, isError } = useFactories()
-
-  const q = query.trim().toLowerCase()
-  const rows = factories.filter(
-    (f) => !q || [f.name, f.category, ...f.tags].some((s) => s.toLowerCase().includes(q)),
-  )
+  const q = useDebounced(query.trim())
+  const [page, setPage] = usePage(q)
+  const { data, isPending, isError } = useFactories(q, page)
+  const rows = data?.items ?? []
+  const total = data?.pagination.total ?? 0
 
   // 숫자 칸: 데스크톱은 표의 한 칸, 모바일은 라벨이 붙은 작은 칸
   const stats = (f: Factory) => [
@@ -59,10 +60,11 @@ export default function Factories() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-lg font-bold">
           {t('factories.heading')}{' '}
-          <span className="text-[13px] font-normal text-muted-foreground">{t('factories.count', { count: factories.length })}</span>
+          <span className="text-[13px] font-normal text-muted-foreground">{t('factories.count', { count: total })}</span>
         </h2>
         <SearchInput
           value={query}
+          maxLength={100}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t('factories.searchPlaceholder')}
           className="sm:w-80"
@@ -106,6 +108,7 @@ export default function Factories() {
             ))}
           </ul>
         )}
+        <Pager page={page} total={total} pageSize={PAGE_SIZE} onChange={setPage} className="border-t p-3" />
       </div>
     </div>
   )

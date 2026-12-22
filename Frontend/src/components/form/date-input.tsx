@@ -21,6 +21,8 @@ type Props = {
   value: string
   onChange: (v: string) => void
   label: string
+  /** 비었을 때 보이는 글자. 없으면 '날짜 선택' */
+  placeholder?: string
   id?: string
   /** 고를 수 있는 첫날과 마지막 날 'YYYY-MM-DD' */
   min?: string
@@ -34,7 +36,7 @@ type Props = {
 }
 
 /** 달력에서 고르는 날짜 칸 */
-export function DateInput({ value, onChange, label, min, max, clearable, invalid, className, ...trigger }: Props) {
+export function DateInput({ value, onChange, label, placeholder, min, max, clearable, invalid, className, ...trigger }: Props) {
   const { t, i18n } = useTranslation()
   const [open, setOpen] = useState(false)
   const popup = useRef<HTMLDivElement>(null)
@@ -55,7 +57,7 @@ export function DateInput({ value, onChange, label, min, max, clearable, invalid
           aria-invalid={invalid}
           className="flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-sm font-normal text-foreground tabular-nums transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40"
         >
-          {text || <span className="truncate text-muted-foreground">{t('common.pickDate')}</span>}
+          {text || <span className="truncate text-muted-foreground">{placeholder ?? t('common.pickDate')}</span>}
           <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
         </Popover.Trigger>
         <Popover.Portal>

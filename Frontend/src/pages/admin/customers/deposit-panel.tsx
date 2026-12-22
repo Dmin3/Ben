@@ -18,7 +18,7 @@ import { useDepositActions, useRequests } from '../deposit/data'
 import { depositSchema, reverseSchema, type DepositForm, type ReverseForm } from '../schema'
 import { Panel } from '../ui'
 
-// 고객사 예치금 (BE docs/deposit-api.md 운영자). 등록·취소는 승인 요청으로 들어가고 수퍼관리자가 승인해야 반영된다.
+// 고객사 예치금 (BE docs/deposit-api.md 운영자). 등록·취소는 승인 요청으로 들어가고 최고관리자가 승인해야 반영된다.
 // 잘못 넣은 건은 지우지 않고 취소 거래(반대 금액)를 요청한다
 
 type Tx = { id: string; date: string; description: string; orderId: string | null; amount: string; type: 'in' | 'out'; balance: string; reversalOf: string | null }

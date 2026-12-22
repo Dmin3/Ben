@@ -56,8 +56,8 @@ export function BasicInfoSection() {
         </Field>
       </div>
 
-      <Field label={t('newOrder.fields.internalCode')} htmlFor="internalCode" className="sm:w-1/2 sm:pr-2">
-        <Input id="internalCode" placeholder={t('newOrder.fields.internalCodePlaceholder')} {...register('internalCode')} />
+      <Field label={t('newOrder.fields.internalCode')} htmlFor="internalCode" className="sm:w-1/2 sm:pr-2" error={errors.internalCode?.message}>
+        <Input id="internalCode" placeholder={t('newOrder.fields.internalCodePlaceholder')} {...register('internalCode')} aria-invalid={!!errors.internalCode} />
       </Field>
     </Section>
   )

@@ -3,7 +3,7 @@ import { getJson, must, postJson, qs } from '@/lib/api'
 import { useApiDone } from '@/lib/hooks'
 
 // 관리자 예치금 (BE docs/operations-api.md "예치금 승인 흐름").
-// 수기 등록·취소는 승인 요청(PENDING)으로 저장되고, 수퍼관리자가 승인해야 원장·잔액에 들어간다
+// 수기 등록·취소는 승인 요청(PENDING)으로 저장되고, 최고관리자가 승인해야 원장·잔액에 들어간다
 
 export type RequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
 export type DepositRequest = {
@@ -38,7 +38,7 @@ export type LedgerRow = {
   createdAt: string
 }
 export type DepositSummary = { balance: string; monthIn: string; monthUsed: string; pending: { count: number; amount: string } }
-export type DepositFilter = { type: 'all' | 'in' | 'out'; accountId?: string; q?: string; page: number }
+export type DepositFilter = { type: 'all' | 'in' | 'out'; accountId?: string; q?: string; from?: string; to?: string; page: number }
 type Page<T> = { items: T[]; total: number }
 
 export const PAGE_SIZE = 20

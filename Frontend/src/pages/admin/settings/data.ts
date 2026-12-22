@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { deleteJson, getJson, must, patchJson, postJson, putJson, qs } from '@/lib/api'
+import { deleteJson, getAll, getJson, must, patchJson, postJson, putJson, qs } from '@/lib/api'
 import { useApiDone } from '@/lib/hooks'
 
 // 관리자 설정: 공지·첨부, 운영자, 활동 기록 (BE docs/operations-api.md)
@@ -38,9 +38,9 @@ export const useNotice = (id: string | undefined) =>
 export const useNoticeFiles = (id: string | undefined) =>
   useQuery({ queryKey: [...KEY, 'notice-files', id], queryFn: async () => (await must(getJson<{ items: NoticeFile[] }>(`/api/admin/notices/${id}/files`))).items, enabled: !!id })
 
-/** 운영자 목록 (수퍼관리자만 부를 수 있다) */
+/** 운영자 목록 (최고관리자만 부를 수 있다) */
 export const useStaff = (enabled = true) =>
-  useQuery({ queryKey: [...KEY, 'staff'], queryFn: async () => (await must(getJson<Page<Staff>>('/api/admin/staff?pageSize=100'))).items, enabled })
+  useQuery({ queryKey: [...KEY, 'staff'], queryFn: () => getAll<Staff>('/api/admin/staff?pageSize=100'), enabled })
 
 export const useActivities = (f: { area?: string; actorUserId?: string; from?: string; to?: string; page: number }) =>
   useQuery({

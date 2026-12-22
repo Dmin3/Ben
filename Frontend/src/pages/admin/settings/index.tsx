@@ -7,13 +7,14 @@ import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
 import { useManagers } from '../customers/data'
 import { useAdminUser } from '../me'
+import { AdminMyInfo } from '../my-info'
 import { panel, td, th } from '../styles'
 import { PageHead, Panel, Pick } from '../ui'
 import { PAGE_SIZE, useActivities, useStaff, type ActivityArea } from './data'
 import { Notices } from './notices'
 import { Roles } from './staff'
 
-type Section = 'notices' | 'roles' | 'activity'
+type Section = 'me' | 'notices' | 'roles' | 'activity'
 const p = 'adminPages.settings'
 // ponytail: BE 필터가 아직 ORDER·OEM을 받지 않아 고르는 목록에서는 뺐다. BE가 받으면 여기 더한다
 const AREAS: ActivityArea[] = ['CUSTOMER', 'DEPOSIT', 'FACTORY', 'NOTICE', 'STAFF', 'FINANCE', 'AUTH']
@@ -27,7 +28,7 @@ function Activity() {
   const [to, setTo] = useState('')
   const [page, setPage] = useState(1)
   const { data: managers = [] } = useManagers()
-  // 담당자 목록은 활성 운영자만이라, 수퍼관리자는 정지된 운영자 이름도 운영자 목록에서 찾는다
+  // 담당자 목록은 활성 운영자만이라, 최고관리자는 정지된 운영자 이름도 운영자 목록에서 찾는다
   const { data: staff = [] } = useStaff(useAdminUser().role === 'SUPER')
   const { data, isPending, isError } = useActivities({
     actorUserId: who === ALL ? undefined : who,
@@ -92,10 +93,11 @@ function Activity() {
   )
 }
 
-/** 설정: 왼쪽 하위 메뉴 + 공지사항·관리자 권한·활동 기록 */
+/** 설정: 왼쪽 하위 메뉴 + 내 정보·공지사항·관리자 권한·활동 기록 */
 export default function AdminSettings({ section }: { section: Section }) {
   const { t } = useTranslation()
   const links: { key: Section; to: string }[] = [
+    { key: 'me', to: '/admin/settings/me' },
     { key: 'notices', to: '/admin/settings/notices' },
     { key: 'roles', to: '/admin/settings/roles' },
     { key: 'activity', to: '/admin/settings/activity' },
@@ -115,6 +117,7 @@ export default function AdminSettings({ section }: { section: Section }) {
             </NavLink>
           ))}
         </nav>
+        {section === 'me' && <AdminMyInfo />}
         {section === 'notices' && <Notices />}
         {section === 'roles' && <Roles />}
         {section === 'activity' && <Activity />}

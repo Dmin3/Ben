@@ -111,11 +111,12 @@ export const oemSchema = z.object({
   name: required(160),
   category: z.string(),
   factoryId: z.string().nullable(),
-  unitPrice: z.string().trim().regex(/^(\d{1,16}(\.\d{1,2})?)?$/, v('price')),
-  moq: z.string(),
+  // 단가·MOQ·납기·퀄리티는 꼭 받는다 (비우면 저장·공개 불가). 상한은 BE oemInput과 같다
+  unitPrice: amount,
+  moq: z.string().refine((s) => Number(s) >= 1 && Number(s) <= 1e7, v('moq')),
   moqUnit: z.enum(['pcs', 'ea']),
-  avgLeadDays: z.string(),
-  quality: z.enum(['A', 'B', 'C']).nullable(),
+  avgLeadDays: z.string().refine((s) => Number(s) >= 1 && Number(s) <= 3650, v('lead')),
+  quality: z.enum(['A', 'B', 'C']).nullable().refine(Boolean, v('quality')),
   qualityMemo: optional(2000),
   visible: z.boolean(),
 })
@@ -127,7 +128,7 @@ export const itemSchema = z
     id: z.string().optional(),
     /** 등록 화주. null이면 모든 화주에 공개 */
     accountId: z.string().nullable(),
-    category: z.string().nullable(),
+    category: z.string().nullable().refine(Boolean, 'validation.category'),
     code: required(100),
     name: optional(100),
     /** 구매처: 도매시장(시장·가게번호) / 1688·타오바오(상품 링크) */

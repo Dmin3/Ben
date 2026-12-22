@@ -16,6 +16,7 @@ import { noticeState, useNotices } from './settings/data'
 import { panel } from './styles'
 import { Panel } from './ui'
 import { useAdminUser } from './me'
+import { useFirstAdminTour } from './tour'
 
 function Kpi({ to, icon, iconClass, label, value, note, noteClass, className }: {
   to: string
@@ -207,6 +208,7 @@ function RecentIssues({ issues }: { issues: AdminIssue[] }) {
 
 /** 관리자 홈: 신규 오더 바로가기, 지표, 단계별 현황, 공지, 거래액, 이슈 */
 export default function AdminHome() {
+  useFirstAdminTour()
   const { t } = useTranslation()
   const admin = useAdminUser()
   const k = 'adminPages.home.kpi'
