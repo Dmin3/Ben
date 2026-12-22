@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { OrderKind, OrderStep } from '@/components/order/steps'
 import type { PurchaseOrder, PurchaseOrderItem } from '@/pages/customer/sourcing/data'
-import { getAll, getJson, must, postJson, qs, type ApiResult } from './api'
+import { deleteJson, getJson, must, patchJson, postJson, qs, type ApiResult } from './api'
 import { kstDate } from './format'
 import { useApiDone } from './hooks'
 
@@ -65,29 +65,34 @@ export type OrderFile = { id: string; name: string; type: string }
 export type OrderDetail = ApiOrder & { history: OrderEvent[]; files: OrderFile[]; purchase: (PurchaseOrder & { items: PurchaseOrderItem[] }) | null }
 
 type Page<T> = { items: T[]; total: number; page: number; pageSize: number }
-export type OrderQuery = { kind?: OrderKind; status?: WorkflowStatus; stage?: OrderStep; accountId?: string; managerId?: string; q?: string }
+/** 서버가 계산하는 조건 (BE docs/orders-api.md). 한 오더가 여러 조건에 들 수 있다 */
+export type OrderFilter = 'all' | 'waiting' | 'needs_check' | 'normal' | 'ship_today' | 'shipping' | 'delayed'
+export type OrderQuery = { kind?: OrderKind; status?: WorkflowStatus[]; stage?: OrderStep; accountId?: string; managerId?: string; factoryId?: string; q?: string }
+type OrderPage = Page<ApiOrder> & { counts: Record<OrderFilter, number> }
 export const ORDER_PAGE_SIZE = 20
 
 export const ORDERS_KEY = ['orders'] as const
 const base = (admin: boolean) => (admin ? '/api/admin/orders' : '/api/orders')
 
-/** 한 쪽씩 (서버가 거르는 조건만 쓰는 목록) */
-export function useOrders(query: OrderQuery & { page: number }, admin = false) {
+const listUrl = (query: OrderQuery & { filter?: OrderFilter; page?: number; pageSize?: number }, admin: boolean) =>
+  `${base(admin)}?${qs({ pageSize: ORDER_PAGE_SIZE, ...query, status: query.status?.join(',') })}`
+
+/** 오더 목록 한 쪽 */
+export function useOrders(query: OrderQuery & { filter?: OrderFilter; page: number }, admin = false) {
   return useQuery({
     queryKey: [...ORDERS_KEY, admin ? 'admin' : 'customer', 'list', query],
-    queryFn: () => must(getJson<Page<ApiOrder>>(`${base(admin)}?${qs({ pageSize: ORDER_PAGE_SIZE, ...query })}`)),
+    queryFn: () => must(getJson<OrderPage>(listUrl(query, admin))),
     placeholderData: keepPreviousData,
   })
 }
 
-/** 조건에 맞는 오더 전부. 지연·출고 예정처럼 화면이 계산하는 조건으로 거를 때 */
-// ponytail: 진행 중 오더가 수천 건이 되면 느려진다. BE가 이 조건을 받으면 useOrders로 옮긴다
-export const useAllOrders = (query: OrderQuery, admin = false, enabled = true) =>
+/** 조건별 오더 수 (all은 전체). 목록에서 고른 조건과 상관없이 센다 */
+export const useOrderCounts = (query: OrderQuery, admin = false) =>
   useQuery({
-    queryKey: [...ORDERS_KEY, admin ? 'admin' : 'customer', 'all', query],
-    queryFn: () => getAll<ApiOrder>(`${base(admin)}?${qs({ pageSize: 100, ...query })}`),
-    enabled,
-  }).data ?? []
+    queryKey: [...ORDERS_KEY, admin ? 'admin' : 'customer', 'counts', query],
+    queryFn: async () => (await must(getJson<OrderPage>(listUrl({ ...query, pageSize: 1 }, admin)))).counts,
+    placeholderData: keepPreviousData,
+  }).data
 
 export function useOrder(id: string | undefined, admin = false) {
   return useQuery({
@@ -98,6 +103,9 @@ export function useOrder(id: string | undefined, admin = false) {
     retry: (count, error) => ![400, 404].includes((error as Error & { status?: number }).status ?? 0) && count < 2,
   })
 }
+
+/** 요청 내용을 고칠 수 있는지 (BE와 같은 규칙): 승인 전은 고객, 승인 후 진행 중은 관리자. 사입은 결제 건이라 안 된다 */
+export const canEdit = (o: ApiOrder, admin = false) => o.kind !== 'purchase' && (admin ? o.status === 'active' : o.status === 'pending' || o.status === 'needs_info')
 
 /** 관리자 액션 본문 (BE command). version은 보내는 쪽이 붙인다 */
 export type AdminCommand =
@@ -124,6 +132,10 @@ export function useOrderActions() {
     reply: async (o: Pick<ApiOrder, 'id' | 'version'>, message: string) =>
       done(await postJson<ApiOrder>(`/api/orders/${o.id}/reply`, { version: o.version, message })),
     create: async (body: Record<string, unknown>) => done(await postJson<ApiOrder>('/api/orders', body)),
+    /** 바뀐 칸만 보낸다. 선택 칸을 비우면 null */
+    edit: async (o: Pick<ApiOrder, 'id' | 'version'>, patch: { productName?: string; details: Record<string, unknown> }, admin: boolean) =>
+      done(await patchJson<{ id: string; version: number }>(`${base(admin)}/${o.id}`, { ...patch, version: o.version })),
+    removeFile: async (o: Pick<ApiOrder, 'id' | 'version'>, fileId: string) => done(await deleteJson(`${fileUrl(o.id, fileId)}?version=${o.version}`)),
     upload: async (id: string, file: File) => {
       const body = new FormData()
       body.append('file', file)

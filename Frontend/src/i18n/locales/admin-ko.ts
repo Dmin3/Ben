@@ -203,7 +203,7 @@ const adminPages = {
     expand: '펼치기',
     sub: '서브 {{name}}',
     subNone: '서브 -',
-    footer: '고객사 {{customers}}곳 · 오더 {{orders}}건', footerOrders: '오더 {{orders}}건',
+    footer: '오더 {{orders}}건',
     empty: '조건에 맞는 오더가 없어요.',
   },
 
@@ -467,7 +467,9 @@ const adminPages = {
 
   sourcing: {
     customer: '등록 화주',
-    customerSub: '이 화주 계정에 등록돼요',
+    customerSub: '여러 곳을 고를 수 있어요',
+    customerCount: '화주 {{count}}곳에만 공개',
+    removeCustomer: '{{name}} 빼기',
     allCustomers: '전체 화주에 공개',
     category: '카테고리',
     categories: { apparel: '의류', shoes: '신발', bag: '가방', goods: '잡화·액세서리', living: '생활용품', etc: '기타' },
@@ -705,6 +707,7 @@ const adminPages = {
         MANAGER_CHANGED: '담당자 변경',
         STATUS_CHANGED: '이용 상태 변경',
         approve: '오더 승인',
+        edit: '오더 내용 수정',
         assign: '오더 담당자 변경',
         request_info: '추가 정보 요청',
         reject: '오더 반려',

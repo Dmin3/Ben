@@ -2,6 +2,7 @@ import type { ParseKeys } from 'i18next'
 import { CircleQuestionMark, ClipboardList, CreditCard, Factory, House, ShoppingBag, UserRound, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, Outlet, useMatches } from 'react-router'
+import { AskDialog } from '@/components/ui/ask'
 import { BottomTabBar, MobileHeader, Sidebar, type NavItem } from '@/components/layout/sidebar'
 import { useMe } from '@/lib/me'
 import { useMembershipRequests } from './members/data'
@@ -75,6 +76,7 @@ export default function CustomerLayout() {
         </main>
       </div>
       {!handle.hideTabBar && <BottomTabBar items={tabItems} />}
+      <AskDialog />
     </div>
   )
 }

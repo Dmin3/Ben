@@ -1,7 +1,7 @@
 import { ChevronDown, CreditCard, Factory, FileText, House, JapaneseYen, Package, Settings, Users, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NavLink, useLocation, useNavigate } from 'react-router'
+import { NavLink, useLocation } from 'react-router'
 import type { Messages } from '@/i18n/locales/ko'
 import { cn } from '@/lib/utils'
 import { useAdminDashboard } from './dashboard'
@@ -98,11 +98,10 @@ function Tag({ tag }: { tag: NonNullable<Leaf['tag']> }) {
   return <span className={cn('ml-auto rounded px-1.5 py-0.5 text-[10px] font-semibold', style)}>{t(`admin.tags.${tag}`)}</span>
 }
 
-/** 관리자 메뉴. 하위 메뉴가 있는 항목을 누르면 첫 화면으로 가고, 이미 그 안에 있으면 접고 편다. 표시는 늘 한 곳만. onNavigate: 모바일 메뉴 창 닫기 */
+/** 관리자 메뉴. 하위 메뉴가 있는 항목은 누를 때마다 접고 펴기만 한다 (화면 이동은 하위 메뉴로). 표시는 늘 한 곳만. onNavigate: 모바일 메뉴 창 닫기 */
 export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
-  const navigate = useNavigate()
   const [closed, setClosed] = useState<string[]>([])
   const isSuper = useAdminUser().role === 'SUPER'
   // 승인 대기 수는 예치금 요약에서 (승인·반려하면 다시 읽어 바로 줄어든다)
@@ -143,10 +142,7 @@ export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
         const current = items.some((c) => pathname.startsWith(c.to))
         // 하위 메뉴에 표시가 보이면 제목은 표시하지 않는다. 접혔거나 상세 화면이면 제목에 표시한다
         const marked = current && !(open && items.some((c) => pathname === c.to))
-        const toggle = () => {
-          if (!current) navigate(items[0].to)
-          setClosed((list) => (open && current ? [...list, g.key] : list.filter((k) => k !== g.key)))
-        }
+        const toggle = () => setClosed((list) => (open ? [...list, g.key] : list.filter((k) => k !== g.key)))
 
         return (
           <div key={g.key} data-tour={g.key}>

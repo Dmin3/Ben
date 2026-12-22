@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { day, kstDate, num } from '@/lib/format'
-import { badgeOf, shortCode, totalQty, useOrder, useOrderActions, type AdminCommand, type OrderDetail } from '@/lib/orders'
+import { badgeOf, canEdit, shortCode, totalQty, useOrder, useOrderActions, type AdminCommand, type OrderDetail } from '@/lib/orders'
 import { cn } from '@/lib/utils'
 import { RequestTab } from '@/pages/customer/orders/tabs'
 import { useCustomerNames, useManagers } from '../customers/data'
@@ -248,7 +248,10 @@ export default function AdminOrderDetail() {
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-4">
-          <Panel title={t(`${p}.request`)}>
+          <Panel
+            title={t(`${p}.request`)}
+            action={canEdit(order, true) && <Link to={`/admin/orders/${order.id}/edit`} className="text-[13px] font-semibold text-primary hover:underline">{t('common.edit')} ›</Link>}
+          >
             <RequestTab order={order} />
           </Panel>
           <Panel title={t(`${p}.files`)}>
@@ -278,7 +281,7 @@ export default function AdminOrderDetail() {
                     <div className="text-sm font-semibold">{t(`orderDetail.events.${e.action}`, { defaultValue: e.action, step: t(`adminPages.steps.${e.stage}`) })}</div>
                     {e.message && <p className="text-[13px] whitespace-pre-line">{e.message}</p>}
                     <div className="text-xs text-muted-foreground">
-                      {[nameOf(e.actorId) ?? (e.action === 'reply' || e.action === 'create' ? customerName : undefined), day(e.createdAt)].filter(Boolean).join(' · ')}
+                      {[nameOf(e.actorId) ?? (['create', 'reply', 'customer_edit', 'delete_attachment'].includes(e.action) ? customerName : undefined), day(e.createdAt)].filter(Boolean).join(' · ')}
                     </div>
                   </div>
                 </li>

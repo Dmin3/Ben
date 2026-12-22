@@ -17,18 +17,12 @@ import { useDebounced, usePage } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
 import { ProductTabs } from '../products/tabs'
 import { Choose } from './choose'
-import { cents, MARKET_NAMES, MARKETS, marketLabel, optionText, useAllSourcingItems, useCart, useCartActions, useSourcingItems, variantOf, type CartEntry, type Market, type SourcingItem } from './data'
+import { cents, MARKET_NAMES, MARKETS, marketLabel, optionText, useCart, useCartActions, useSourcingItems, variantOf, type CartEntry, type ItemSort, type Market, type SourcingItem } from './data'
 
 const PAGE_SIZE = 20
 const NEW_DAYS = 7
 const isNew = (i: SourcingItem) => Date.now() - new Date(i.createdAt).getTime() < NEW_DAYS * 86_400_000
-const SORTS = ['recent', 'priceLow', 'priceHigh'] as const
-type Sort = (typeof SORTS)[number]
-const COMPARE: Record<Sort, (a: SourcingItem, b: SourcingItem) => number> = {
-  recent: (a, b) => b.createdAt.localeCompare(a.createdAt),
-  priceLow: (a, b) => a.price - b.price,
-  priceHigh: (a, b) => b.price - a.price,
-}
+const SORTS: ItemSort[] = ['recent', 'priceLow', 'priceHigh']
 
 /** 품목 한 줄: 대표 사진과 작은 사진들 · 정보 · 오른쪽에서 바로 컬러·사이즈·수량을 골라 담는다 */
 function ItemRow({ item, entry }: { item: SourcingItem; entry?: CartEntry }) {
@@ -135,23 +129,19 @@ export default function Sourcing() {
   const { t } = useTranslation()
   const { data: cart = [] } = useCart()
   const [chip, setChip] = useState<Market | 'all' | 'new'>('all')
-  const [sort, setSort] = useState<Sort>('recent')
+  const [sort, setSort] = useState<ItemSort>('recent')
   const [query, setQuery] = useState('')
 
   const q = useDebounced(query.trim())
   const market = chip === 'all' || chip === 'new' ? undefined : MARKET_NAMES[chip]
   const [page, setPage] = usePage(q, chip, sort)
-  // 최신순은 서버에서 한 쪽씩, 가격순·신상은 전부 받아 화면에서 정렬하고 자른다
-  const whole = chip === 'new' || sort !== 'recent'
-  const paged = useSourcingItems({ q, market, page, pageSize: PAGE_SIZE }, false, !whole).data
-  const everything = useAllSourcingItems({ q, market }, whole).data ?? []
-  const sorted = everything.filter((i) => chip !== 'new' || isNew(i)).sort(COMPARE[sort])
-  const rows = whole ? sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : (paged?.items ?? [])
-  const total = whole ? sorted.length : (paged?.total ?? 0)
+  const { data, isPending } = useSourcingItems({ q, market, sort, newOnly: chip === 'new' ? 'true' : undefined, page, pageSize: PAGE_SIZE })
+  const rows = data?.items ?? []
+  const total = data?.total ?? 0
   const chips = (['all', 'new', ...MARKETS] as const).map((c) => ({
     value: c,
     label: c === 'all' ? t('sourcing.all') : c === 'new' ? t('sourcing.newChip') : t(`sourcing.markets.${c}`),
-    count: c === chip ? total : undefined,
+    count: c === chip ? data?.total : undefined,
   }))
   const sortItems = SORTS.map((s) => ({ value: s, label: t(`sourcing.sorts.${s}`) }))
 
@@ -179,7 +169,7 @@ export default function Sourcing() {
           <Input value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} placeholder={t('sourcing.searchPlaceholder')} aria-label={t('sourcing.searchPlaceholder')} className="h-10 pl-9" />
         </div>
         <FilterChips options={chips} value={chip} onChange={setChip} />
-        <Select items={sortItems} value={sort} onValueChange={(v) => setSort((v as Sort) ?? 'recent')}>
+        <Select items={sortItems} value={sort} onValueChange={(v) => setSort((v as ItemSort) ?? 'recent')}>
           <SelectTrigger aria-label={t('sourcing.sorts.recent')} className="ml-auto h-10 bg-card data-[size=default]:h-10">
             <SelectValue />
           </SelectTrigger>
@@ -191,7 +181,7 @@ export default function Sourcing() {
         </Select>
       </div>
 
-      {rows.length === 0 ? (
+      {isPending ? null : rows.length === 0 ? (
         <p className="rounded-2xl bg-card py-16 text-center text-sm text-muted-foreground ring-1 ring-border">{t('sourcing.empty')}</p>
       ) : (
         <div className="space-y-3">

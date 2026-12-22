@@ -8,10 +8,10 @@ import { useSourcingItems } from '../sourcing/data'
 export function ProductTabs() {
   const { t } = useTranslation()
   const { data: sourcing } = useSourcingItems({ pageSize: 1 })
-  const { data: products = [] } = useOemProducts()
+  const { data: products } = useOemProducts({ pageSize: 1 })
   const oem = useLocation().pathname === '/products'
   const tabs = [
-    { to: '/products', label: t('nav.oem'), count: products.length, hint: t('products.tabHint.oem') },
+    { to: '/products', label: t('nav.oem'), count: products?.total ?? 0, hint: t('products.tabHint.oem') },
     { to: '/products/sourcing', label: t('products.tabs.sourcing'), count: sourcing?.total ?? 0, hint: t('products.tabHint.sourcing') },
   ]
   return (

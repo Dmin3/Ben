@@ -31,10 +31,11 @@ import {
 import { useCustomerList } from '../customers/data'
 import { itemSchema, type ItemForm as Form } from '../schema'
 import { panel } from '../styles'
-import { FormPick, PageHead, Pick, UnitInput } from '../ui'
+import { FormPick, PageHead, UnitInput } from '../ui'
 
 const p = 'adminPages.sourcing'
 const PAGE_SIZE = 5
+const ALL = 'all'
 const SOURCES = ['market', '1688', 'taobao'] as const satisfies PurchaseSource[]
 const CATEGORIES = ['apparel', 'shoes', 'bag', 'goods', 'living', 'etc'] as const
 const UNITS = ['ea', 'pcs', 'pair', 'set', 'box'] as const
@@ -54,14 +55,14 @@ function pageList(page: number, total: number) {
 
 type Photo = { id: string; url: string }
 const EMPTY: Form = {
-  accountId: null, category: null, code: '', name: '', source: 'market', market: MARKET_NAMES.wanjia, shop: '', url: '', shopMemo: '',
+  accountIds: [], category: null, code: '', name: '', source: 'market', market: MARKET_NAMES.wanjia, shop: '', url: '', shopMemo: '',
   sizes: [], colors: [], groups: [], unit: 'pcs', boxQuantity: '', price: '', moq: '', lead: '', memo: '', status: 'on', photos: [], files: [],
 }
 const toForm = (i: SourcingItem): Form => {
   const source = legacySource(i)
   const legacy = source !== 'market' && i.source === 'market'
   return {
-    id: i.id, accountId: i.accountId, category: i.category ?? null, code: i.code, name: i.name ?? '', source,
+    id: i.id, accountIds: i.accountIds, category: i.category ?? null, code: i.code, name: i.name ?? '', source,
     market: source === 'market' ? i.market : MARKET_NAMES.wanjia, shop: source === 'market' ? i.shop : '', url: i.url ?? (legacy ? i.shop : ''),
     shopMemo: i.shopMemo ?? '', sizes: i.sizes, colors: i.colors, groups: i.optionGroups, unit: i.saleUnit, boxQuantity: i.boxQuantity?.toString() ?? '',
     price: String(i.price), moq: String(i.moq), lead: i.lead ?? '', memo: i.memo ?? '', status: !i.active ? 'off' : i.soldOut ? 'soldOut' : 'on', photos: i.photos, files: [],
@@ -211,7 +212,8 @@ function ItemForm({ initial, onReset }: { initial: Form; onReset: () => void }) 
     const market = form.source === 'market'
     const groups = form.groups.map((g) => ({ name: g.name.trim(), values: g.values })).filter((g) => g.name && g.values.length)
     const body = {
-      accountId: form.accountId,
+      visibility: form.accountIds.length ? 'SELECTED' : 'ALL',
+      accountIds: form.accountIds.length ? form.accountIds : undefined, // 전체 공개일 때 같이 보내면 BE가 400
       category: form.category,
       productName: form.name || null,
       source: form.source,
@@ -254,13 +256,32 @@ function ItemForm({ initial, onReset }: { initial: Form; onReset: () => void }) 
       </div>
 
       <Row label={t(`${p}.customer`)} sub={t(`${p}.customerSub`)}>
-        <Pick
-          className="w-56"
-          label={t(`${p}.customer`)}
-          value={form.accountId ?? 'all'}
-          onChange={(v) => set('accountId', v === 'all' ? null : v)}
-          options={[{ value: 'all', label: t(`${p}.allCustomers`) }, ...customers.map((c) => ({ value: c.id, label: c.name }))]}
-        />
+        <div className="flex flex-wrap items-center gap-1.5">
+          {/* 아무도 안 고르면 '전체'에 체크. '전체'를 고르면 고른 화주를 비운다 */}
+          <Select
+            multiple
+            value={form.accountIds.length ? form.accountIds : [ALL]}
+            onValueChange={(v) => set('accountIds', v.includes(ALL) && form.accountIds.length ? [] : v.filter((id) => id !== ALL))}
+          >
+            <SelectTrigger aria-label={t(`${p}.customer`)} className="w-56 bg-card data-[size=default]:h-10">
+              {form.accountIds.length ? t(`${p}.customerCount`, { count: form.accountIds.length }) : t(`${p}.allCustomers`)}
+            </SelectTrigger>
+            <SelectContent alignItemWithTrigger={false} align="start" className="max-h-72">
+              <SelectItem value={ALL}>{t(`${p}.allCustomers`)}</SelectItem>
+              {customers.map((c) => (
+                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {form.accountIds.map((id) => {
+            const name = customers.find((c) => c.id === id)?.name ?? '-'
+            return (
+              <Chip key={id} active removeLabel={t(`${p}.removeCustomer`, { name })} onRemove={() => set('accountIds', form.accountIds.filter((x) => x !== id))}>
+                {name}
+              </Chip>
+            )
+          })}
+        </div>
       </Row>
       <Row label={t(`${p}.category`)} required>
         <div className="flex flex-wrap items-center gap-1.5">

@@ -42,6 +42,7 @@ import NewOrder from '@/pages/customer/new-order'
 import ChooseKind from '@/pages/customer/new-order/choose-kind'
 import Notices from '@/pages/customer/notices'
 import OrderDetail from '@/pages/customer/orders'
+import EditOrder from '@/pages/customer/new-order/edit'
 import ProductDetail from '@/pages/customer/products/detail'
 import Products from '@/pages/customer/products'
 import CustomerSearch from '@/pages/customer/search'
@@ -83,6 +84,7 @@ export const router = createBrowserRouter([
       { path: 'notices', element: <Notices />, handle: { title: 'home.notice.title' } },
       { path: 'search', element: <CustomerSearch />, handle: { title: 'topBar.search' } },
       { path: 'orders/:id', element: <OrderDetail />, handle: { title: 'orderDetail.title' } },
+      { path: 'orders/:id/edit', element: <EditOrder />, handle: { title: 'orderEdit.title' } },
       // 입력 화면은 모바일 하단 탭을 숨기고 자체 버튼 바를 쓴다
       { path: 'orders/new', element: <ChooseKind />, handle: { title: 'newOrder.title' } },
       { path: 'orders/new/:kind', element: <NewOrder />, handle: { title: 'newOrder.title', hideTabBar: true } },
@@ -101,6 +103,7 @@ export const router = createBrowserRouter([
       { path: 'orders/purchase', element: <AdminOrders key="purchase" kind="purchase" /> },
       { path: 'orders/logistics', element: <AdminOrders key="logistics" kind="logistics" /> },
       { path: 'orders/:id', element: <AdminOrderDetail /> },
+      { path: 'orders/:id/edit', element: <EditOrder admin /> },
       { path: 'sourcing/items', element: <SourcingItems /> },
       { path: 'search', element: <AdminSearch /> },
       // 실제 접수된 사입 주문 (주문관리 › 사입 화면에서 들어간다)

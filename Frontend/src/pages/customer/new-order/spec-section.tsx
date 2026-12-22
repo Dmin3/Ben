@@ -57,7 +57,8 @@ function FileTile({ file, onRemove }: { file: File; onRemove: () => void }) {
   )
 }
 
-export function SpecSection() {
+/** editing: 첨부는 오더 상세의 첨부 탭에서 바로 올리고 지우므로 뺀다 */
+export function SpecSection({ editing }: { editing?: boolean }) {
   const { t } = useTranslation()
   const {
     register,
@@ -67,7 +68,7 @@ export function SpecSection() {
 
   return (
     <Section step={2} title={t('newOrder.sections.spec.title')} description={t('newOrder.sections.spec.description')}>
-      <Controller
+      {!editing && <Controller
         control={control}
         name="files"
         render={({ field }) => {
@@ -105,7 +106,7 @@ export function SpecSection() {
             </Field>
           )
         }}
-      />
+      />}
 
       <Field
         label={t('newOrder.fields.memo')}

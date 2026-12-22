@@ -126,8 +126,8 @@ const MAX_COMBOS = 500
 export const itemSchema = z
   .object({
     id: z.string().optional(),
-    /** 등록 화주. null이면 모든 화주에 공개 */
-    accountId: z.string().nullable(),
+    /** 공개할 화주. 비면 모든 화주에 공개 */
+    accountIds: z.array(z.string()),
     category: z.string().nullable().refine(Boolean, 'validation.category'),
     code: required(100),
     name: optional(100),

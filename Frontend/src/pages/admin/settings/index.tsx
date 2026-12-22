@@ -16,8 +16,7 @@ import { Roles } from './staff'
 
 type Section = 'me' | 'notices' | 'roles' | 'activity'
 const p = 'adminPages.settings'
-// ponytail: BE 필터가 아직 ORDER·OEM을 받지 않아 고르는 목록에서는 뺐다. BE가 받으면 여기 더한다
-const AREAS: ActivityArea[] = ['CUSTOMER', 'DEPOSIT', 'FACTORY', 'NOTICE', 'STAFF', 'FINANCE', 'AUTH']
+const AREAS: ActivityArea[] = ['ORDER', 'OEM', 'CUSTOMER', 'DEPOSIT', 'FACTORY', 'NOTICE', 'STAFF', 'FINANCE', 'AUTH']
 const ALL = 'all'
 
 function Activity() {

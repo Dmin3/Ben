@@ -5,49 +5,33 @@ import { FilterChips } from '@/components/filter-chips'
 import { Pager } from '@/components/pager'
 import { SearchInput } from '@/components/form/search-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { categoryLabel } from '@/lib/categories'
-import { useOemProducts, type OemProduct } from '@/lib/oem'
-import { usePage } from '@/lib/hooks'
+import { categories } from '@/lib/categories'
+import { useOemProducts, type OemSort } from '@/lib/oem'
+import { useDebounced, usePage } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
 import { ProductCard, ProductTable } from './product-card'
 import { ProductTabs } from './tabs'
 
-const SORTS = ['recent', 'runs', 'priceLow'] as const
-type Sort = (typeof SORTS)[number]
+const SORTS: OemSort[] = ['recent', 'runs', 'priceLow']
 const PAGE_SIZE = 12
-
-// 제작 전(최근 제작일 없음)은 등록일로, 단가 미정은 맨 뒤로
-const COMPARE: Record<Sort, (a: OemProduct, b: OemProduct) => number> = {
-  recent: (a, b) => (b.lastMadeAt ?? b.createdAt).localeCompare(a.lastMadeAt ?? a.createdAt),
-  runs: (a, b) => b.runs - a.runs,
-  priceLow: (a, b) => Number(a.unitPrice ?? Infinity) - Number(b.unitPrice ?? Infinity),
-}
 
 const triggerClass = 'h-10 bg-card px-3 data-[size=default]:h-10'
 
 export default function Products() {
   const { t } = useTranslation()
-  const { data: products = [], isPending } = useOemProducts()
   const [category, setCategory] = useState('all')
-  const [sort, setSort] = useState<Sort>('recent')
+  const [sort, setSort] = useState<OemSort>('recent')
   const [query, setQuery] = useState('')
   const [view, setView] = useState<'grid' | 'list'>('grid')
 
-  const q = query.trim().toLowerCase()
-  // 칩 개수는 검색 조건을 반영한다. 칩은 내 제품에 있는 카테고리만
-  const matched = products.filter((p) => !q || p.name.toLowerCase().includes(q))
-  const rows = matched.filter((p) => category === 'all' || p.category === category).sort(COMPARE[sort])
+  const q = useDebounced(query.trim())
   const [page, setPage] = usePage(q, category, sort)
-  const shown = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+  const { data, isPending } = useOemProducts({ q, category: category === 'all' ? undefined : category, sort, page, pageSize: PAGE_SIZE })
+  const rows = data?.items ?? []
+  const total = data?.total ?? 0
 
-  const categoryOptions = [
-    { value: 'all' as const, label: t('products.categories.all'), count: matched.length },
-    ...[...new Set(products.map((p) => p.category))].map((c) => ({
-      value: c,
-      label: categoryLabel(c),
-      count: matched.filter((p) => p.category === c).length,
-    })),
-  ]
+  // ponytail: 서버가 카테고리별 개수를 주지 않아 고른 칩에만 개수를 보여 준다
+  const categoryOptions = [{ value: 'all', label: t('products.categories.all') }, ...categories].map((c) => ({ ...c, count: c.value === category ? total : undefined }))
   const sortItems = SORTS.map((s) => ({ value: s, label: t(`products.sort.${s}`) }))
 
   return (
@@ -58,7 +42,7 @@ export default function Products() {
         <div>
           <h2 className="text-lg font-bold">
             {t('products.heading')}{' '}
-            <span className="text-[13px] font-normal text-muted-foreground">{t('products.count', { count: products.length })}</span>
+            <span className="text-[13px] font-normal text-muted-foreground">{t('products.count', { count: total })}</span>
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">{t('products.description')}</p>
         </div>
@@ -90,7 +74,7 @@ export default function Products() {
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <FilterChips options={categoryOptions} value={category} onChange={setCategory} />
         <div className="grid grid-cols-2 gap-2 sm:flex">
-          <Select items={sortItems} value={sort} onValueChange={(v) => setSort((v as Sort) ?? 'recent')}>
+          <Select items={sortItems} value={sort} onValueChange={(v) => setSort((v as OemSort) ?? 'recent')}>
             <SelectTrigger className={triggerClass} aria-label={t('products.sort.recent')}>
               <SelectValue />
             </SelectTrigger>
@@ -104,6 +88,7 @@ export default function Products() {
           </Select>
           <SearchInput
             value={query}
+            maxLength={100}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('products.searchPlaceholder')}
             className="col-span-2 sm:w-60 [&_input]:h-10"
@@ -117,17 +102,17 @@ export default function Products() {
       </p>
 
       {isPending ? null : rows.length === 0 ? (
-        <p className="rounded-2xl bg-card py-16 text-center text-sm text-muted-foreground ring-1 ring-border">{t(products.length ? 'products.empty' : 'products.none')}</p>
+        <p className="rounded-2xl bg-card py-16 text-center text-sm text-muted-foreground ring-1 ring-border">{t(q || category !== 'all' ? 'products.empty' : 'products.none')}</p>
       ) : view === 'grid' ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-          {shown.map((p) => (
+          {rows.map((p) => (
             <ProductCard key={p.id} product={p} />
           ))}
         </div>
       ) : (
-        <ProductTable products={shown} />
+        <ProductTable products={rows} />
       )}
-      <Pager page={page} total={rows.length} pageSize={PAGE_SIZE} onChange={setPage} />
+      <Pager page={page} total={total} pageSize={PAGE_SIZE} onChange={setPage} />
     </div>
   )
 }

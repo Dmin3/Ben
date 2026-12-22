@@ -1,9 +1,10 @@
-import { Download, FileText, Upload } from 'lucide-react'
+import { Download, FileText, Trash2, Upload } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { FilePicker } from '@/components/file-picker'
 import { toast } from 'sonner'
+import { ask } from '@/components/ui/ask'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { download } from '@/lib/download'
 import { day, num, yuan } from '@/lib/format'
@@ -125,10 +126,10 @@ export function RequestTab({ order }: { order: OrderDetail }) {
   )
 }
 
-/** 접수 때 올린 첨부. 검토·보완 중에는 더 올릴 수 있다 (BE 규칙) */
+/** 접수 때 올린 첨부. 검토·보완 중에는 더 올리거나 지울 수 있다 (BE 규칙) */
 export function FilesTab({ order }: { order: OrderDetail }) {
   const { t } = useTranslation()
-  const { upload } = useOrderActions()
+  const { upload, removeFile } = useOrderActions()
   const [busy, setBusy] = useState(false)
   const open = order.status === 'pending' || order.status === 'needs_info'
 
@@ -138,6 +139,12 @@ export function FilesTab({ order }: { order: OrderDetail }) {
     for (const f of files) if (await upload(order.id, f)) ok++
     setBusy(false)
     if (ok) toast.success(t('orderDetail.filesAdded', { count: ok }))
+  }
+  const remove = async (id: string, name: string) => {
+    if ((await ask({ title: t('orderEdit.deleteFile'), desc: t('orderEdit.deleteFileDesc', { name }), ok: t('common.delete'), danger: true })) === null) return
+    setBusy(true)
+    if (await removeFile(order, id)) toast.success(t('orderEdit.fileDeleted'))
+    setBusy(false)
   }
 
   return (
@@ -166,6 +173,11 @@ export function FilesTab({ order }: { order: OrderDetail }) {
               <Button variant="outline" size="sm" onClick={() => download(fileUrl(order.id, f.id))}>
                 <Download /> {t('factories.download')}
               </Button>
+              {open && (
+                <Button variant="outline" size="sm" disabled={busy} aria-label={t('newOrder.fields.deleteFile', { name: f.name })} onClick={() => remove(f.id, f.name)}>
+                  <Trash2 />
+                </Button>
+              )}
             </li>
           ))}
         </ul>

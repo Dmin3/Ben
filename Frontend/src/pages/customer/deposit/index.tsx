@@ -9,36 +9,42 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { InfoRow } from '../my-info/info-parts'
 import { AlertsCard } from './alerts-card'
 import { BalanceCard } from './balance-card'
-import { invoiceUrl, REMITTANCE, useDepositAlerts, useDepositOverview } from './data'
+import { invoiceUrl, useDepositOverview, type RemittanceAccount } from './data'
 import { HistoryCard } from './history-card'
 
-function TtGuideDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+const TT_ROWS = ['holder', 'holderAddress', 'bank', 'address', 'swift', 'account'] as const
+
+function TtGuideDialog({ accounts, open, onOpenChange }: { accounts: RemittanceAccount[]; open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation()
-  const rows = ['holder', 'holderAddress', 'bank', 'address', 'swift', 'account'] as const
+  const rowsOf = (a: RemittanceAccount) => TT_ROWS.filter((key) => a[key])
   // 화면에 보이는 그대로 "항목: 값"을 한 줄씩
   const copyAll = () =>
     navigator.clipboard
-      .writeText(rows.map((key) => `${t(`deposit.tt.${key}`)}: ${REMITTANCE[key]}`).join('\n'))
+      .writeText(accounts.map((a) => rowsOf(a).map((key) => `${t(`deposit.tt.${key}`)}: ${a[key]}`).join('\n')).join('\n\n'))
       .then(() => toast.success(t('deposit.tt.copied')))
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('deposit.tt.title')}</DialogTitle>
-          <DialogDescription>{t('deposit.tt.description')}</DialogDescription>
+          <DialogDescription>{t(accounts.length ? 'deposit.tt.description' : 'deposit.tt.empty')}</DialogDescription>
         </DialogHeader>
-        <dl className="mt-2">
-          {rows.map((key) => (
-            <InfoRow key={key} label={t(`deposit.tt.${key}`)}>
-              {REMITTANCE[key]}
-            </InfoRow>
-          ))}
-        </dl>
-        <p className="mt-3 rounded-lg bg-warning-subtle px-3 py-2.5 text-[13px]">{t('deposit.tt.note')}</p>
+        {accounts.map((a) => (
+          <dl key={a.id} className="mt-2">
+            {rowsOf(a).map((key) => (
+              <InfoRow key={key} label={t(`deposit.tt.${key}`)}>
+                {a[key]}
+              </InfoRow>
+            ))}
+          </dl>
+        ))}
+        {accounts.length > 0 && <p className="mt-3 rounded-lg bg-warning-subtle px-3 py-2.5 text-[13px]">{t('deposit.tt.note')}</p>}
         <DialogFooter>
-          <Button variant="outline" className="h-10 px-4" onClick={copyAll}>
-            <Copy /> {t('deposit.tt.copy')}
-          </Button>
+          {accounts.length > 0 && (
+            <Button variant="outline" className="h-10 px-4" onClick={copyAll}>
+              <Copy /> {t('deposit.tt.copy')}
+            </Button>
+          )}
           <DialogClose render={<Button className="h-10 px-5" />}>{t('common.close')}</DialogClose>
         </DialogFooter>
       </DialogContent>
@@ -50,7 +56,6 @@ export default function Deposit() {
   const { t } = useTranslation()
   const [ttOpen, setTtOpen] = useState(false)
   const { data, error } = useDepositOverview()
-  const { data: alerts = [] } = useDepositAlerts()
 
   // BEN이 올린 인보이스가 있으면 가장 최근 것, 없으면 고객이 채워 쓰는 양식(public 폴더)을 받는다
   const downloadInvoice = () => download(data?.invoice ? invoiceUrl(data.invoice.id) : '/SAMPLE CI - HANMAO.xlsx')
@@ -67,7 +72,6 @@ export default function Deposit() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-start">
         <BalanceCard summary={data.summary} onInvoice={downloadInvoice} onTtGuide={() => setTtOpen(true)} />
         <AlertsCard
-          alerts={alerts}
           onLink={(link) =>
             link === 'invoice'
               ? downloadInvoice()
@@ -78,7 +82,7 @@ export default function Deposit() {
 
       <HistoryCard />
 
-      <TtGuideDialog open={ttOpen} onOpenChange={setTtOpen} />
+      <TtGuideDialog accounts={data.accounts} open={ttOpen} onOpenChange={setTtOpen} />
     </div>
   )
 }
