@@ -73,6 +73,10 @@ npx shadcn@latest add dialog select
 
 shadcn은 Base UI 기반이다. 인터넷 예제 대부분은 Radix 기준이라 `asChild` 대신 `render` 속성을 써야 한다.
 
+## 파일·사진 올리기
+
+파일을 고르는 곳은 모두 `components/file-picker.tsx`의 `FilePicker`를 쓴다(끌어다 놓기, 형식·크기·개수 검사 포함). 상품 사진 칸은 `PhotoGrid`, 큰 사진과 작은 사진 목록은 `PhotoGallery`, 누르면 크게 보기는 `PhotoZoom`을 쓴다. `<input type="file">`을 화면에 직접 쓰지 않는다. 예외: 사입 품목의 엑셀 일괄 등록 버튼.
+
 ## 입력 검사 규칙
 
 모든 입력 폼은 `react-hook-form` + `zod` 한 가지 방식으로 검사한다.

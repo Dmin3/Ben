@@ -1,9 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import type { ParseKeys } from 'i18next'
 import { Trash2 } from 'lucide-react'
-import { useFieldArray, useFormContext, useWatch } from 'react-hook-form'
+import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-form'
+import { SuggestInput } from '@/components/form/suggest-input'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { COLORS, orderSizes } from '@/lib/options'
 import { cn } from '@/lib/utils'
 import { Section } from './form-parts'
 import type { NewOrderForm } from './schema'
@@ -19,6 +21,7 @@ export function QuantitySection() {
   } = useFormContext<NewOrderForm>()
   const { fields, append, remove } = useFieldArray({ control, name: 'quantities' })
   const rows = useWatch({ control, name: 'quantities' })
+  const sizes = orderSizes(useWatch({ control, name: 'category' }) ?? '').map((name) => ({ name }))
   const total = rows.reduce((sum, r) => sum + (Number.isFinite(r.qty) ? r.qty : 0), 0)
 
   return (
@@ -36,11 +39,23 @@ export function QuantitySection() {
           return (
             <div key={f.id} className={cn(COLS, 'border-b border-divider px-3 py-2')}>
               <div>
-                <Input placeholder={t('newOrder.fields.colorPlaceholder')} {...register(`quantities.${i}.color`)} aria-invalid={!!e?.color} />
+                <Controller
+                  control={control}
+                  name={`quantities.${i}.color`}
+                  render={({ field: { value, onChange, onBlur, ref } }) => (
+                    <SuggestInput value={value} onChange={onChange} onBlur={onBlur} ref={ref} options={COLORS} label={t('newOrder.fields.color')} placeholder={t('newOrder.fields.colorPlaceholder')} invalid={!!e?.color} />
+                  )}
+                />
                 {e?.color && <p className="mt-1 text-xs text-destructive">{t(e.color.message as ParseKeys)}</p>}
               </div>
               <div>
-                <Input placeholder={t('newOrder.fields.sizePlaceholder')} className="text-center" {...register(`quantities.${i}.size`)} aria-invalid={!!e?.size} />
+                <Controller
+                  control={control}
+                  name={`quantities.${i}.size`}
+                  render={({ field: { value, onChange, onBlur, ref } }) => (
+                    <SuggestInput value={value} onChange={onChange} onBlur={onBlur} ref={ref} options={sizes} label={t('newOrder.fields.size')} placeholder={t('newOrder.fields.sizePlaceholder')} invalid={!!e?.size} className="text-center" />
+                  )}
+                />
                 {e?.size && <p className="mt-1 text-xs text-destructive">{t(e.size.message as ParseKeys)}</p>}
               </div>
               <div>

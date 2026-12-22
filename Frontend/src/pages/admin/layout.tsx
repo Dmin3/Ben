@@ -1,4 +1,4 @@
-import { Menu, Search, Settings } from 'lucide-react'
+import { CircleQuestionMark, Menu, Search, Settings } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, Outlet, useNavigate } from 'react-router'
@@ -8,6 +8,7 @@ import { AskDialog } from '@/components/ui/ask'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { AdminNav } from './nav'
 import { NotificationBell } from './notifications'
+import { startAdminTour } from './tour'
 import { useMe } from '@/lib/me'
 
 function Brand() {
@@ -40,7 +41,7 @@ export default function AdminLayout() {
 
   const userCard = (
     <Link
-      to="/admin/me"
+      to="/admin/settings/me"
       onClick={() => setMenuOpen(false)}
       aria-label={t('adminPages.me.open')}
       className="flex w-full items-center gap-2.5 rounded-xl bg-muted p-2.5 text-left transition-colors hover:bg-accent"
@@ -55,7 +56,7 @@ export default function AdminLayout() {
     </Link>
   )
 
-  // 관리자 화면은 수퍼관리자·관리자계정만. 로그인이 풀렸으면 관리자 로그인으로, 고객 계정은 고객 홈으로
+  // 관리자 화면은 최고관리자·관리자계정만. 로그인이 풀렸으면 관리자 로그인으로, 고객 계정은 고객 홈으로
   if ((error as { status?: number } | null)?.status === 401) return <Navigate to="/login?as=admin" replace />
   if (error) return null
   if (!me) return null
@@ -68,6 +69,14 @@ export default function AdminLayout() {
         <div className="-mx-1 flex-1 overflow-y-auto px-1">
           <AdminNav />
         </div>
+        <button
+          type="button"
+          onClick={() => startAdminTour(me.userId, me.accountRole === 'SUPER_ADMIN')}
+          className="-my-2 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-muted-foreground transition-colors hover:bg-muted"
+        >
+          <CircleQuestionMark className="size-[18px]" />
+          {t('nav.tourAgain')}
+        </button>
         {userCard}
       </aside>
 

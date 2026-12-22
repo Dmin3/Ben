@@ -35,7 +35,7 @@ export default function CustomerLayout() {
 
   // 로그인이 풀렸으면 로그인 화면으로 (BE API가 모두 로그인을 요구한다)
   if ((error as { status?: number } | null)?.status === 401) return <Navigate to="/login" replace />
-  // 수퍼관리자·관리자계정은 관리자 화면으로
+  // 최고관리자·관리자계정은 관리자 화면으로
   if (me?.isAdmin) return <Navigate to="/admin" replace />
 
   return (

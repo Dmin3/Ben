@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -6,6 +7,11 @@ import { cn } from '@/lib/utils'
 export function Pager({ page, total, pageSize, onChange, className }: { page: number; total: number; pageSize: number; onChange: (page: number) => void; className?: string }) {
   const { t } = useTranslation()
   const last = Math.max(1, Math.ceil(total / pageSize))
+  // 마지막 쪽의 줄이 다 처리돼 없어지면 앞 쪽으로
+  const over = total > 0 && page > last
+  useEffect(() => {
+    if (over) onChange(last)
+  }, [over, last, onChange])
   if (last <= 1) return null
   return (
     <div className={cn('flex items-center justify-center gap-3 text-sm', className)}>

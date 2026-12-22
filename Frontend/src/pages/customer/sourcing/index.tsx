@@ -1,9 +1,11 @@
-import { ChevronRight, ImageIcon, Search, ShoppingCart } from 'lucide-react'
+import { ChevronRight, Search, ShoppingCart } from 'lucide-react'
 import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { FilterChips } from '@/components/filter-chips'
+import { Pager } from '@/components/pager'
+import { PhotoGallery } from '@/components/photo-gallery'
 import { Stepper } from '@/components/stepper'
 import { Swatch } from '@/components/swatch'
 import { Badge } from '@/components/ui/badge'
@@ -11,11 +13,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { yuan } from '@/lib/format'
+import { useDebounced, usePage } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
 import { ProductTabs } from '../products/tabs'
 import { Choose } from './choose'
-import { MARKET_NAMES, MARKETS, marketLabel, optionText, useCart, useCartActions, useSourcingItems, variantOf, type CartEntry, type Market, type SourcingItem } from './data'
+import { cents, MARKET_NAMES, MARKETS, marketLabel, optionText, useAllSourcingItems, useCart, useCartActions, useSourcingItems, variantOf, type CartEntry, type Market, type SourcingItem } from './data'
 
+const PAGE_SIZE = 20
 const NEW_DAYS = 7
 const isNew = (i: SourcingItem) => Date.now() - new Date(i.createdAt).getTime() < NEW_DAYS * 86_400_000
 const SORTS = ['recent', 'priceLow', 'priceHigh'] as const
@@ -26,7 +30,7 @@ const COMPARE: Record<Sort, (a: SourcingItem, b: SourcingItem) => number> = {
   priceHigh: (a, b) => b.price - a.price,
 }
 
-/** 품목 한 줄: 사진 3장 · 정보 · 오른쪽에서 바로 컬러·사이즈·수량을 골라 담는다 */
+/** 품목 한 줄: 대표 사진과 작은 사진들 · 정보 · 오른쪽에서 바로 컬러·사이즈·수량을 골라 담는다 */
 function ItemRow({ item, entry }: { item: SourcingItem; entry?: CartEntry }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -58,16 +62,8 @@ function ItemRow({ item, entry }: { item: SourcingItem; entry?: CartEntry }) {
   return (
     <article className={cn('grid overflow-hidden rounded-2xl bg-card ring-1 lg:grid-cols-[minmax(0,1fr)_400px]', entry ? 'ring-primary' : 'ring-border')}>
       <div className="flex flex-col gap-4 p-4 sm:flex-row">
-        <div className="grid shrink-0 grid-cols-3 gap-2 sm:w-[420px]">
-          {[0, 1, 2].map((n) =>
-            item.photos[n] ? (
-              <img key={n} src={item.photos[n].url} alt={`${item.code} ${n + 1}`} loading="lazy" className="aspect-square w-full rounded-xl bg-muted object-cover" />
-            ) : (
-              <div key={n} className="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl bg-muted text-[11px] text-subtle-foreground">
-                <ImageIcon className="size-4" />
-              </div>
-            ),
-          )}
+        <div className="shrink-0 sm:w-52">
+          <PhotoGallery photos={item.photos.map((x, n) => ({ src: x.url, name: `${item.code} ${n + 1}` }))} />
         </div>
         <div className="min-w-0 space-y-2">
           <div className="flex items-center gap-2">
@@ -137,28 +133,31 @@ function ItemRow({ item, entry }: { item: SourcingItem; entry?: CartEntry }) {
 /** 내 상품 · 사입상품: BEN이 올린 시장 상품을 골라 장바구니에 담는다 */
 export default function Sourcing() {
   const { t } = useTranslation()
-  const { data: items = [] } = useSourcingItems()
   const { data: cart = [] } = useCart()
   const [chip, setChip] = useState<Market | 'all' | 'new'>('all')
   const [sort, setSort] = useState<Sort>('recent')
   const [query, setQuery] = useState('')
 
-  const q = query.trim().toLowerCase()
-  const inChip = (i: SourcingItem, c: typeof chip) => c === 'all' || (c === 'new' ? isNew(i) : i.market === MARKET_NAMES[c])
-  const rows = items
-    .filter((i) => inChip(i, chip) && (!q || [i.code, i.shop, i.market, marketLabel(t, i.market)].some((v) => v.toLowerCase().includes(q))))
-    .sort(COMPARE[sort])
+  const q = useDebounced(query.trim())
+  const market = chip === 'all' || chip === 'new' ? undefined : MARKET_NAMES[chip]
+  const [page, setPage] = usePage(q, chip, sort)
+  // 최신순은 서버에서 한 쪽씩, 가격순·신상은 전부 받아 화면에서 정렬하고 자른다
+  const whole = chip === 'new' || sort !== 'recent'
+  const paged = useSourcingItems({ q, market, page, pageSize: PAGE_SIZE }, false, !whole).data
+  const everything = useAllSourcingItems({ q, market }, whole).data ?? []
+  const sorted = everything.filter((i) => chip !== 'new' || isNew(i)).sort(COMPARE[sort])
+  const rows = whole ? sorted.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : (paged?.items ?? [])
+  const total = whole ? sorted.length : (paged?.total ?? 0)
   const chips = (['all', 'new', ...MARKETS] as const).map((c) => ({
     value: c,
     label: c === 'all' ? t('sourcing.all') : c === 'new' ? t('sourcing.newChip') : t(`sourcing.markets.${c}`),
-    count: c === 'all' || c === 'new' ? items.filter((i) => inChip(i, c)).length : undefined, // 시안: 시장 칩은 이름만
+    count: c === chip ? total : undefined,
   }))
   const sortItems = SORTS.map((s) => ({ value: s, label: t(`sourcing.sorts.${s}`) }))
 
   // 하단 장바구니 요약
-  const priceOf = (id: string) => items.find((i) => i.id === id)?.price ?? 0
   const cartQty = cart.reduce((s, e) => s + e.lines.reduce((n, l) => n + l.qty, 0), 0)
-  const cartAmount = cart.reduce((s, e) => s + e.lines.reduce((n, l) => n + l.qty * priceOf(e.itemId), 0), 0)
+  const cartAmount = cart.reduce((s, e) => s + e.lines.reduce((n, l) => n + cents(l.amount), 0), 0) / 100
 
   return (
     <div className="space-y-5">
@@ -177,7 +176,7 @@ export default function Sourcing() {
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative w-full sm:w-[420px]">
           <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('sourcing.searchPlaceholder')} aria-label={t('sourcing.searchPlaceholder')} className="h-10 pl-9" />
+          <Input value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} placeholder={t('sourcing.searchPlaceholder')} aria-label={t('sourcing.searchPlaceholder')} className="h-10 pl-9" />
         </div>
         <FilterChips options={chips} value={chip} onChange={setChip} />
         <Select items={sortItems} value={sort} onValueChange={(v) => setSort((v as Sort) ?? 'recent')}>
@@ -199,6 +198,7 @@ export default function Sourcing() {
           {rows.map((i) => (
             <ItemRow key={i.id} item={i} entry={cart.find((e) => e.itemId === i.id)} />
           ))}
+          <Pager page={page} total={total} pageSize={PAGE_SIZE} onChange={setPage} />
         </div>
       )}
 

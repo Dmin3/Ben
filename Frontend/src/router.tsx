@@ -28,7 +28,6 @@ import OemProducts from '@/pages/admin/products/oem'
 import SourcingItems from '@/pages/admin/sourcing/items'
 import AdminSourcingOrders from '@/pages/admin/sourcing/orders'
 import { SuperOnly } from '@/pages/admin/ui'
-import AdminMyInfo from '@/pages/admin/my-info'
 import ComingSoon from '@/pages/coming-soon'
 import Deposit from '@/pages/customer/deposit'
 import Factories from '@/pages/customer/factories'
@@ -103,7 +102,6 @@ export const router = createBrowserRouter([
       { path: 'orders/logistics', element: <AdminOrders key="logistics" kind="logistics" /> },
       { path: 'orders/:id', element: <AdminOrderDetail /> },
       { path: 'sourcing/items', element: <SourcingItems /> },
-      { path: 'me', element: <AdminMyInfo /> },
       { path: 'search', element: <AdminSearch /> },
       // 실제 접수된 사입 주문 (주문관리 › 사입 화면에서 들어간다)
       { path: 'sourcing/orders', element: <AdminSourcingOrders /> },
@@ -116,14 +114,15 @@ export const router = createBrowserRouter([
       { path: 'factories/:id/edit', element: <EditFactory /> },
       { path: 'customers', element: <AdminCustomers /> },
       { path: 'customers/:id', element: <AdminCustomerDetail /> },
-      // 수퍼관리자 전용 화면은 여기서 감싼다
+      // 최고관리자 전용 화면은 여기서 감싼다
       { path: 'finance/capital', element: <SuperOnly><CapitalSettlement /></SuperOnly> },
       { path: 'finance/capital/history', element: <SuperOnly><CapitalHistory /></SuperOnly> },
       { path: 'finance/sales', element: <SuperOnly><MonthlySales /></SuperOnly> },
       { path: 'finance/sales/input', element: <SuperOnly><SalesInput /></SuperOnly> },
       // ponytail: 출고정산은 지금 쓰는 엑셀을 받아 옮길 예정이라 준비 중
       { path: 'finance/shipping', element: <ComingSoon backTo="/admin" /> },
-      { path: 'settings', element: <Navigate to="/admin/settings/notices" replace /> },
+      { path: 'settings', element: <Navigate to="/admin/settings/me" replace /> },
+      { path: 'settings/me', element: <AdminSettings section="me" /> },
       { path: 'settings/notices', element: <AdminSettings section="notices" /> },
       { path: 'settings/roles', element: <AdminSettings section="roles" /> },
       { path: 'settings/activity', element: <AdminSettings section="activity" /> },

@@ -28,11 +28,11 @@ export default function AdminCustomers() {
   const q = useDebounced(query.trim())
   const shortage = status === 'SHORTAGE'
   const { data, isPending, isError } = useCustomers(q, shortage ? 'ALL' : status, page)
-  // ponytail: BE 목록에 잔액 조건이 없어 예치금 부족은 고객사 앞 100곳에서 화면이 거른다. 넘으면 BE에 조건을 요청한다
+  // ponytail: BE 목록에 잔액 조건이 없어 예치금 부족은 고객사 전부 받아 화면이 거른다. BE가 조건을 받으면 서버로 옮긴다
   const short = useCustomerList().filter(
     (c) => Number(c.balance) < 0 && [c.name, c.code, c.customerNo, c.owner.name, c.owner.email].some((v) => v?.toLowerCase().includes(q.toLowerCase())),
   )
-  const rows = shortage ? short : (data?.items ?? [])
+  const rows = shortage ? short.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : (data?.items ?? [])
   const cols = ['customer', 'owner', 'manager', 'balance', 'members', 'status', 'joined'] as const
 
   return (
@@ -95,7 +95,7 @@ export default function AdminCustomers() {
             </tbody>
           </table>
         </div>
-        <Pager page={page} total={shortage ? 0 : (data?.total ?? 0)} pageSize={PAGE_SIZE} onChange={setPage} className="p-3" />
+        <Pager page={page} total={shortage ? short.length : (data?.total ?? 0)} pageSize={PAGE_SIZE} onChange={setPage} className="p-3" />
       </section>
     </div>
   )

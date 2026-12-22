@@ -150,7 +150,7 @@ function List({ empty, children }: { empty: boolean; children: React.ReactNode }
   return <ul className="divide-y divide-divider">{children}</ul>
 }
 
-/** 담당자 배정(관리자계정·수퍼관리자), 이용 정지·재개(수퍼관리자). 둘 다 사유가 필요하고 관리 이력에 남는다 */
+/** 담당자 배정(관리자계정·최고관리자), 이용 정지·재개(최고관리자). 둘 다 사유가 필요하고 관리 이력에 남는다 */
 function ManagePanel({ c }: { c: CustomerDetail }) {
   const { t } = useTranslation()
   const p = 'adminPages.customers'

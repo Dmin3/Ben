@@ -1,11 +1,13 @@
 import { Download, FileText } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { Pager } from '@/components/pager'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { OrderStatusBadge } from '@/components/order/order-status-badge'
 import { day, num } from '@/lib/format'
-import { badgeOf, shortCode, totalQty, useOrders } from '@/lib/orders'
+import { badgeOf, ORDER_PAGE_SIZE, shortCode, totalQty, useAllOrders } from '@/lib/orders'
 import { download } from '@/lib/download'
 import { cn } from '@/lib/utils'
 import { fileSize, useFactoryFiles, useFactoryIssues, type FactoryDetail as Factory } from '../data'
@@ -22,8 +24,8 @@ const HISTORY_COLS = 'grid grid-cols-[110px_minmax(0,1fr)_96px_96px_84px] items-
 // ponytail: 오더에는 접수 때 고른 공장 이름만 있어 이름으로 거른다. BE가 오더에 공장 id를 주면 id로 바꾼다
 export function HistoryTab({ factory }: { factory: Factory }) {
   const { t } = useTranslation()
-  const { data } = useOrders({ kind: 'production' })
-  const rows = (data?.items ?? []).filter((o) => o.details.factory === factory.name)
+  const [page, setPage] = useState(1)
+  const rows = useAllOrders({ kind: 'production' }).filter((o) => o.details.factory === factory.name)
   if (rows.length === 0) return <Empty />
   return (
     <div className={cn(box, 'overflow-x-auto')}>
@@ -35,7 +37,7 @@ export function HistoryTab({ factory }: { factory: Factory }) {
           <span>{t('factories.history.date')}</span>
           <span>{t('factories.history.status')}</span>
         </div>
-        {rows.map((o) => (
+        {rows.slice((page - 1) * ORDER_PAGE_SIZE, page * ORDER_PAGE_SIZE).map((o) => (
           <Link key={o.id} to={`/orders/${o.id}`} className={cn(HISTORY_COLS, 'border-b border-divider px-5 py-3.5 text-sm last:border-0 hover:bg-muted/60')}>
             <span className="font-semibold text-primary tabular-nums" title={o.orderCode}>{shortCode(o.orderCode)}</span>
             <span className="truncate">{o.productName}</span>
@@ -45,6 +47,7 @@ export function HistoryTab({ factory }: { factory: Factory }) {
           </Link>
         ))}
       </div>
+      <Pager page={page} total={rows.length} pageSize={ORDER_PAGE_SIZE} onChange={setPage} className="border-t p-3" />
     </div>
   )
 }

@@ -21,10 +21,10 @@ const menuLink = (to: string) => () =>
   [...document.querySelectorAll(`nav a[href="${to}"], header a[href="/me"][href="${to}"]`)].find((el) => el.checkVisibility())!
 
 // ponytail: 본 기록은 브라우저에만 남는다. 다른 기기에서도 한 번만 보이게 하려면 BE에 저장 칸이 필요하다
-const seenKey = (userId: string) => `ben.menuTour.${userId}`
+export const seenKey = (userId: string) => `ben.menuTour.${userId}`
 
 /** 모든 안내가 같이 쓰는 모양과 버튼. skipToLast면 건너뛰기가 끝내는 대신 마지막 단계로 간다 */
-const baseConfig = (skipToLast = false): Config => ({
+export const baseConfig = (skipToLast = false): Config => ({
   popoverClass: 'menu-tour',
   stagePadding: 4,
   stageRadius: 10,

@@ -1,27 +1,30 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { KindTabs, type KindTab } from '@/components/order/kind-tabs'
-import { useOrders, type ApiOrder } from '@/lib/orders'
+import { Pager } from '@/components/pager'
+import { usePage } from '@/lib/hooks'
+import { ORDER_PAGE_SIZE, useAllOrders, useOrders, type ApiOrder } from '@/lib/orders'
 import { cn } from '@/lib/utils'
 import { TaskCard } from './task-card'
 
 const TABS = ['active', 'done', 'all'] as const
 type Tab = (typeof TABS)[number]
 
-const finished = (o: ApiOrder) => o.status === 'completed' || o.status === 'rejected'
+const newest = (...lists: ApiOrder[][]) => lists.flat().sort((a, b) => b.createdAt.localeCompare(a.createdAt))
 
 export default function Tasks() {
   const { t } = useTranslation()
   const [tab, setTab] = useState<Tab>('active')
   const [kind, setKind] = useState<KindTab>('all')
-  // ponytail: 최근 100건만. 넘으면 페이지 넘김을 붙인다
-  const { data } = useOrders({})
-  const orders = data?.items ?? []
-  const ofKind = kind === 'all' ? orders : orders.filter((x) => x.kind === kind)
-
-  const activeCount = ofKind.filter((x) => !finished(x)).length
-  const rows =
-    tab === 'all' ? ofKind : ofKind.filter((x) => (tab === 'done') === finished(x))
+  const [page, setPage] = usePage(tab, kind)
+  const k = kind === 'all' ? undefined : kind
+  // BE는 상태를 하나씩만 거른다. 진행 중·완료는 상태별로 모두 받아 합치고, 전체는 서버에서 한 쪽씩 받는다
+  const active = newest(useAllOrders({ kind: k, status: 'pending' }), useAllOrders({ kind: k, status: 'needs_info' }), useAllOrders({ kind: k, status: 'active' }))
+  const done = newest(useAllOrders({ kind: k, status: 'completed' }, false, tab === 'done'), useAllOrders({ kind: k, status: 'rejected' }, false, tab === 'done'))
+  const all = useOrders({ kind: k, page: tab === 'all' ? page : 1 }).data
+  const list = tab === 'done' ? done : active
+  const rows = tab === 'all' ? (all?.items ?? []) : list.slice((page - 1) * ORDER_PAGE_SIZE, page * ORDER_PAGE_SIZE)
+  const total = tab === 'all' ? (all?.total ?? 0) : list.length
 
   return (
     <div className="space-y-4">
@@ -33,7 +36,7 @@ export default function Tasks() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-bold">
           {t('tasks.summaryTitle')}{' '}
-          <span className="text-[13px] font-normal text-muted-foreground">{t('tasks.inProgressCount', { count: activeCount })}</span>
+          <span className="text-[13px] font-normal text-muted-foreground">{t('tasks.inProgressCount', { count: active.length })}</span>
         </h2>
         {/* 진행 중 / 완료 / 전체 */}
         <div className="flex rounded-xl bg-card p-1 ring-1 ring-border">
@@ -61,6 +64,7 @@ export default function Tasks() {
           {rows.map((o) => (
             <TaskCard key={o.id} order={o} />
           ))}
+          <Pager page={page} total={total} pageSize={ORDER_PAGE_SIZE} onChange={setPage} />
         </div>
       )}
     </div>

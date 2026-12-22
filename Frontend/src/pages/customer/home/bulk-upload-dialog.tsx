@@ -1,7 +1,8 @@
 import { FileSpreadsheet, X } from 'lucide-react'
-import { useState, type ChangeEvent } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { FilePicker } from '@/components/file-picker'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
@@ -15,11 +16,6 @@ export function BulkUploadDialog({ open, onOpenChange }: { open: boolean; onOpen
   const [files, setFiles] = useState<File[]>([])
   const [memo, setMemo] = useState('')
 
-  const onFiles = (e: ChangeEvent<HTMLInputElement>) => {
-    const picked = [...(e.target.files ?? [])]
-    e.target.value = ''
-    setFiles((l) => [...l, ...picked.filter((f) => !l.some((x) => x.name === f.name))])
-  }
   const close = (next: boolean) => {
     onOpenChange(next)
     if (!next) {
@@ -41,12 +37,15 @@ export function BulkUploadDialog({ open, onOpenChange }: { open: boolean; onOpen
           <DialogDescription>{t('bulkUpload.description')}</DialogDescription>
         </DialogHeader>
 
-        <label className="flex cursor-pointer flex-col items-center gap-1 rounded-xl border border-dashed py-6 text-center text-[13px] text-muted-foreground hover:bg-muted/50">
+        <FilePicker
+          accept=".xlsx,.xls,.csv,.pdf,image/*"
+          onFiles={(picked) => setFiles((l) => [...l, ...picked.filter((f) => !l.some((x) => x.name === f.name))])}
+          className="flex flex-col items-center gap-1 rounded-xl border border-dashed py-6 text-center text-[13px] text-muted-foreground hover:bg-muted/50"
+        >
           <FileSpreadsheet className="size-6" />
           <span className="font-semibold text-foreground">{t('bulkUpload.choose')}</span>
           {t('bulkUpload.chooseHint')}
-          <input type="file" multiple accept=".xlsx,.xls,.csv,.pdf,image/*" className="sr-only" onChange={onFiles} />
-        </label>
+        </FilePicker>
 
         {files.length > 0 && (
           <ul className="space-y-1.5">

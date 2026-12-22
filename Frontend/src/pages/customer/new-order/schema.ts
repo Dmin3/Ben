@@ -11,34 +11,35 @@ function today() {
   return d
 }
 
+// 길이·수량 상한은 BE 접수 규칙(Backend/src/lib/orders/workflow.ts intake)과 같다
 export const newOrderSchema = z.object({
   // 1. 기본 정보
-  productName: z.string().trim().min(1, 'validation.productName'),
+  productName: z.string().trim().min(1, 'validation.productName').max(160, 'validation.max160'),
   category: z.string().min(1, 'validation.category'),
   dueDate: z
     .string()
     .min(1, 'validation.dueDate')
     .refine((v) => new Date(v) >= today(), 'validation.dueDateFuture'),
-  internalCode: z.string(),
+  internalCode: z.string().trim().max(100, 'validation.max100'),
 
   // 2. 제품 사양
   files: z.array(z.instanceof(File)).min(1, 'validation.files').max(10, 'validation.filesMax'),
-  memo: z.string(),
+  memo: z.string().max(4000, 'validation.max4000'),
 
   // 3. 수량
   quantities: z
     .array(
       z.object({
-        color: z.string().trim().min(1, 'validation.color'),
-        size: z.string().trim().min(1, 'validation.size'),
-        qty: z.number({ error: 'validation.qty' }).int('validation.qtyInt').min(1, 'validation.qtyMin'),
+        color: z.string().trim().min(1, 'validation.color').max(160, 'validation.max160'),
+        size: z.string().trim().min(1, 'validation.size').max(160, 'validation.max160'),
+        qty: z.number({ error: 'validation.qty' }).int('validation.qtyInt').min(1, 'validation.qtyMin').max(1_000_000, 'validation.qtyMax'),
       }),
     )
     .min(1, 'validation.quantities'),
 
   // 4. 진행 범위
   process: z.enum(PROCESS_TYPES, { error: 'validation.process' }),
-  inspection: z.string(),
+  inspection: z.string().max(2000, 'validation.max2000'),
   factory: z.string(),
 
   // 5. 배송 · 통관

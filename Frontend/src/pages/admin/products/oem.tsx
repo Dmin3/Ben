@@ -1,20 +1,21 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Popover } from '@base-ui/react/popover'
-import { CircleQuestionMark, ImageIcon, Plus, X } from 'lucide-react'
+import { CircleQuestionMark, ImageIcon, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { FieldError } from '@/components/form/field'
+import { Pager } from '@/components/pager'
+import { PhotoGrid } from '@/components/photo-grid'
 import { Badge } from '@/components/ui/badge'
-import { ask } from '@/components/ui/ask'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { deleteJson, patchJson, postJson } from '@/lib/api'
 import { categories, categoryLabel } from '@/lib/categories'
 import { day, num } from '@/lib/format'
-import { useApiDone } from '@/lib/hooks'
+import { useApiDone, usePage } from '@/lib/hooks'
 import { OEM_KEY, photoUploadUrl, photoUrl, useOemProducts, type OemProduct } from '@/lib/oem'
 import { shortCode } from '@/lib/orders'
 import { cn } from '@/lib/utils'
@@ -28,7 +29,7 @@ const p = 'adminPages.oem'
 const ORIGIN_BADGE = { first: 'purple', manual: 'warning' } as const
 const QUALITY_BADGE = { A: 'info', B: 'success', C: 'neutral' } as const
 const ALL = 'all'
-const MAX_PHOTOS = 10
+const PAGE_SIZE = 20
 
 /** 폼 값(OemForm)의 숫자 칸은 입력 그대로 문자열로 들고 있다가 저장할 때 바꾼다 */
 const toForm = (o: OemProduct): OemForm => ({
@@ -77,72 +78,33 @@ function useOemActions() {
   }
 }
 
-/** 사진: 저장된 상품에만 올린다 (최대 10장, 먼저 올린 사진이 대표) */
-function Photos({ product }: { product?: OemProduct }) {
-  const { t } = useTranslation()
-  const { upload, removePhoto } = useOemActions()
-  const [busy, setBusy] = useState(false)
-  if (!product) return <p className="text-xs text-muted-foreground">{t(`${p}.photoAfterSave`)}</p>
-
-  const add = async (files: File[]) => {
-    const list = files.slice(0, MAX_PHOTOS - product.images.length)
-    if (!list.length) return
-    setBusy(true)
-    let ok = 0
-    for (const f of list) if (await upload(product.id, f)) ok++
-    setBusy(false)
-    if (ok) toast.success(t(`${p}.photoAdded`, { count: ok }))
-  }
-  return (
-    <div className="flex flex-wrap gap-2">
-      {product.images.map((img, i) => (
-        <div key={img.id} className="group relative size-16 overflow-hidden rounded-lg ring-1 ring-border">
-          <img src={photoUrl(product.id, img.id, true)} alt={img.name} className="size-full object-cover" />
-          {i === 0 && <span className="absolute inset-x-0 bottom-0 bg-black/50 text-center text-[10px] text-white">{t(`${p}.mainPhoto`)}</span>}
-          <button
-            type="button"
-            aria-label={t(`${p}.removePhoto`)}
-            onClick={async () => {
-              if ((await ask({ title: t(`${p}.removePhotoConfirm`), ok: t('common.delete'), danger: true })) !== null) removePhoto(product.id, img.id)
-            }}
-            className="absolute top-0.5 right-0.5 rounded-full bg-black/60 p-0.5 text-white opacity-0 group-hover:opacity-100 focus:opacity-100"
-          >
-            <X className="size-3" />
-          </button>
-        </div>
-      ))}
-      {product.images.length < MAX_PHOTOS && (
-        <label className={cn('flex size-16 cursor-pointer items-center justify-center rounded-lg border border-dashed text-subtle-foreground hover:bg-muted', busy && 'pointer-events-none opacity-50')}>
-          <Plus className="size-4" />
-          <span className="sr-only">{t(`${p}.addPhoto`)}</span>
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            multiple
-            className="sr-only"
-            onChange={(e) => {
-              add([...(e.target.files ?? [])])
-              e.target.value = ''
-            }}
-          />
-        </label>
-      )}
-    </div>
-  )
-}
-
 /** 오른쪽 등록·수정 폼 */
 function Editor({ product, customers, onSaved }: { product?: OemProduct; customers: { value: string; label: string }[]; onSaved: (id: string) => void }) {
   const { t } = useTranslation()
   const factories = useFactoryChoices()
-  const { save } = useOemActions()
-  const { register, control, setValue, handleSubmit, formState: { errors, isSubmitting } } = useForm<OemForm>({
+  const { save, setVisible, upload, removePhoto } = useOemActions()
+  // 새 상품의 사진은 저장할 때 함께 올린다
+  const [pending, setPending] = useState<{ file: File; url: string }[]>([])
+  const [uploading, setUploading] = useState(false)
+  const photos = product
+    ? product.images.map((x) => ({ id: x.id, src: photoUrl(product.id, x.id, true), name: x.name }))
+    : pending.map((x) => ({ id: x.url, src: x.url, name: x.file.name }))
+  const addPhotos = async (files: File[]) => {
+    if (!product) return setPending((l) => [...l, ...files.map((file) => ({ file, url: URL.createObjectURL(file) }))])
+    setUploading(true)
+    let ok = 0
+    for (const f of files) if (await upload(product.id, f)) ok++
+    setUploading(false)
+    if (ok) toast.success(t(`${p}.photoAdded`, { count: ok }))
+  }
+  const { register, control, setValue, handleSubmit, formState: { errors, isSubmitting, isSubmitted } } = useForm<OemForm>({
     resolver: zodResolver(oemSchema),
     defaultValues: product ? toForm(product) : EMPTY,
   })
   const f = useWatch({ control }) as OemForm
   const row = 'grid gap-2 border-b border-divider py-4 sm:grid-cols-[90px_minmax(0,1fr)]'
   const label = 'text-[13px] font-semibold'
+  const star = <span className="ml-0.5 text-destructive">*</span>
   const firstOrder = product?.history.at(-1)
 
   const submit = (hide?: boolean) =>
@@ -150,8 +112,12 @@ function Editor({ product, customers, onSaved }: { product?: OemProduct; custome
       const visible = hide ? false : v.visible
       const saved = await save({ ...v, visible }, product?.id)
       if (!saved || saved === true) return
+      if (!product) for (const x of pending) await upload(saved.id, x.file)
       toast.success(t(hide ? `${p}.hidden` : `${p}.saved`))
       onSaved(saved.id)
+    }, async () => {
+      // 숨기기는 빈 칸이 있어도 막지 않는다
+      if (hide && product && (await setVisible(product.id, false))) toast.success(t(`${p}.hidden`))
     })
 
   return (
@@ -161,7 +127,7 @@ function Editor({ product, customers, onSaved }: { product?: OemProduct; custome
       className="self-start"
     >
       <div className={row}>
-        <span className={label}>{t(`${p}.fields.customer`)}</span>
+        <span className={label}>{t(`${p}.fields.customer`)}{star}</span>
         {/* 등록 후에는 화주를 바꿀 수 없다 (BE 정책) */}
         <div className="space-y-1.5">
           <FormPick control={control} name="accountId" label={t(`${p}.fields.customer`)} placeholder={t(`${p}.pickCustomer`)} options={customers} disabled={!!product} />
@@ -170,10 +136,16 @@ function Editor({ product, customers, onSaved }: { product?: OemProduct; custome
       </div>
       <div className={row}>
         <span className={label}>{t(`${p}.fields.photos`)}</span>
-        <Photos product={product} />
+        <PhotoGrid
+          photos={photos}
+          maxMB={10}
+          busy={uploading || isSubmitting}
+          onAdd={addPhotos}
+          onRemove={(i) => (product ? removePhoto(product.id, product.images[i].id) : setPending((l) => l.filter((_, n) => n !== i)))}
+        />
       </div>
       <div className={row}>
-        <span className={label}>{t(`${p}.fields.name`)}</span>
+        <span className={label}>{t(`${p}.fields.name`)}{star}</span>
         <div className="space-y-1.5">
           <Input className="h-10" maxLength={160} {...register('name')} aria-invalid={!!errors.name} aria-label={t(`${p}.fields.name`)} />
           <FieldError error={errors.name?.message} />
@@ -199,24 +171,28 @@ function Editor({ product, customers, onSaved }: { product?: OemProduct; custome
       </div>
       <div className={row}>
         <span className={label}>
-          {t(`${p}.fields.priceMoq`)}
+          {t(`${p}.fields.priceMoq`)}{star}
           <span className="block text-[11px] font-normal text-muted-foreground">{t(`${p}.recentBasis`)}</span>
         </span>
         <div className="space-y-1.5">
           <div className="grid grid-cols-[1fr_1fr_80px] gap-2">
             <UnitInput before="¥" inputMode="decimal" {...register('unitPrice', { onChange: (e) => setValue('unitPrice', e.target.value.replace(/[^\d.]/g, '')) })} aria-invalid={!!errors.unitPrice} aria-label={t(`${p}.cols.price`)} />
-            <UnitInput inputMode="numeric" {...register('moq', { onChange: (e) => setValue('moq', e.target.value.replace(/\D/g, '')) })} placeholder="MOQ" aria-label="MOQ" />
+            <UnitInput inputMode="numeric" {...register('moq', { onChange: (e) => setValue('moq', e.target.value.replace(/\D/g, '')) })} placeholder="MOQ" aria-invalid={!!errors.moq} aria-label="MOQ" />
             <FormPick control={control} name="moqUnit" label={t(`${p}.moqUnit`)} options={(['pcs', 'ea'] as const).map((u) => ({ value: u, label: t(`adminPages.sourcing.units.${u}`) }))} />
           </div>
           <FieldError error={errors.unitPrice?.message} />
+          <FieldError error={errors.moq?.message} />
         </div>
       </div>
       <div className={row}>
-        <span className={label}>{t(`${p}.fields.lead`)}</span>
-        <UnitInput className="w-32" after={t(`${p}.daysUnit`)} inputMode="numeric" {...register('avgLeadDays', { onChange: (e) => setValue('avgLeadDays', e.target.value.replace(/\D/g, '')) })} aria-label={t(`${p}.fields.lead`)} />
+        <span className={label}>{t(`${p}.fields.lead`)}{star}</span>
+        <div className="space-y-1.5">
+          <UnitInput className="w-32" after={t(`${p}.daysUnit`)} inputMode="numeric" {...register('avgLeadDays', { onChange: (e) => setValue('avgLeadDays', e.target.value.replace(/\D/g, '')) })} aria-invalid={!!errors.avgLeadDays} aria-label={t(`${p}.fields.lead`)} />
+          <FieldError error={errors.avgLeadDays?.message} />
+        </div>
       </div>
       <div className={row}>
-        <span className={label}>{t(`${p}.fields.quality`)}</span>
+        <span className={label}>{t(`${p}.fields.quality`)}{star}</span>
         <div className="space-y-2">
           <div className="flex gap-2">
             {(['A', 'B', 'C'] as const).map((q) => (
@@ -224,13 +200,14 @@ function Editor({ product, customers, onSaved }: { product?: OemProduct; custome
                 key={q}
                 type="button"
                 aria-pressed={f.quality === q}
-                onClick={() => setValue('quality', f.quality === q ? null : q)}
+                onClick={() => setValue('quality', f.quality === q ? null : q, { shouldValidate: isSubmitted })}
                 className={cn('h-9 rounded-lg border px-3 text-[13px] font-semibold', f.quality === q ? 'border-primary bg-primary-soft text-primary' : 'hover:bg-muted')}
               >
                 {t(`${p}.quality.${q}`)}
               </button>
             ))}
           </div>
+          <FieldError error={errors.quality?.message} />
           <Input className="h-10" maxLength={2000} {...register('qualityMemo')} placeholder={t(`${p}.qualityMemo`)} />
         </div>
       </div>
@@ -306,11 +283,19 @@ export default function OemProducts() {
       (origin === ALL || o.origin === origin) &&
       (!q || [o.name, factoryName(o.factoryId), ...o.history.map((h) => h.orderCode)].some((v) => v?.toLowerCase().includes(q))),
   )
-  const accountIds = [...new Set(rows.map((o) => o.accountId))]
+  // 고객사끼리 모은 뒤 쪽을 나눈다. 묶음의 개수는 그 고객사 전체 개수
+  const groups = [...new Set(rows.map((o) => o.accountId))].map((id) => ({ id, items: rows.filter((o) => o.accountId === id) }))
+  const [page, setPage] = usePage(q, customer, factory, origin)
+  const shown = new Set(groups.flatMap((g) => g.items).slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE))
   const customers = customerRows.map((c) => ({ value: c.id, label: c.name }))
   const dash = <span className="text-subtle-foreground">-</span>
 
   const toggle = async (o: OemProduct, visible: boolean) => {
+    // 저장할 때와 같은 규칙. 빈 칸이 있으면 공개하지 않고 그 상품을 연다
+    if (visible && !oemSchema.safeParse(toForm(o)).success) {
+      setSelected(o.id)
+      return void toast.error(t(`${p}.fillFirst`))
+    }
     if (await setVisible(o.id, visible)) toast.success(t(visible ? `${p}.shown` : `${p}.hidden`))
   }
 
@@ -345,16 +330,16 @@ export default function OemProducts() {
                   </tr>
                 </tbody>
               )}
-              {accountIds.map((id) => {
-                const items = rows.filter((o) => o.accountId === id)
-                return (
+              {groups.map(({ id, items }) => {
+                const visible = items.filter((o) => shown.has(o))
+                return visible.length > 0 && (
                   <tbody key={id}>
                     <tr className="border-b bg-muted/30">
                       <td colSpan={9} className="px-3 py-2 text-[13px] font-bold">
                         {nameOf.get(id) ?? '-'} <span className="text-xs font-normal text-muted-foreground">{t(`${p}.groupCount`, { count: items.length })}</span>
                       </td>
                     </tr>
-                    {items.map((o) => (
+                    {visible.map((o) => (
                       <tr
                         key={o.id}
                         onClick={() => setSelected(o.id)}
@@ -392,6 +377,7 @@ export default function OemProducts() {
               })}
             </table>
           </div>
+          <Pager page={page} total={rows.length} pageSize={PAGE_SIZE} onChange={setPage} className="mt-3" />
         </Panel>
         {(editing || selected === 'new') && (
           // 사진 추가로는 입력 중인 폼을 지우지 않는다. 목록에서 공개를 바꾸면 폼을 새로 그려 옛 공개값으로 덮어쓰지 않게 한다

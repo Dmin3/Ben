@@ -7,12 +7,12 @@ import { useSourcingItems } from '../sourcing/data'
 /** 내 상품 상단 탭: 제작상품(OEM) / 사입상품 */
 export function ProductTabs() {
   const { t } = useTranslation()
-  const { data: items = [] } = useSourcingItems()
+  const { data: sourcing } = useSourcingItems({ pageSize: 1 })
   const { data: products = [] } = useOemProducts()
   const oem = useLocation().pathname === '/products'
   const tabs = [
     { to: '/products', label: t('nav.oem'), count: products.length, hint: t('products.tabHint.oem') },
-    { to: '/products/sourcing', label: t('products.tabs.sourcing'), count: items.length, hint: t('products.tabHint.sourcing') },
+    { to: '/products/sourcing', label: t('products.tabs.sourcing'), count: sourcing?.total ?? 0, hint: t('products.tabHint.sourcing') },
   ]
   return (
     <div className="flex flex-wrap items-end justify-between gap-2 border-b">

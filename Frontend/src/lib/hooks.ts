@@ -28,6 +28,13 @@ export function useApiDone(prefix: string, queryKey: QueryKey) {
   }
 }
 
+/** 쪽 번호. deps(필터·검색어)가 바뀌면 1쪽으로 돌아간다 */
+export function usePage(...deps: unknown[]) {
+  const key = JSON.stringify(deps)
+  const [state, setState] = useState({ key, page: 1 })
+  return [state.key === key ? state.page : 1, (page: number) => setState({ key, page })] as const
+}
+
 /** 입력을 멈추고 ms 뒤의 값 (검색어를 서버로 보낼 때) */
 export function useDebounced<T>(value: T, ms = 300) {
   const [debounced, setDebounced] = useState(value)

@@ -1,7 +1,7 @@
 import { ChevronDown, CreditCard, Factory, FileText, House, JapaneseYen, Package, Settings, Users, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NavLink, useLocation } from 'react-router'
+import { NavLink, useLocation, useNavigate } from 'react-router'
 import type { Messages } from '@/i18n/locales/ko'
 import { cn } from '@/lib/utils'
 import { useAdminDashboard } from './dashboard'
@@ -22,7 +22,7 @@ type Leaf = {
 }
 type Group = { key: NavKey; icon: LucideIcon; to?: string; tone?: Tone; children?: Leaf[] }
 
-// 메뉴 구성은 최종 시안 "관리자 사이드바" 기준
+// 메뉴 구성은 최종 시안 "관리자 사이드바" 기준. 큰 항목을 더하면 메뉴 안내 문구(adminPages.tour)도 더한다
 const MENU: Group[] = [
   { key: 'home', icon: House, to: '/admin' },
   {
@@ -72,15 +72,8 @@ const MENU: Group[] = [
       { key: 'shipping', to: '/admin/finance/shipping', tag: 'excel' },
     ],
   },
-  {
-    key: 'settings',
-    icon: Settings,
-    children: [
-      { key: 'notices', to: '/admin/settings/notices' },
-      { key: 'roles', to: '/admin/settings/roles' },
-      { key: 'activity', to: '/admin/settings/activity' },
-    ],
-  },
+  // 하위 메뉴는 설정 화면 안에 있다
+  { key: 'settings', icon: Settings, to: '/admin/settings' },
 ]
 
 const TONE = { danger: 'bg-destructive', warning: 'bg-warning' } as const
@@ -105,10 +98,11 @@ function Tag({ tag }: { tag: NonNullable<Leaf['tag']> }) {
   return <span className={cn('ml-auto rounded px-1.5 py-0.5 text-[10px] font-semibold', style)}>{t(`admin.tags.${tag}`)}</span>
 }
 
-/** 관리자 메뉴. 하위 메뉴가 있는 항목은 눌러서 펼치고 접는다. onNavigate: 모바일 메뉴 창 닫기 */
+/** 관리자 메뉴. 하위 메뉴가 있는 항목을 누르면 첫 화면으로 가고, 이미 그 안에 있으면 접고 편다. 표시는 늘 한 곳만. onNavigate: 모바일 메뉴 창 닫기 */
 export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useTranslation()
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const [closed, setClosed] = useState<string[]>([])
   const isSuper = useAdminUser().role === 'SUPER'
   // 승인 대기 수는 예치금 요약에서 (승인·반려하면 다시 읽어 바로 줄어든다)
@@ -126,8 +120,9 @@ export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
           return (
             <NavLink
               key={g.key}
+              data-tour={g.key}
               to={g.to!}
-              end
+              end={g.key === 'home'}
               onClick={onNavigate}
               className={({ isActive }) =>
                 cn(
@@ -146,16 +141,22 @@ export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
         const total = items.reduce((s, c) => s + (countOf(c) ?? 0), 0)
         const open = !closed.includes(g.key)
         const current = items.some((c) => pathname.startsWith(c.to))
+        // 하위 메뉴에 표시가 보이면 제목은 표시하지 않는다. 접혔거나 상세 화면이면 제목에 표시한다
+        const marked = current && !(open && items.some((c) => pathname === c.to))
+        const toggle = () => {
+          if (!current) navigate(items[0].to)
+          setClosed((list) => (open && current ? [...list, g.key] : list.filter((k) => k !== g.key)))
+        }
 
         return (
-          <div key={g.key}>
+          <div key={g.key} data-tour={g.key}>
             <button
               type="button"
               aria-expanded={open}
-              onClick={() => setClosed((list) => (open ? [...list, g.key] : list.filter((k) => k !== g.key)))}
+              onClick={toggle}
               className={cn(
                 'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors hover:bg-muted',
-                current || open ? 'font-semibold text-sidebar-primary' : 'font-medium text-foreground/80',
+                marked ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground' : 'font-medium text-foreground/80',
               )}
             >
               <Icon className="size-[18px]" />

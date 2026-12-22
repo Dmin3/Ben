@@ -1,7 +1,7 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { OrderKind, OrderStep } from '@/components/order/steps'
 import type { PurchaseOrder, PurchaseOrderItem } from '@/pages/customer/sourcing/data'
-import { getJson, must, postJson, qs, type ApiResult } from './api'
+import { getAll, getJson, must, postJson, qs, type ApiResult } from './api'
 import { kstDate } from './format'
 import { useApiDone } from './hooks'
 
@@ -65,17 +65,29 @@ export type OrderFile = { id: string; name: string; type: string }
 export type OrderDetail = ApiOrder & { history: OrderEvent[]; files: OrderFile[]; purchase: (PurchaseOrder & { items: PurchaseOrderItem[] }) | null }
 
 type Page<T> = { items: T[]; total: number; page: number; pageSize: number }
-export type OrderQuery = { kind?: OrderKind; status?: WorkflowStatus; q?: string; page?: number; pageSize?: number }
+export type OrderQuery = { kind?: OrderKind; status?: WorkflowStatus; stage?: OrderStep; accountId?: string; managerId?: string; q?: string }
+export const ORDER_PAGE_SIZE = 20
 
 export const ORDERS_KEY = ['orders'] as const
 const base = (admin: boolean) => (admin ? '/api/admin/orders' : '/api/orders')
 
-export function useOrders(query: OrderQuery, admin = false) {
+/** 한 쪽씩 (서버가 거르는 조건만 쓰는 목록) */
+export function useOrders(query: OrderQuery & { page: number }, admin = false) {
   return useQuery({
     queryKey: [...ORDERS_KEY, admin ? 'admin' : 'customer', 'list', query],
-    queryFn: () => must(getJson<Page<ApiOrder>>(`${base(admin)}?${qs({ pageSize: 100, ...query })}`)),
+    queryFn: () => must(getJson<Page<ApiOrder>>(`${base(admin)}?${qs({ pageSize: ORDER_PAGE_SIZE, ...query })}`)),
+    placeholderData: keepPreviousData,
   })
 }
+
+/** 조건에 맞는 오더 전부. 지연·출고 예정처럼 화면이 계산하는 조건으로 거를 때 */
+// ponytail: 진행 중 오더가 수천 건이 되면 느려진다. BE가 이 조건을 받으면 useOrders로 옮긴다
+export const useAllOrders = (query: OrderQuery, admin = false, enabled = true) =>
+  useQuery({
+    queryKey: [...ORDERS_KEY, admin ? 'admin' : 'customer', 'all', query],
+    queryFn: () => getAll<ApiOrder>(`${base(admin)}?${qs({ pageSize: 100, ...query })}`),
+    enabled,
+  }).data ?? []
 
 export function useOrder(id: string | undefined, admin = false) {
   return useQuery({

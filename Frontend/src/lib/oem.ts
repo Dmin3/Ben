@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
-import { getJson, must } from './api'
+import { getAll, getJson, must } from './api'
 import { day, num, yuan } from './format'
 import type { OrderStep } from '@/components/order/steps'
 import { shortCode, type WorkflowStatus } from './orders'
@@ -33,11 +33,11 @@ export type OemProduct = {
 export const OEM_KEY = ['oem'] as const
 const base = (admin: boolean) => `/api/${admin ? 'admin/' : ''}oem/products`
 
-// ponytail: 100개(BE 최대)까지 받아 화면에서 거른다. 넘으면 검색·페이지를 서버로 옮긴다
+// ponytail: 전부 받아 화면에서 거르고 쪽을 나눈다 (공장·오더 번호 검색과 정렬이 BE에 없다). 수천 개가 되면 서버로 옮긴다
 export const useOemProducts = (admin = false) =>
   useQuery({
     queryKey: [...OEM_KEY, admin ? 'admin' : 'mine'],
-    queryFn: async () => (await must(getJson<{ items: OemProduct[] }>(`${base(admin)}?pageSize=100`))).items,
+    queryFn: () => getAll<OemProduct>(`${base(admin)}?pageSize=100`),
   })
 
 export const useOemProduct = (id: string | undefined) =>

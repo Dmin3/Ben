@@ -1,5 +1,5 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { getJson, must, patchJson } from '@/lib/api'
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
+import { getJson, must, patchJson, qs } from '@/lib/api'
 import type { FactoryGrade } from '@/components/factory/grade-badge'
 
 // 고객 공장 API (BE src/lib/factories). 우리 고객사와 거래 중인 공장만 내려온다
@@ -41,11 +41,13 @@ type ApiDetail = {
 
 const KEY = ['factories']
 
-// ponytail: 한 번에 50개(BE 최대)까지 받아 화면에서 검색한다. 거래 공장이 50곳을 넘으면 서버 검색·페이지로 바꾼다
-export const useFactories = () =>
+export const PAGE_SIZE = 20
+/** 거래 공장 한 쪽 (이름·품목·지역·태그 검색) */
+export const useFactories = (q = '', page = 1) =>
   useQuery({
-    queryKey: [...KEY, 'list'],
-    queryFn: async () => (await must(getJson<{ items: FactoryRow[] }>('/api/factories?size=50'))).items,
+    queryKey: [...KEY, 'list', q, page],
+    queryFn: () => must(getJson<{ items: FactoryRow[]; pagination: { total: number } }>(`/api/factories?${qs({ q, page, size: PAGE_SIZE })}`)),
+    placeholderData: keepPreviousData,
   })
 
 export const useFactory = (id: string | undefined) =>

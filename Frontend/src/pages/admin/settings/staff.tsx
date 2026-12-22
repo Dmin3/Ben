@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Field, FieldError } from '@/components/form/field'
+import { Pager } from '@/components/pager'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -14,7 +15,7 @@ import { useAdminUser } from '../me'
 import { reasonSchema, staffSchema, type ReasonForm, type StaffForm } from '../schema'
 import { td, th } from '../styles'
 import { DarkBadge, FormPick, Initial, Panel, Pick, Switch } from '../ui'
-import { useSettingsActions, useStaff, type Staff, type StaffRole } from './data'
+import { PAGE_SIZE, useSettingsActions, useStaff, type Staff, type StaffRole } from './data'
 
 const p = 'adminPages.settings.roles'
 const ROLES: StaffRole[] = ['SUPER_ADMIN', 'BEN_ADMIN']
@@ -107,12 +108,13 @@ function EditDialog({ target, onClose }: { target: (Staff & { next: { systemRole
   )
 }
 
-/** 운영자 계정·권한. 계정 관리는 수퍼관리자만, 권한표는 모두 본다 */
+/** 운영자 계정·권한. 계정 관리는 최고관리자만, 권한표는 모두 본다 */
 export function Roles() {
   const { t } = useTranslation()
   const me = useAdminUser()
   const isSuper = me.role === 'SUPER'
   const { data: staff = [], isPending } = useStaff(isSuper)
+  const [page, setPage] = useState(1)
   const [creating, setCreating] = useState(false)
   const [target, setTarget] = useState<(Staff & { next: { systemRole?: StaffRole; active?: boolean } }) | null>(null)
 
@@ -136,7 +138,7 @@ export function Roles() {
                     <td colSpan={4} className="py-10 text-center text-sm text-muted-foreground">{t(isPending ? 'adminPages.deposit.loading' : 'adminPages.none')}</td>
                   </tr>
                 )}
-                {staff.map((a) => {
+                {staff.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map((a) => {
                   const active = a.status === 'ACTIVE'
                   return (
                     <tr key={a.id} className={cn('border-b border-divider', !active && 'opacity-60')}>
@@ -168,6 +170,7 @@ export function Roles() {
               </tbody>
             </table>
           </div>
+          <Pager page={page} total={staff.length} pageSize={PAGE_SIZE} onChange={setPage} className="mt-3" />
           <p className="mt-3 text-xs text-muted-foreground">{t(`${p}.selfHint`)}</p>
         </Panel>
       )}

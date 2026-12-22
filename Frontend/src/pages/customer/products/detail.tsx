@@ -1,8 +1,8 @@
 import { ArrowLeft, RefreshCw } from 'lucide-react'
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import { OrderStatusBadge } from '@/components/order/order-status-badge'
+import { PhotoGallery } from '@/components/photo-gallery'
 import { Button } from '@/components/ui/button'
 import { categoryLabel } from '@/lib/categories'
 import { day } from '@/lib/format'
@@ -30,7 +30,6 @@ export default function ProductDetail() {
   const navigate = useNavigate()
   const reorder = useReorder()
   const { data: p, isPending } = useOemProduct(useParams().id)
-  const [photo, setPhoto] = useState(0)
 
   if (!p) {
     return (
@@ -49,7 +48,6 @@ export default function ProductDetail() {
     { label: t('products.avgLead'), value: s.avgLead },
     { label: t('products.runs'), value: s.runs },
   ]
-  const shown = p.images[photo] ?? p.images[0]
 
   return (
     <div className="space-y-5">
@@ -57,26 +55,8 @@ export default function ProductDetail() {
       <BackLink />
 
       <section className={cn(box, 'flex flex-col gap-5 p-5 sm:flex-row lg:p-6')}>
-        <div className="shrink-0 space-y-2 sm:w-56">
-          <div className="flex aspect-[4/3] items-center justify-center overflow-hidden rounded-xl bg-muted text-xs text-subtle-foreground">
-            {shown ? <img src={photoUrl(p.id, shown.id)} alt={shown.name} className="size-full object-cover" /> : t('products.photo')}
-          </div>
-          {p.images.length > 1 && (
-            <div className="flex flex-wrap gap-1.5">
-              {p.images.map((img, i) => (
-                <button
-                  key={img.id}
-                  type="button"
-                  aria-label={img.name}
-                  aria-pressed={img === shown}
-                  onClick={() => setPhoto(i)}
-                  className={cn('size-11 overflow-hidden rounded-lg ring-1 ring-border', img === shown && 'ring-2 ring-primary')}
-                >
-                  <img src={photoUrl(p.id, img.id)} alt="" className="size-full object-cover" />
-                </button>
-              ))}
-            </div>
-          )}
+        <div className="shrink-0 sm:w-56">
+          <PhotoGallery className="aspect-[4/3]" photos={p.images.map((x) => ({ src: photoUrl(p.id, x.id), name: x.name }))} />
         </div>
         <div className="min-w-0 flex-1 space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
