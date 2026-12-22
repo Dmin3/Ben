@@ -13,9 +13,6 @@ import { InfoRow } from './info-parts'
 const URL = '/api/my-info/company/certificate'
 const TYPES = 'application/pdf,image/jpeg,image/png,image/webp'
 
-// ponytail: 업로드 API가 아직 없어 개발 서버에서만 버튼을 보여 준다. BE에 API가 생기면 이 상수를 지운다
-const UPLOAD_READY = import.meta.env.DEV
-
 /** 사업자등록증: 회사당 1개, 다시 올리면 교체. 직원 계정은 등록 여부만 본다. PDF에서 읽은 값은 onRead로 넘긴다 */
 export function CertificateRow({
   certificate,
@@ -34,8 +31,9 @@ export function CertificateRow({
     const body = new FormData()
     body.append('file', file)
     setBusy(true)
-    if (await save(putJson(URL, body))) toast.success(t('myInfo.company.certificateSaved'))
-    if (file.type === 'application/pdf') {
+    const ok = await save(putJson(URL, body))
+    if (ok) toast.success(t('myInfo.company.certificateSaved'))
+    if (ok && file.type === 'application/pdf') {
       const fields = await readCertificate(file)
       if (Object.keys(fields).length) onRead(fields)
       else toast.info(t('myInfo.company.certificateUnread'))
@@ -53,7 +51,7 @@ export function CertificateRow({
       ) : (
         t(certificate ? 'myInfo.company.certificateDone' : 'myInfo.company.certificateNone')
       )}
-      {canEdit && UPLOAD_READY && (
+      {canEdit && (
         <div className="mt-2">
           <FilePicker
             accept={TYPES}

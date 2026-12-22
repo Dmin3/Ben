@@ -26,29 +26,22 @@ export type Transaction = {
 }
 export type TxFilter = { type: 'all' | 'in' | 'out'; period: '3m' | '6m' | '1y' | 'all' }
 
+/** 고객이 TT로 보낼 BEN 수취 계좌. holder는 수취인, address는 은행 주소 */
+export type RemittanceAccount = { id: string; holder: string; holderAddress: string | null; bank: string; address: string; swift: string; account: string }
+
 type ApiOverview = {
   summary: { balance: string; totalCharged: string; totalUsed: string; asOf: string | null; next: { label: string; date: string; amount: string } | null }
   invoices: { id: string; fileName: string; createdAt: string }[]
+  remittanceAccounts: RemittanceAccount[]
 }
 type ApiTx = Omit<Transaction, 'amount' | 'balance'> & { amount: string; balance: string }
-
-/** 고객이 TT로 보낼 BEN 수취 계좌 (화면에 이 순서로 보인다) */
-// ponytail: BE remittance_accounts에 회사 주소 칸이 없어 화면에 고정해 둔다. BE가 칸을 만들고 계좌를 등록하면 API 값으로 바꾼다
-export const REMITTANCE = {
-  holder: 'Linyi Hanmao International Trade Co., Ltd',
-  holderAddress: 'Room 505-2, Administrative Service Center, No.1 Renmin Road, Pingshang Town, Lingang Economic Development Zone, Linyi City, Shandong Province',
-  bank: 'China Construction Bank, Linyi Branch',
-  address: 'No.58-1, Yinqueshan Road, Linyi City, Shandong, China',
-  swift: 'PCBCCNBJSDL',
-  account: '37050182630100002700',
-}
 
 export const TX_PAGE_SIZE = 10
 
 /** PostgreSQL 시각 문자열(2026-12-05 23:01:02.12+00)을 Date가 읽는 ISO로 */
 const iso = (v: string) => v.replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00')
 
-/** 잔액·다음 차감 예정·인보이스 */
+/** 잔액·다음 차감 예정·인보이스·송금 계좌 */
 export const useDepositOverview = () =>
   useQuery({
     queryKey: ['deposit', 'overview'],
@@ -62,15 +55,15 @@ export const useDepositOverview = () =>
         asOf: s.asOf && iso(s.asOf),
         next: s.next && { ...s.next, amount: Number(s.next.amount) },
       }
-      return { summary, invoice: d.invoices[0] ?? null }
+      return { summary, invoice: d.invoices[0] ?? null, accounts: d.remittanceAccounts }
     },
   })
 
-// ponytail: 알림은 최근 20건까지. 더 오래된 알림을 볼 일이 생기면 페이지를 붙인다
-export const useDepositAlerts = () =>
+export const useDepositAlerts = (page: number, pageSize: number) =>
   useQuery({
-    queryKey: ['deposit', 'alerts'],
-    queryFn: async () => (await must(getJson<{ items: DepositAlert[] }>('/api/deposit/alerts?pageSize=20'))).items,
+    queryKey: ['deposit', 'alerts', page, pageSize],
+    queryFn: () => must(getJson<{ items: DepositAlert[]; total: number }>(`/api/deposit/alerts?page=${page}&pageSize=${pageSize}`)),
+    placeholderData: keepPreviousData,
   })
 
 const params = (f: TxFilter) => new URLSearchParams({ type: f.type, period: f.period })

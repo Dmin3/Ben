@@ -1,6 +1,6 @@
 import { keepPreviousData, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
-import { deleteJson, getAll, getJson, must, putJson, qs, type ApiResult } from '@/lib/api'
+import { deleteJson, getJson, must, putJson, qs, type ApiResult } from '@/lib/api'
 import { useErrorToast } from '@/lib/hooks'
 
 // 사입 API (BE docs/purchase-api.md). 금액은 CNY 소수 둘째 자리 문자열로 오간다
@@ -21,8 +21,8 @@ export type PurchaseSource = 'market' | '1688' | 'taobao'
 export type OptionGroup = { name: string; values: string[] }
 type ApiProduct = {
   id: string
-  /** null: 모든 화주에 공개 */
-  accountId: string | null
+  /** 공개 고객사. 관리자 응답에만 온다 */
+  accountIds?: string[]
   category: string | null
   productName: string | null
   source: PurchaseSource
@@ -69,7 +69,8 @@ export type SourcingItem = {
   photos: { id: string; url: string }[]
   active: boolean
   soldOut: boolean
-  accountId: string | null
+  /** 공개 고객사 (관리자용). 비면 전체 공개 */
+  accountIds: string[]
   category?: string
   name?: string
   source: PurchaseSource
@@ -103,7 +104,7 @@ function toItem(p: ApiProduct): SourcingItem {
     photos: p.images,
     active: p.active,
     soldOut: p.soldOut,
-    accountId: p.accountId,
+    accountIds: p.accountIds ?? [],
     category: p.category ?? undefined,
     name: p.productName ?? undefined,
     source: p.source,
@@ -126,11 +127,12 @@ export const optionText = (options: Record<string, string> = {}) => Object.value
 export const ITEMS_KEY = ['sourcing', 'items']
 export const CART_KEY = ['sourcing', 'cart']
 
-type ItemQuery = { q?: string; market?: string; page?: number; pageSize: number }
+export type ItemSort = 'recent' | 'priceLow' | 'priceHigh'
+type ItemQuery = { q?: string; market?: string; sort?: ItemSort; newOnly?: 'true'; page?: number; pageSize: number }
 const productsUrl = (admin: boolean) => `/api/${admin ? 'admin/' : ''}purchase/products`
 
-/** 사입 상품 한 쪽, 최신순. admin이면 판매 중지 상품까지 (운영자 API) */
-export const useSourcingItems = (query: ItemQuery, admin = false, enabled = true) =>
+/** 사입 상품 한 쪽. newOnly는 최근 7일. admin이면 판매 중지 상품까지 (운영자 API) */
+export const useSourcingItems = (query: ItemQuery, admin = false) =>
   useQuery({
     queryKey: [...ITEMS_KEY, admin ? 'admin' : 'customer', query],
     queryFn: async () => {
@@ -138,16 +140,6 @@ export const useSourcingItems = (query: ItemQuery, admin = false, enabled = true
       return { items: data.items.map(toItem), total: data.total }
     },
     placeholderData: keepPreviousData,
-    enabled,
-  })
-
-/** 조건에 맞는 상품 전부. ponytail: 가격순·신상은 BE에 조건이 없어 전부 받아 화면이 정한다. BE가 받으면 useSourcingItems로 옮긴다 */
-export const useAllSourcingItems = (query: Pick<ItemQuery, 'q' | 'market'>, enabled: boolean) =>
-  useQuery({
-    queryKey: [...ITEMS_KEY, 'all', query],
-    queryFn: async () => (await getAll<ApiProduct>(`${productsUrl(false)}?${qs({ ...query, pageSize: 100 })}`)).map(toItem),
-    placeholderData: keepPreviousData,
-    enabled,
   })
 
 /** 장바구니에 담긴 상품들. 판매 중지된 상품(404)은 빠진다 */

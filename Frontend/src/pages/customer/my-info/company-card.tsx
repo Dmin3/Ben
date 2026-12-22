@@ -9,6 +9,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { patchJson } from '@/lib/api'
 import type { CertificateFields } from '@/lib/business-certificate'
+import { formatBusinessNo, formatOnInput } from '@/lib/format'
 import { CertificateRow } from './certificate-row'
 import { useSaveMyInfo, type MyInfo } from './data'
 import { DialogForm, EditButton, InfoRow } from './info-parts'
@@ -31,6 +32,7 @@ export function CompanyCard({ company, canEdit }: { company: Company; canEdit: b
         ceoName: v.ceo || null,
         businessType: v.businessType || null,
         address: v.address || null,
+        businessNo: v.businessNo || undefined,
       }),
     )
     if (!ok) return
@@ -87,6 +89,8 @@ export function CompanyCard({ company, canEdit }: { company: Company; canEdit: b
 
 function CompanyEditForm({ value, read, onSave }: { value: Company; read?: CertificateFields; onSave: (v: CompanyForm) => Promise<void> }) {
   const { t } = useTranslation()
+  // 예전에 가입한 회사는 전체 번호가 없어 가려져서 온다 (***-**-*1234). 한 번 다시 입력받는다
+  const missingNo = !value.businessNo || value.businessNo.includes('*')
   const {
     register,
     handleSubmit,
@@ -99,6 +103,7 @@ function CompanyEditForm({ value, read, onSave }: { value: Company; read?: Certi
       ceo: value.ceoName ?? '',
       businessType: value.businessType ?? '',
       address: value.address ?? '',
+      businessNo: '',
       ...read,
     },
   })
@@ -112,10 +117,14 @@ function CompanyEditForm({ value, read, onSave }: { value: Company; read?: Certi
         <Input id="c-nameEn" {...register('nameEn')} />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label={t('myInfo.company.businessNo')} htmlFor="c-businessNo">
-          <Input id="c-businessNo" value={value.businessNo ?? '-'} disabled readOnly aria-describedby="c-businessNo-note" />
+        <Field label={t('myInfo.company.businessNo')} htmlFor="c-businessNo" error={errors.businessNo?.message}>
+          {missingNo ? (
+            <Input id="c-businessNo" inputMode="numeric" {...register('businessNo')} onInput={formatOnInput(formatBusinessNo)} placeholder={value.businessNo ?? '000-00-00000'} aria-invalid={!!errors.businessNo} aria-describedby="c-businessNo-note" />
+          ) : (
+            <Input id="c-businessNo" value={value.businessNo!} disabled readOnly aria-describedby="c-businessNo-note" />
+          )}
           <p id="c-businessNo-note" className="mt-1.5 text-xs text-muted-foreground">
-            {t('myInfo.company.businessNoLocked')}
+            {t(!missingNo ? 'myInfo.company.businessNoLocked' : value.businessNo ? 'myInfo.company.businessNoAgain' : 'myInfo.company.businessNoNew')}
           </p>
         </Field>
         <Field label={t('myInfo.company.ceo')} htmlFor="c-ceo" error={errors.ceo?.message}>

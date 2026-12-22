@@ -40,11 +40,21 @@ export const newOrderSchema = z.object({
   // 4. 진행 범위
   process: z.enum(PROCESS_TYPES, { error: 'validation.process' }),
   inspection: z.string().max(2000, 'validation.max2000'),
-  factory: z.string(),
+  /** 공장 이름. 'ben'이면 BEN에 맡기기 */
+  factory: z.string().trim().max(160, 'validation.max160'),
 
   // 5. 배송 · 통관
   shipping: z.enum(SHIPPING_METHODS, { error: 'validation.shipping' }),
-  destination: z.string().min(1, 'validation.destination'),
+  /** 관리자도 읽을 수 있게 배송지 id가 아니라 "이름 · 주소" */
+  destination: z.string().trim().min(1, 'validation.destination'),
 })
 
 export type NewOrderForm = z.infer<typeof newOrderSchema>
+
+/** 오더 수정: 처음 값과 달라진 칸 (newOrderSchema.pick에 넣는다) */
+export const changedOnly = (values: Partial<NewOrderForm>, initial: object) =>
+  Object.fromEntries(
+    Object.entries(values)
+      .filter(([k, v]) => JSON.stringify(v) !== JSON.stringify((initial as Record<string, unknown>)[k]))
+      .map(([k]) => [k, true]),
+  ) as { [K in keyof NewOrderForm]?: true }

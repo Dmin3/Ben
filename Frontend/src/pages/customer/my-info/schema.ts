@@ -10,7 +10,7 @@ const phone = z
   .overwrite(formatPhone)
   .regex(/^0\d{1,2}-\d{3,4}-\d{4}$/, 'validation.phone')
 
-// 사업자등록번호·사업자등록증은 BE가 내 정보에서 수정하지 않는다. 비워 두면 null로 보낸다
+// 비워 두면 null로 보낸다
 const optional = z.string().trim().max(500)
 export const companySchema = z.object({
   name: required,
@@ -18,6 +18,8 @@ export const companySchema = z.object({
   ceo: optional,
   businessType: optional,
   address: optional,
+  // 전체 번호가 저장돼 있지 않은 예전 회사만 입력한다. 비우면 보내지 않는다
+  businessNo: z.string().trim().regex(/^(\d{3}-?\d{2}-?\d{5})?$/, 'validation.businessNo'),
 })
 export type CompanyForm = z.infer<typeof companySchema>
 

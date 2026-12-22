@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { getAll, getJson, must, patchJson, putJson, type ApiResult } from '@/lib/api'
+import { getAll, getJson, must, patchJson, putJson, qs, type ApiResult } from '@/lib/api'
 import { useApiDone } from '@/lib/hooks'
 
 // 관리자 고객사 관리 API (BE docs/admin-customers-api.md). 금액은 소수 정밀도를 지킨 문자열로 온다
@@ -24,8 +24,8 @@ export type CustomerRow = {
 }
 
 export type CustomerDetail = CustomerRow & {
-  // certificate: BE 요청 중. BE가 이 칸을 주기 시작하면 상세에 사업자등록증 줄이 나타난다
-  company: { nameEn: string | null; ceoName: string | null; businessType: string | null; address: string | null; businessNumberLast4: string | null; certificate?: { name: string } | null }
+  // businessNo: 전체 번호. 원본이 없는 예전 회사는 가려진 번호.
+  company: { nameEn: string | null; ceoName: string | null; businessType: string | null; address: string | null; businessNo: string | null; certificate: { name: string } | null }
   contact: { name: string; title: string; phone: string; email: string } | null
   addresses: { id: string; name: string; address: string; recipient: string; phone: string; isDefault: boolean }[]
   members: { id: string; userId: string; name: string; email: string; type: 'MAIN' | 'SUB'; role: string; status: string; authMethod: string }[]
@@ -46,10 +46,11 @@ export type CustomerDetail = CustomerRow & {
 export const PAGE_SIZE = 20
 const KEY = ['admin', 'customers']
 
-export const useCustomers = (q: string, status: 'ALL' | CustomerStatus, page: number) =>
+/** SHORTAGE: 예치금 잔액이 0보다 작은 고객사 */
+export const useCustomers = (q: string, status: 'ALL' | CustomerStatus | 'SHORTAGE', page: number, pageSize = PAGE_SIZE) =>
   useQuery({
-    queryKey: [...KEY, 'list', q, status, page],
-    queryFn: () => must(getJson<Page<CustomerRow>>(`/api/admin/customers?${new URLSearchParams({ q, status, page: String(page), pageSize: String(PAGE_SIZE) })}`)),
+    queryKey: [...KEY, 'list', q, status, page, pageSize],
+    queryFn: () => must(getJson<Page<CustomerRow>>(`/api/admin/customers?${qs({ q, page, pageSize, ...(status === 'SHORTAGE' ? { negativeBalance: 'true' } : { status }) })}`)),
     placeholderData: keepPreviousData,
   })
 
@@ -61,7 +62,7 @@ export const useCustomer = (id: string | undefined) =>
     retry: (count, error) => ![400, 404].includes((error as Error & { status?: number }).status ?? 0) && count < 2,
   })
 
-/** 고객사 전부 (선택지·이름표·예치금 부족). ponytail: 고르기 불편할 만큼 많아지면 검색형 선택으로 바꾼다 */
+/** 고객사 전부 (선택지·이름표). ponytail: 고르기 불편할 만큼 많아지면 검색형 선택으로 바꾼다 */
 export const useCustomerList = () =>
   useQuery({
     queryKey: [...KEY, 'names'],

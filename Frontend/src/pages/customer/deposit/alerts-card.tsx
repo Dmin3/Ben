@@ -1,26 +1,29 @@
 import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Pager } from '@/components/pager'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { day } from '@/lib/format'
-import type { DepositAlert } from './data'
+import { useDepositAlerts, type DepositAlert } from './data'
 
 const VISIBLE = 3
+const PAGE_SIZE = 10
 const TYPE_BADGE = { correction: 'neutral', topup: 'warning', confirmed: 'success' } as const
 
 /** BEN이 보낸 예치금 안내. ponytail: BE에 읽음 저장이 없어 읽지 않음 표시는 뺐다 */
 export function AlertsCard({
-  alerts,
   onLink,
 }: {
-  alerts: DepositAlert[]
   onLink: (link: NonNullable<DepositAlert['link']>) => void
 }) {
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(false)
-  const rows = expanded ? alerts : alerts.slice(0, VISIBLE)
+  const [page, setPage] = useState(1)
+  const { data } = useDepositAlerts(expanded ? page : 1, expanded ? PAGE_SIZE : VISIBLE)
+  const rows = data?.items ?? []
+  const total = data?.total ?? 0
 
   return (
     <Card>
@@ -29,7 +32,7 @@ export function AlertsCard({
         <span className="text-xs text-muted-foreground">{t('deposit.alertsDescription')}</span>
       </CardHeader>
       <CardContent className="space-y-2.5">
-        {alerts.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{t('deposit.noAlerts')}</p>}
+        {data && total === 0 && <p className="py-6 text-center text-sm text-muted-foreground">{t('deposit.noAlerts')}</p>}
         <ul className="space-y-2.5">
           {rows.map((a) => (
             <li key={a.id} className="space-y-2 rounded-xl border p-4">
@@ -51,7 +54,8 @@ export function AlertsCard({
             </li>
           ))}
         </ul>
-        {alerts.length > VISIBLE && (
+        {expanded && <Pager page={page} total={total} pageSize={PAGE_SIZE} onChange={setPage} />}
+        {total > VISIBLE && (
           <Button variant="outline" className="h-10 w-full text-muted-foreground" onClick={() => setExpanded((v) => !v)}>
             {expanded ? t('deposit.fewerAlerts') : t('deposit.allAlerts')}
           </Button>

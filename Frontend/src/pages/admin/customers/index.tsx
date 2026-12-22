@@ -11,7 +11,7 @@ import { useDebounced } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
 import { panel, td, th } from '../styles'
 import { PageHead } from '../ui'
-import { PAGE_SIZE, useCustomerList, useCustomers } from './data'
+import { PAGE_SIZE, useCustomers } from './data'
 
 const STATUSES = ['ALL', 'ACTIVE', 'SUSPENDED', 'SHORTAGE'] as const
 
@@ -26,20 +26,16 @@ export default function AdminCustomers() {
   const [page, setPage] = useState(1)
   // 글자마다 요청하지 않게 입력이 멈추면 검색
   const q = useDebounced(query.trim())
-  const shortage = status === 'SHORTAGE'
-  const { data, isPending, isError } = useCustomers(q, shortage ? 'ALL' : status, page)
-  // ponytail: BE 목록에 잔액 조건이 없어 예치금 부족은 고객사 전부 받아 화면이 거른다. BE가 조건을 받으면 서버로 옮긴다
-  const short = useCustomerList().filter(
-    (c) => Number(c.balance) < 0 && [c.name, c.code, c.customerNo, c.owner.name, c.owner.email].some((v) => v?.toLowerCase().includes(q.toLowerCase())),
-  )
-  const rows = shortage ? short.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) : (data?.items ?? [])
+  const { data, isPending, isError } = useCustomers(q, status, page)
+  const short = useCustomers(q, 'SHORTAGE', 1, 1).data?.total
+  const rows = data?.items ?? []
   const cols = ['customer', 'owner', 'manager', 'balance', 'members', 'status', 'joined'] as const
 
   return (
     <div>
       <PageHead title={t(`${p}.title`)} desc={t(`${p}.desc`)} />
       <FilterChips
-        options={STATUSES.map((v) => ({ value: v, label: t(`${p}.tabs.${v}`), count: v === 'SHORTAGE' ? short.length : v === status ? data?.total : undefined }))}
+        options={STATUSES.map((v) => ({ value: v, label: t(`${p}.tabs.${v}`), count: v === 'SHORTAGE' ? short : v === status ? data?.total : undefined }))}
         value={status}
         onChange={(v) => { setParams(v === 'ALL' ? {} : { status: v }, { replace: true }); setPage(1) }}
         className="mb-4"
@@ -95,7 +91,7 @@ export default function AdminCustomers() {
             </tbody>
           </table>
         </div>
-        <Pager page={page} total={shortage ? short.length : (data?.total ?? 0)} pageSize={PAGE_SIZE} onChange={setPage} className="p-3" />
+        <Pager page={page} total={data?.total ?? 0} pageSize={PAGE_SIZE} onChange={setPage} className="p-3" />
       </section>
     </div>
   )

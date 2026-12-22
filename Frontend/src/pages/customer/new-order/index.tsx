@@ -8,8 +8,6 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useOrderActions } from '@/lib/orders'
 import { uuid } from '@/lib/utils'
-import { useFactoryOptions } from '../factories/data'
-import { useMyInfo } from '../my-info/data'
 import type { ReorderState } from '../products/reorder'
 import { BasicInfoSection } from './basic-info-section'
 import { NextSteps, OrderSummary } from './order-summary'
@@ -65,15 +63,12 @@ function OrderForm({ kind }: { kind: Kind }) {
   const [defaultValues] = useState(() => (reorder ? fromReorder(reorder) : loadDraft(kind)))
   const form = useForm<NewOrderForm>({ resolver: zodResolver(newOrderSchema), defaultValues })
   const actions = useOrderActions()
-  const { data: factories } = useFactoryOptions()
-  const { data: info } = useMyInfo()
   // 같은 요청을 다시 보내도(더블클릭·재시도) BE가 한 건으로 처리하도록 화면마다 한 번 만든다
   const [requestKey] = useState(uuid)
   const [busy, setBusy] = useState(false)
 
   const onValid = async (values: NewOrderForm) => {
-    const { files, factory, inspection, memo, internalCode, destination, ...rest } = values
-    const dest = info?.addresses.find((a) => a.id === destination)
+    const { files, factory, inspection, memo, internalCode, ...rest } = values
     setBusy(true)
     const order = await actions.create({
       ...rest,
@@ -82,9 +77,7 @@ function OrderForm({ kind }: { kind: Kind }) {
       // 제작상품에서 리오더로 들어와 진행 방식을 그대로 두면 같은 상품 이력에 잇는다
       oemProductId: kind === 'production' && reorder && rest.process === 'reorder' ? reorder.oemProductId : undefined,
       // BE는 공장 이름(문자열)을 받는다. 물류는 이 칸이 발송처가 된다
-      factory: factory === 'ben' ? t('newOrder.factoryBen.name') : (factories?.find((f) => f.value === factory)?.name ?? t('newOrder.factoryBen.name')),
-      // 관리자도 읽을 수 있게 배송지 id 대신 이름·주소를 보낸다
-      destination: dest ? `${dest.name} · ${dest.address}` : destination,
+      factory: factory === 'ben' ? t('newOrder.factoryBen.name') : factory,
       inspection: inspection || undefined,
       memo: memo || undefined,
       internalCode: internalCode || undefined,

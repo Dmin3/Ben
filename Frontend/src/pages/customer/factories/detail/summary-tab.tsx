@@ -36,14 +36,14 @@ function YearlyChart({ data }: { data: Factory['yearly'] }) {
       </CardHeader>
       <CardContent>
         <ChartContainer config={config} className="aspect-auto h-64 w-full">
-          <BarChart data={data} margin={{ top: 24, left: -8, right: -8 }} barGap={6}>
+          <BarChart data={data} margin={{ top: 24, left: -8, right: 0 }} barGap={6}>
             <CartesianGrid vertical={false} />
             <XAxis dataKey="year" tickLine={false} axisLine={false} tickMargin={8} />
             <YAxis yAxisId="deals" width={32} tickLine={false} axisLine={false} domain={[0, maxDeals]} ticks={ticksOf(maxDeals)} />
             <YAxis
               yAxisId="amount"
               orientation="right"
-              width={44}
+              width="auto" // 1,200K처럼 길어져도 잘리지 않게
               tickLine={false}
               axisLine={false}
               domain={[0, maxAmount]}

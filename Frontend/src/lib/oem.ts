@@ -1,11 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
-import { getAll, getJson, must } from './api'
+import { getJson, must, qs } from './api'
 import { day, num, yuan } from './format'
 import type { OrderStep } from '@/components/order/steps'
 import { shortCode, type WorkflowStatus } from './orders'
 
-/** 제작상품(OEM). 고객 응답에는 quality·qualityMemo·factoryId가 없다 */
+/** 제작상품(OEM). 고객 응답에는 quality·qualityMemo가 없고, factoryId는 거래 중인 공장일 때만 온다 */
 export type OemProduct = {
   id: string
   accountId: string
@@ -33,17 +33,21 @@ export type OemProduct = {
 export const OEM_KEY = ['oem'] as const
 const base = (admin: boolean) => `/api/${admin ? 'admin/' : ''}oem/products`
 
-// ponytail: 전부 받아 화면에서 거르고 쪽을 나눈다 (공장·오더 번호 검색과 정렬이 BE에 없다). 수천 개가 되면 서버로 옮긴다
-export const useOemProducts = (admin = false) =>
+export type OemSort = 'recent' | 'runs' | 'priceLow'
+type OemQuery = { accountId?: string; factoryId?: string; origin?: OemProduct['origin']; category?: string; q?: string; sort?: OemSort; page?: number; pageSize: number }
+
+/** 제작상품 한 쪽. sort가 없으면 등록한 순서(최신부터) */
+export const useOemProducts = (query: OemQuery, admin = false) =>
   useQuery({
-    queryKey: [...OEM_KEY, admin ? 'admin' : 'mine'],
-    queryFn: () => getAll<OemProduct>(`${base(admin)}?pageSize=100`),
+    queryKey: [...OEM_KEY, admin ? 'admin' : 'mine', 'list', query],
+    queryFn: () => must(getJson<{ items: OemProduct[]; total: number }>(`${base(admin)}?${qs(query)}`)),
+    placeholderData: keepPreviousData,
   })
 
-export const useOemProduct = (id: string | undefined) =>
+export const useOemProduct = (id: string | null | undefined, admin = false) =>
   useQuery({
-    queryKey: [...OEM_KEY, 'mine', id],
-    queryFn: () => must(getJson<OemProduct>(`${base(false)}/${id}`)),
+    queryKey: [...OEM_KEY, admin ? 'admin' : 'mine', id],
+    queryFn: () => must(getJson<OemProduct>(`${base(admin)}/${id}`)),
     enabled: !!id,
     retry: (count, error) => ![400, 404].includes((error as Error & { status?: number }).status ?? 0) && count < 2,
   })

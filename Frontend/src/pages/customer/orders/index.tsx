@@ -1,19 +1,19 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ArrowLeft, Clock, RefreshCw } from 'lucide-react'
+import { ArrowLeft, Clock, Pencil, RefreshCw } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { FieldError } from '@/components/form/field'
 import { OrderProgress } from '@/components/order/order-progress'
 import { OrderStatusBadge } from '@/components/order/order-status-badge'
 import { KIND_BADGE } from '@/components/order/steps'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { day, num } from '@/lib/format'
-import { useOemProducts } from '@/lib/oem'
-import { badgeOf, isDelayed, shortCode, totalQty, useOrder, useOrderActions, type OrderDetail } from '@/lib/orders'
+import { useOemProduct } from '@/lib/oem'
+import { badgeOf, canEdit, isDelayed, shortCode, totalQty, useOrder, useOrderActions, type OrderDetail } from '@/lib/orders'
 import { cn } from '@/lib/utils'
 import type { ReorderState } from '../products/reorder'
 import { replySchema } from './schema'
@@ -117,7 +117,7 @@ export default function OrderDetailPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { data: order, isPending } = useOrder(useParams().id)
-  const { data: oemProducts = [] } = useOemProducts()
+  const { data: product } = useOemProduct(order?.oemProductId)
   const [params, setParams] = useSearchParams()
 
   const raw = params.get('tab')
@@ -139,7 +139,6 @@ export default function OrderDetailPage() {
   const qty = order.purchase ? order.purchase.items.reduce((s, i) => s + i.quantity, 0) : totalQty(order)
   const source = d.supplier ?? d.factory
   // 공개된 제작상품에 연결된 오더면 그 상품 이력에 잇는다 (숨긴 상품을 보내면 BE가 거절한다)
-  const product = oemProducts.find((x) => x.id === order.oemProductId)
   const reorder = () =>
     navigate('/orders/new/production', {
       state: { reorder: { productName: product?.name ?? order.productName, category: product?.category ?? d.category ?? '', oemProductId: product?.id } satisfies ReorderState },
@@ -172,6 +171,11 @@ export default function OrderDetailPage() {
           </div>
           <div className="text-[13px] text-muted-foreground">{t('tasks.received', { date: day(order.createdAt) })}</div>
         </div>
+        {canEdit(order) && (
+          <Link to={`/orders/${order.id}/edit`} className={cn(buttonVariants({ variant: 'outline' }), 'h-9 sm:self-start')}>
+            <Pencil /> {t('common.edit')}
+          </Link>
+        )}
         {order.kind === 'production' && order.status === 'completed' && (
           <Button className="h-9 sm:self-start" onClick={reorder}>
             <RefreshCw /> {t('products.reorder')}

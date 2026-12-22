@@ -11,11 +11,14 @@ import { NotificationBell } from './notifications'
 import { startAdminTour } from './tour'
 import { useMe } from '@/lib/me'
 
-function Brand() {
+/** 로고를 누르면 관리자 홈으로. onNavigate: 모바일 메뉴 창 닫기 */
+function Brand({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = useTranslation()
   return (
     <div className="space-y-1.5 px-1">
-      <Logo className="h-8" />
+      <Link to="/admin" onClick={onNavigate} className="block w-fit">
+        <Logo className="h-8" />
+      </Link>
       <span className="inline-block rounded bg-foreground px-1.5 py-0.5 text-[11px] font-bold text-background">{t('admin.badge')}</span>
     </div>
   )
@@ -125,7 +128,7 @@ export default function AdminLayout() {
       <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
         <DialogContent className="gap-5 pb-5">
           <DialogTitle className="sr-only">{t('admin.menu')}</DialogTitle>
-          <Brand />
+          <Brand onNavigate={() => setMenuOpen(false)} />
           <div className="flex-1">
             <AdminNav onNavigate={() => setMenuOpen(false)} />
           </div>

@@ -7,9 +7,11 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { OrderStatusBadge } from '@/components/order/order-status-badge'
 import { day, num } from '@/lib/format'
-import { badgeOf, ORDER_PAGE_SIZE, shortCode, totalQty, useAllOrders } from '@/lib/orders'
+import { useOemProducts } from '@/lib/oem'
+import { badgeOf, ORDER_PAGE_SIZE, shortCode, totalQty, useOrders } from '@/lib/orders'
 import { download } from '@/lib/download'
 import { cn } from '@/lib/utils'
+import { ProductCard } from '../../products/product-card'
 import { fileSize, useFactoryFiles, useFactoryIssues, type FactoryDetail as Factory } from '../data'
 
 const box = 'rounded-2xl bg-card ring-1 ring-border'
@@ -21,11 +23,12 @@ function Empty() {
 
 const HISTORY_COLS = 'grid grid-cols-[110px_minmax(0,1fr)_96px_96px_84px] items-center gap-4'
 
-// ponytail: 오더에는 접수 때 고른 공장 이름만 있어 이름으로 거른다. BE가 오더에 공장 id를 주면 id로 바꾼다
+/** BEN이 이 공장에 배정한 생산 오더 */
 export function HistoryTab({ factory }: { factory: Factory }) {
   const { t } = useTranslation()
   const [page, setPage] = useState(1)
-  const rows = useAllOrders({ kind: 'production' }).filter((o) => o.details.factory === factory.name)
+  const { data } = useOrders({ kind: 'production', factoryId: factory.id, page })
+  const rows = data?.items ?? []
   if (rows.length === 0) return <Empty />
   return (
     <div className={cn(box, 'overflow-x-auto')}>
@@ -37,7 +40,7 @@ export function HistoryTab({ factory }: { factory: Factory }) {
           <span>{t('factories.history.date')}</span>
           <span>{t('factories.history.status')}</span>
         </div>
-        {rows.slice((page - 1) * ORDER_PAGE_SIZE, page * ORDER_PAGE_SIZE).map((o) => (
+        {rows.map((o) => (
           <Link key={o.id} to={`/orders/${o.id}`} className={cn(HISTORY_COLS, 'border-b border-divider px-5 py-3.5 text-sm last:border-0 hover:bg-muted/60')}>
             <span className="font-semibold text-primary tabular-nums" title={o.orderCode}>{shortCode(o.orderCode)}</span>
             <span className="truncate">{o.productName}</span>
@@ -47,14 +50,27 @@ export function HistoryTab({ factory }: { factory: Factory }) {
           </Link>
         ))}
       </div>
-      <Pager page={page} total={rows.length} pageSize={ORDER_PAGE_SIZE} onChange={setPage} className="border-t p-3" />
+      <Pager page={page} total={data?.total ?? 0} pageSize={ORDER_PAGE_SIZE} onChange={setPage} className="border-t p-3" />
     </div>
   )
 }
 
-// ponytail: 고객 제작상품 응답에 공장이 없어(BE가 숨김) 공장별 제품을 거를 수 없다. BE가 공장 id를 주면 useOemProducts로 거른다
-export function ProductsTab() {
-  return <Empty />
+const PRODUCT_PAGE_SIZE = 12
+/** 이 공장에서 만드는 내 제작상품 */
+export function ProductsTab({ factory }: { factory: Factory }) {
+  const [page, setPage] = useState(1)
+  const { data } = useOemProducts({ factoryId: factory.id, page, pageSize: PRODUCT_PAGE_SIZE })
+  if (!data?.items.length) return <Empty />
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {data.items.map((p) => (
+          <ProductCard key={p.id} product={p} />
+        ))}
+      </div>
+      <Pager page={page} total={data.total} pageSize={PRODUCT_PAGE_SIZE} onChange={setPage} />
+    </div>
+  )
 }
 
 export function IssuesTab({ factory }: { factory: Factory }) {

@@ -13,7 +13,7 @@ import { ORDER_KINDS } from '@/components/order/steps'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { day, num } from '@/lib/format'
-import { ORDER_PAGE_SIZE, shortCode, totalQty, useAllOrders, useOrder, useOrderActions, type ApiOrder, type OrderDetail } from '@/lib/orders'
+import { ORDER_PAGE_SIZE, shortCode, totalQty, useOrder, useOrderActions, useOrderCounts, useOrders, type ApiOrder, type OrderDetail, type OrderQuery } from '@/lib/orders'
 import { usePage } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
 import { RequestTab } from '@/pages/customer/orders/tabs'
@@ -184,21 +184,25 @@ function Detail({ order, onDone }: { order: ApiOrder; onDone: () => void }) {
 /** 신규 오더 확인: 왼쪽 접수 목록(검토·보완 중), 오른쪽 선택한 오더 확인·배정 */
 export default function IncomingOrders() {
   const { t } = useTranslation()
-  const pending = useAllOrders({ status: 'pending' }, true)
-  const needsInfo = useAllOrders({ status: 'needs_info' }, true)
   const [tab, setTab] = useState<Tab>('waiting')
   const [kind, setKind] = useState<KindTab>('all')
-  const ofKind = (l: ApiOrder[]) => (kind === 'all' ? l : l.filter((o) => o.kind === kind))
-  const rows = ofKind(tab === 'waiting' ? pending : needsInfo)
   const [selectedId, setSelectedId] = useState<string>()
   const [page, setPage] = usePage(tab, kind)
-  const shown = rows.slice((page - 1) * ORDER_PAGE_SIZE, page * ORDER_PAGE_SIZE)
-  const selected = rows.find((o) => o.id === selectedId) ?? shown[0]
-  const all = [...pending, ...needsInfo]
+  const k = kind === 'all' ? undefined : kind
+  const { data } = useOrders({ status: [tab === 'waiting' ? 'pending' : 'needs_info'], kind: k, page }, true)
+  const rows = data?.items ?? []
+  const selected = rows.find((o) => o.id === selectedId) ?? rows[0]
 
+  const both: OrderQuery = { status: ['pending', 'needs_info'] }
+  const counts = {
+    all: useOrderCounts(both, true)?.all,
+    production: useOrderCounts({ ...both, kind: 'production' }, true)?.all,
+    purchase: useOrderCounts({ ...both, kind: 'purchase' }, true)?.all,
+    logistics: useOrderCounts({ ...both, kind: 'logistics' }, true)?.all,
+  }
   const tabs = [
-    { value: 'waiting' as const, label: t(`${p}.tabs.waiting`), count: ofKind(pending).length },
-    { value: 'info_requested' as const, label: t(`${p}.tabs.info_requested`), count: ofKind(needsInfo).length },
+    { value: 'waiting' as const, label: t(`${p}.tabs.waiting`), count: useOrderCounts({ status: ['pending'], kind: k }, true)?.all },
+    { value: 'info_requested' as const, label: t(`${p}.tabs.info_requested`), count: useOrderCounts({ status: ['needs_info'], kind: k }, true)?.all },
   ]
 
   return (
@@ -210,7 +214,7 @@ export default function IncomingOrders() {
           options={(['all', ...ORDER_KINDS] as const).map((k) => ({
             value: k,
             label: t(`adminPages.orders.kinds.${k}`),
-            count: all.filter((o) => k === 'all' || o.kind === k).length,
+            count: counts[k],
           }))}
           value={kind}
           onChange={setKind}
@@ -224,7 +228,7 @@ export default function IncomingOrders() {
         <div className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
           <div className="space-y-3">
           <ul className="space-y-2.5">
-            {shown.map((o) => {
+            {rows.map((o) => {
               const qty = totalQty(o)
               return (
                 <li key={o.id}>
@@ -253,7 +257,7 @@ export default function IncomingOrders() {
               )
             })}
           </ul>
-          <Pager page={page} total={rows.length} pageSize={ORDER_PAGE_SIZE} onChange={(n) => { setPage(n); setSelectedId(undefined) }} />
+          <Pager page={page} total={data?.total ?? 0} pageSize={ORDER_PAGE_SIZE} onChange={(n) => { setPage(n); setSelectedId(undefined) }} />
           </div>
           {selected && <Detail key={selected.id} order={selected} onDone={() => setSelectedId(undefined)} />}
         </div>

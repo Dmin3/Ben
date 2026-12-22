@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronLeft, ChevronRight, Search } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
@@ -10,28 +10,19 @@ import { KIND_STEPS, ORDER_KINDS, type OrderKind } from '@/components/order/step
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { day, kstDate, num } from '@/lib/format'
+import { day, num } from '@/lib/format'
 import { useDebounced, usePage } from '@/lib/hooks'
-import { badgeOf, isDelayed, ORDER_PAGE_SIZE, shortCode, totalQty, useAllOrders, useOrders, type ApiOrder } from '@/lib/orders'
+import { badgeOf, ORDER_PAGE_SIZE, shortCode, totalQty, useOrderCounts, useOrders, type ApiOrder, type OrderFilter, type OrderQuery } from '@/lib/orders'
 import { cn } from '@/lib/utils'
 import { useCustomerList, useManagers } from '../customers/data'
+import { useAdminDashboard } from '../dashboard'
 import { panel, td, th } from '../styles'
 import { PageHead, Pick, StatusChips, StepBar } from '../ui'
 import { canRevert, useAdvance, useRejectRestore, useRevert } from './revert'
 
-type Filter = 'all' | 'waiting' | 'needs_check' | 'normal' | 'ship_today' | 'shipping' | 'delayed' | 'completed' | 'rejected'
+// 완료·반려된 오더는 각자의 칩에서만 보인다. 나머지 칩은 진행 중 오더를 서버가 거른다
+type Filter = OrderFilter | 'completed' | 'rejected'
 const FILTERS: Filter[] = ['all', 'waiting', 'needs_check', 'normal', 'ship_today', 'shipping', 'delayed', 'completed', 'rejected']
-/** 대기: 생산은 견적 입력 전, 물류는 창고 입고 전 */
-const waiting = (o: ApiOrder) => o.quoteStatus === 'pending' || (o.kind === 'logistics' && o.stage === 'inbound')
-/** 오늘 출고 예정: 아직 출고 전인 오더 (홈 지표와 같은 BE 규칙) */
-const shipsToday = (o: ApiOrder) => o.shipDate === kstDate() && !['customs', 'delivery'].includes(o.stage)
-// 진행 중 오더의 칩. 완료·반려는 서버가 거른다. 지연은 홈 지표와 숫자가 맞게 배지가 '확인 필요'인 오더도 넣는다
-const inFilter = (o: ApiOrder, f: Filter) => {
-  if (f === 'all') return true
-  if (f === 'waiting') return waiting(o)
-  if (f === 'ship_today') return shipsToday(o)
-  return f === 'delayed' ? isDelayed(o) : badgeOf(o) === f
-}
 
 const STATUS = {
   needs_check: ['warning', 'needs_check'],
@@ -48,6 +39,32 @@ function StatusBadge({ o }: { o: ApiOrder }) {
   const { t } = useTranslation()
   const [variant, key] = STATUS[badgeOf(o) as keyof typeof STATUS] ?? STATUS.normal
   return <Badge variant={variant}>{t(`adminPages.status.${key}`)}</Badge>
+}
+
+/** 고객사별 묶음의 제목 줄. 개수는 이 쪽에 보이는 줄이 아니라 그 고객사 전체 */
+function CustomerHead({ id, name, balance, query, filter, colSpan, children }: { id: string; name: string; balance: number; query: OrderQuery; filter: OrderFilter; colSpan: number; children: ReactNode }) {
+  const { t } = useTranslation()
+  const counts = useOrderCounts({ ...query, accountId: id }, true)
+  const active = query.status?.[0] === 'active'
+  return (
+    <tr className="border-b bg-muted/60">
+      <td colSpan={colSpan} className="px-3 py-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <Link to={`/admin/customers/${id}`} className="font-bold hover:underline">{name}</Link>
+          {counts && <span className="text-xs">{t(active && filter === 'all' ? `${p}.activeCount` : 'adminPages.count', { count: counts[filter] })}</span>}
+          {active && !!counts?.delayed && <Badge variant="danger">{t(`${p}.delayedCount`, { count: counts.delayed })}</Badge>}
+          {active && !!counts?.needs_check && <Badge variant="warning">{t(`${p}.checkCount`, { count: counts.needs_check })}</Badge>}
+          <span className="ml-auto text-xs text-muted-foreground">
+            {t(`${p}.balance`)}{' '}
+            <b className={cn('text-sm tabular-nums', balance < 0 ? 'text-destructive' : 'text-foreground')}>
+              {balance.toLocaleString('ko-KR')} {t('adminPages.yuanUnit')}
+            </b>
+          </span>
+          {children}
+        </div>
+      </td>
+    </tr>
+  )
 }
 
 /** 종류별 가운데 칸 (전체오더종합은 'all'). 사입 품목 수는 목록에 없어 상세에서 본다 */
@@ -114,39 +131,32 @@ export default function OrderBoard({ kind }: { kind?: OrderKind }) {
   const balances = new Map(customers.map((c) => [c.id, c.balance]))
 
   // 진행 중(승인된) 오더와 완료·반려된 오더. 검토·보완 중은 신규 오더 확인에서 본다
-  // 진행 중은 칩(지연·오늘 출고 등)을 화면이 계산하므로 전부 받고, 계속 쌓이는 완료·반려는 서버에서 한 쪽씩 받는다
-  const term = useDebounced(query.trim())
-  const [page, setPage] = usePage(filter, step, tab, customer, manager, term, view)
-  const active = useAllOrders({ status: 'active', kind }, true)
-  const accountId = customer && customer !== 'all' ? customer : undefined
-  const managerId = manager && manager !== 'all' ? manager : undefined
-  const pastQuery = { kind: kind ?? (tab === 'all' ? undefined : tab), stage: step || undefined, accountId, managerId, q: term }
-  const completed = useOrders({ ...pastQuery, status: 'completed', page: filter === 'completed' ? page : 1 }, true).data
-  const rejected = useOrders({ ...pastQuery, status: 'rejected', page: filter === 'rejected' ? page : 1 }, true).data
-  const q = term.toLowerCase()
-  const matched = active.filter(
-    (o) =>
-      (tab === 'all' || o.kind === tab) &&
-      (!step || o.stage === step) &&
-      (!accountId || o.accountId === accountId) &&
-      (!managerId || o.managerId === managerId || o.assistantId === managerId) &&
-      (!q || [o.orderCode, o.productName, o.customerName].some((v) => v?.toLowerCase().includes(q))),
-  )
-  // 서버에서 한 쪽만 받은 목록 (완료·반려). 고객사별 전체 개수는 알 수 없다
-  const paged = filter === 'completed' ? completed : filter === 'rejected' ? rejected : undefined
+  const q = useDebounced(query.trim())
+  const [page, setPage] = usePage(filter, step, tab, customer, manager, q, view)
+  const base: OrderQuery = {
+    kind: kind ?? (tab === 'all' ? undefined : tab),
+    stage: step || undefined,
+    accountId: customer && customer !== 'all' ? customer : undefined,
+    managerId: manager && manager !== 'all' ? manager : undefined,
+    q,
+  }
   const isPast = filter === 'completed' || filter === 'rejected'
-  const rows = isPast ? (paged?.items ?? []) : matched.filter((o) => inFilter(o, filter))
-  const total = isPast ? (paged?.total ?? 0) : rows.length
-  const groupOf = (list: ApiOrder[]) =>
-    [...new Map(list.map((o) => [o.accountId!, o.customerName ?? '-'])).entries()].map(([id, name]) => ({ c: { id, name }, orders: list.filter((o) => o.accountId === id) }))
-  const groups = groupOf(rows)
-  // 고객사별 보기는 고객사끼리 모은 뒤 쪽을 나눈다
-  const ordered = view === 'customer' ? groups.flatMap((g) => g.orders) : rows
-  const shown = isPast ? ordered : ordered.slice((page - 1) * ORDER_PAGE_SIZE, page * ORDER_PAGE_SIZE)
+  const listed: OrderQuery = { ...base, status: [isPast ? filter : 'active'] }
+  const condition = isPast ? 'all' : filter
+  const { data } = useOrders({ ...listed, filter: condition, page }, true)
+  const rows = data?.items ?? []
+  const total = data?.total ?? 0
+  // ponytail: 서버에 고객사 순서가 없어 쪽 안에서만 묶는다. 한 고객사가 여러 쪽에 나올 수 있다
+  const groups = [...new Set(rows.map((o) => o.accountId!))].map((id) => ({ id, orders: rows.filter((o) => o.accountId === id) }))
 
-  const kindTabs = (['all', ...ORDER_KINDS] as const).map((k) => ({ value: k, label: t(`${p}.kinds.${k}`), count: active.filter((o) => k === 'all' || o.kind === k).length }))
+  const activeCounts = useOrderCounts({ ...base, status: ['active'] }, true)
+  const completed = useOrderCounts({ ...base, status: ['completed'] }, true)?.all
+  const rejected = useOrderCounts({ ...base, status: ['rejected'] }, true)?.all
+  const steps = useAdminDashboard().data?.stepCounts
+  const kindCount = (k: OrderKind) => steps?.[k].reduce((s, n) => s + n, 0) ?? 0
+  const kindTabs = (['all', ...ORDER_KINDS] as const).map((k) => ({ value: k, label: t(`${p}.kinds.${k}`), count: steps && (k === 'all' ? ORDER_KINDS.reduce((s, x) => s + kindCount(x), 0) : kindCount(k)) }))
   const waitingLabel = kind === 'logistics' ? 'inbound_wait' : kind ? 'quote' : 'waiting'
-  const filterChips = FILTERS.map((f) => ({ value: f, label: t(`${p}.filters.${f === 'waiting' ? waitingLabel : f}`), count: f === 'completed' ? completed?.total : f === 'rejected' ? rejected?.total : matched.filter((o) => inFilter(o, f)).length }))
+  const filterChips = FILTERS.map((f) => ({ value: f, label: t(`${p}.filters.${f === 'waiting' ? waitingLabel : f}`), count: f === 'completed' ? completed : f === 'rejected' ? rejected : activeCounts?.[f] }))
 
   const cols = COLS[kind ?? 'all']
   const colCount = cols.length + 6 + (kind ? 1 : 0) + (view === 'order' ? 1 : 0)
@@ -302,42 +312,24 @@ export default function OrderBoard({ kind }: { kind?: OrderKind }) {
                 </tr>
               </tbody>
             ) : view === 'order' ? (
-              <tbody>{shown.map((o) => row(o, true))}</tbody>
+              <tbody>{rows.map((o) => row(o, true))}</tbody>
             ) : (
-              groupOf(shown).map(({ c, orders: visible }) => {
-                const orders = groups.find((g) => g.c.id === c.id)!.orders
-                const open = !collapsed.includes(c.id)
-                const delayed = orders.filter((o) => badgeOf(o) === 'delayed').length
-                const check = orders.filter((o) => badgeOf(o) === 'needs_check').length
-                const balance = Number(balances.get(c.id) ?? 0)
+              groups.map(({ id, orders }) => {
+                const open = !collapsed.includes(id)
                 return (
-                  <tbody key={c.id}>
-                    <tr className="border-b bg-muted/60">
-                      <td colSpan={colCount} className="px-3 py-3">
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                          <Link to={`/admin/customers/${c.id}`} className="font-bold hover:underline">{c.name}</Link>
-                          {!isPast && <span className="text-xs">{t(`${p}.activeCount`, { count: orders.length })}</span>}
-                          {delayed > 0 && <Badge variant="danger">{t(`${p}.delayedCount`, { count: delayed })}</Badge>}
-                          {check > 0 && <Badge variant="warning">{t(`${p}.checkCount`, { count: check })}</Badge>}
-                          <span className="ml-auto text-xs text-muted-foreground">
-                            {t(`${p}.balance`)}{' '}
-                            <b className={cn('text-sm tabular-nums', balance < 0 ? 'text-destructive' : 'text-foreground')}>
-                              {balance.toLocaleString('ko-KR')} {t('adminPages.yuanUnit')}
-                            </b>
-                          </span>
-                          <button
-                            type="button"
-                            aria-expanded={open}
-                            onClick={() => setCollapsed((l) => (open ? [...l, c.id] : l.filter((x) => x !== c.id)))}
-                            className="flex items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground"
-                          >
-                            {t(`${p}.${open ? 'collapse' : 'expand'}`)}
-                            <ChevronDown className={cn('size-3.5 transition-transform', open && 'rotate-180')} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                    {open && visible.map((o) => row(o))}
+                  <tbody key={id}>
+                    <CustomerHead id={id} name={orders[0].customerName ?? '-'} balance={Number(balances.get(id) ?? 0)} query={listed} filter={condition} colSpan={colCount}>
+                      <button
+                        type="button"
+                        aria-expanded={open}
+                        onClick={() => setCollapsed((l) => (open ? [...l, id] : l.filter((x) => x !== id)))}
+                        className="flex items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground"
+                      >
+                        {t(`${p}.${open ? 'collapse' : 'expand'}`)}
+                        <ChevronDown className={cn('size-3.5 transition-transform', open && 'rotate-180')} />
+                      </button>
+                    </CustomerHead>
+                    {open && orders.map((o) => row(o))}
                   </tbody>
                 )
               })
@@ -345,7 +337,7 @@ export default function OrderBoard({ kind }: { kind?: OrderKind }) {
           </table>
         </div>
         <div className="border-t px-4 py-3 text-xs text-muted-foreground">
-          {isPast ? t(`${p}.footerOrders`, { orders: total }) : t(`${p}.footer`, { customers: groups.length, orders: total })}
+          {t(`${p}.footer`, { orders: total })}
         </div>
         <Pager page={page} total={total} pageSize={ORDER_PAGE_SIZE} onChange={setPage} className="border-t p-3" />
       </section>

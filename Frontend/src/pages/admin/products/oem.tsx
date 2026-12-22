@@ -15,8 +15,8 @@ import { Input } from '@/components/ui/input'
 import { deleteJson, patchJson, postJson } from '@/lib/api'
 import { categories, categoryLabel } from '@/lib/categories'
 import { day, num } from '@/lib/format'
-import { useApiDone, usePage } from '@/lib/hooks'
-import { OEM_KEY, photoUploadUrl, photoUrl, useOemProducts, type OemProduct } from '@/lib/oem'
+import { useApiDone, useDebounced, usePage } from '@/lib/hooks'
+import { OEM_KEY, photoUploadUrl, photoUrl, useOemProduct, useOemProducts, type OemProduct } from '@/lib/oem'
 import { shortCode } from '@/lib/orders'
 import { cn } from '@/lib/utils'
 import { useCustomerList } from '../customers/data'
@@ -258,10 +258,16 @@ function Editor({ product, customers, onSaved }: { product?: OemProduct; custome
   )
 }
 
+/** 고객사 묶음의 개수. 이 쪽에 보이는 줄이 아니라 그 고객사 전체 */
+function GroupCount({ query }: { query: Parameters<typeof useOemProducts>[0] }) {
+  const { t } = useTranslation()
+  const { data } = useOemProducts(query, true)
+  return data && <span className="text-xs font-normal text-muted-foreground">{t(`${p}.groupCount`, { count: data.total })}</span>
+}
+
 /** 상품관리 › 제작상품(OEM): 첫 양산 승인 때 자동 등록되고(비공개), 여기서 직접 추가·수정·공개한다 */
 export default function OemProducts() {
   const { t } = useTranslation()
-  const { data: list = [] } = useOemProducts(true)
   const customerRows = useCustomerList()
   const factories = useFactoryChoices()
   const { setVisible } = useOemActions()
@@ -274,19 +280,23 @@ export default function OemProducts() {
 
   const nameOf = new Map(customerRows.map((c) => [c.id, c.name]))
   const factoryName = (id?: string | null) => factories.find((f) => f.id === id)?.name
-  const editing = selected === 'new' ? undefined : (list.find((o) => o.id === selected) ?? list[0])
-  const q = query.trim().toLowerCase()
-  const rows = list.filter(
-    (o) =>
-      (customer === ALL || o.accountId === customer) &&
-      (factory === ALL || o.factoryId === factory) &&
-      (origin === ALL || o.origin === origin) &&
-      (!q || [o.name, factoryName(o.factoryId), ...o.history.map((h) => h.orderCode)].some((v) => v?.toLowerCase().includes(q))),
-  )
-  // 고객사끼리 모은 뒤 쪽을 나눈다. 묶음의 개수는 그 고객사 전체 개수
-  const groups = [...new Set(rows.map((o) => o.accountId))].map((id) => ({ id, items: rows.filter((o) => o.accountId === id) }))
+  const q = useDebounced(query.trim())
   const [page, setPage] = usePage(q, customer, factory, origin)
-  const shown = new Set(groups.flatMap((g) => g.items).slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE))
+  const filter = {
+    q,
+    accountId: customer === ALL ? undefined : customer,
+    factoryId: factory === ALL ? undefined : factory,
+    origin: origin === ALL ? undefined : (origin as OemProduct['origin']),
+  }
+  const { data } = useOemProducts({ ...filter, page, pageSize: PAGE_SIZE }, true)
+  const rows = data?.items ?? []
+  const total = data?.total ?? 0
+  // 쪽을 넘기거나 검색해도 고치던 상품은 그대로 둔다
+  const { data: latest } = useOemProducts({ page: 1, pageSize: 1 }, true)
+  const { data: picked } = useOemProduct(selected === 'new' ? null : selected, true)
+  const editing = selected === 'new' ? undefined : selected ? (rows.find((o) => o.id === selected) ?? picked) : latest?.items[0]
+  // ponytail: 서버에 고객사 순서가 없어 쪽 안에서만 묶는다. 한 고객사가 여러 쪽에 나올 수 있다
+  const groups = [...new Set(rows.map((o) => o.accountId))].map((id) => ({ id, items: rows.filter((o) => o.accountId === id) }))
   const customers = customerRows.map((c) => ({ value: c.id, label: c.name }))
   const dash = <span className="text-subtle-foreground">-</span>
 
@@ -306,10 +316,10 @@ export default function OemProducts() {
         desc={t(`${p}.desc`)}
         actions={<Button className="font-bold" onClick={() => setSelected('new')}><Plus /> {t(`${p}.add`)}</Button>}
       />
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(360px,1fr)]">
-        <Panel title={<>{t(`${p}.listTitle`)} <span className="text-[13px] font-normal text-muted-foreground">{t(`${p}.count`, { count: list.length })}</span></>}>
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.9fr)_minmax(360px,1fr)]">
+        <Panel title={<>{t(`${p}.listTitle`)} <span className="text-[13px] font-normal text-muted-foreground">{t(`${p}.count`, { count: total })}</span></>}>
           <div className="mb-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_repeat(3,130px)]">
-            <Input className="h-10" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t(`${p}.searchPlaceholder`)} aria-label={t(`${p}.searchPlaceholder`)} />
+            <Input className="h-10" value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} placeholder={t(`${p}.searchPlaceholder`)} aria-label={t(`${p}.searchPlaceholder`)} />
             <Pick label={t(`${p}.allCustomers`)} value={customer} onChange={setCustomer} options={[{ value: ALL, label: t(`${p}.allCustomers`) }, ...customers]} />
             <Pick label={t(`${p}.allFactories`)} value={factory} onChange={setFactory} options={[{ value: ALL, label: t(`${p}.allFactories`) }, ...factories.map((f) => ({ value: f.id, label: f.name }))]} />
             <Pick label={t(`${p}.allOrigins`)} value={origin} onChange={setOrigin} options={[{ value: ALL, label: t(`${p}.allOrigins`) }, ...(['first', 'manual'] as const).map((o) => ({ value: o, label: t(`${p}.origins.${o}`) }))]} />
@@ -319,7 +329,7 @@ export default function OemProducts() {
               <thead>
                 <tr className="bg-muted/40">
                   {(['product', 'origin', 'price', 'moq', 'lead', 'quality', 'runs', 'recent', 'visible'] as const).map((c) => (
-                    <th key={c} className={cn(th, ['price', 'moq', 'lead', 'runs'].includes(c) && 'text-right')}>{t(`${p}.cols.${c}`)}</th>
+                    <th key={c} className={cn(th, ['price', 'moq', 'lead', 'runs'].includes(c) && 'text-right', c === 'visible' && 'sticky right-0 bg-[color-mix(in_srgb,var(--muted)_40%,var(--card))]')}>{t(`${p}.cols.${c}`)}</th>
                   ))}
                 </tr>
               </thead>
@@ -331,15 +341,14 @@ export default function OemProducts() {
                 </tbody>
               )}
               {groups.map(({ id, items }) => {
-                const visible = items.filter((o) => shown.has(o))
-                return visible.length > 0 && (
+                return (
                   <tbody key={id}>
                     <tr className="border-b bg-muted/30">
                       <td colSpan={9} className="px-3 py-2 text-[13px] font-bold">
-                        {nameOf.get(id) ?? '-'} <span className="text-xs font-normal text-muted-foreground">{t(`${p}.groupCount`, { count: items.length })}</span>
+                        {nameOf.get(id) ?? '-'} <GroupCount query={{ ...filter, accountId: id, pageSize: 1 }} />
                       </td>
                     </tr>
-                    {visible.map((o) => (
+                    {items.map((o) => (
                       <tr
                         key={o.id}
                         onClick={() => setSelected(o.id)}
@@ -367,7 +376,8 @@ export default function OemProducts() {
                         <td className={cn(td, 'tabular-nums', !o.lastMadeAt && 'text-subtle-foreground')}>
                           {o.lastMadeAt ? day(o.lastMadeAt) : o.history.some((h) => h.status === 'active') ? t(`${p}.inProduction`) : '-'}
                         </td>
-                        <td className={td} onClick={(e) => e.stopPropagation()}>
+                        {/* 표가 좁아 옆으로 밀려도 공개 스위치는 늘 보인다 */}
+                        <td className={cn(td, 'sticky right-0 bg-card', editing?.id === o.id && 'bg-[color-mix(in_srgb,var(--primary-soft)_40%,var(--card))]')} onClick={(e) => e.stopPropagation()}>
                           <Switch checked={o.visible} onChange={(v) => toggle(o, v)} label={t(`${p}.cols.visible`)} />
                         </td>
                       </tr>
@@ -377,7 +387,7 @@ export default function OemProducts() {
               })}
             </table>
           </div>
-          <Pager page={page} total={rows.length} pageSize={PAGE_SIZE} onChange={setPage} className="mt-3" />
+          <Pager page={page} total={total} pageSize={PAGE_SIZE} onChange={setPage} className="mt-3" />
         </Panel>
         {(editing || selected === 'new') && (
           // 사진 추가로는 입력 중인 폼을 지우지 않는다. 목록에서 공개를 바꾸면 폼을 새로 그려 옛 공개값으로 덮어쓰지 않게 한다
