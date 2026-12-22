@@ -9,3 +9,10 @@ export const newPassword = z
   .max(128, 'validation.passwordMax')
   .regex(/[A-Za-z]/, 'validation.passwordLetter')
   .regex(/\d/, 'validation.passwordDigit')
+
+/** 관리자가 적는 사유 (필수) */
+export const reasonText = z.string().trim().min(1, 'adminPages.validation.reason').max(500)
+
+/** 확인 창(ask)의 사유 칸: 필수일 때만 검사 */
+export const askSchema = (reasonRequired?: boolean) => z.object({ reason: reasonRequired ? reasonText : z.string().trim().max(500) })
+export type AskForm = z.infer<ReturnType<typeof askSchema>>

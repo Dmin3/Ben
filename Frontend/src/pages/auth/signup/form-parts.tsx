@@ -7,6 +7,7 @@ import { Field } from '@/components/form/field'
 import { PasswordInput } from '@/components/form/password-input'
 import { buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { formatBusinessNo, formatOnInput } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 export const authInput = 'h-12 rounded-lg px-4 text-[15px]'
@@ -69,7 +70,7 @@ export function CompanyFields() {
   return (
     <>
       <FormInput name="accountName" label={t('signup.companyName')} autoComplete="organization" />
-      <FormInput name="businessNo" label={t('signup.businessNo')} inputMode="numeric" placeholder="000-00-00000" />
+      <FormInput name="businessNo" label={t('signup.businessNo')} inputMode="numeric" placeholder="000-00-00000" onInput={formatOnInput(formatBusinessNo)} />
     </>
   )
 }

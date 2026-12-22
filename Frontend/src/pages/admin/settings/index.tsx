@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink } from 'react-router'
+import { DateInput } from '@/components/form/date-input'
 import { Pager } from '@/components/pager'
 import { Badge } from '@/components/ui/badge'
-import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { useManagers } from '../customers/data'
 import { useAdminUser } from '../me'
@@ -15,6 +15,7 @@ import { Roles } from './staff'
 
 type Section = 'notices' | 'roles' | 'activity'
 const p = 'adminPages.settings'
+// ponytail: BE 필터가 아직 ORDER·OEM을 받지 않아 고르는 목록에서는 뺐다. BE가 받으면 여기 더한다
 const AREAS: ActivityArea[] = ['CUSTOMER', 'DEPOSIT', 'FACTORY', 'NOTICE', 'STAFF', 'FINANCE', 'AUTH']
 const ALL = 'all'
 
@@ -48,9 +49,9 @@ function Activity() {
         <div className="flex flex-wrap items-center gap-2">
           <Pick className="w-32" label={t(`${p}.activity.allStaff`)} value={who} onChange={reset(setWho)} options={[{ value: ALL, label: t(`${p}.activity.allStaff`) }, ...managers.map((m) => ({ value: m.userId, label: m.name }))]} />
           <Pick className="w-32" label={t(`${p}.activity.allMenus`)} value={area} onChange={reset(setArea)} options={[{ value: ALL, label: t(`${p}.activity.allMenus`) }, ...AREAS.map((a) => ({ value: a, label: t(`${p}.activity.areas.${a}`) }))]} />
-          <Input type="date" className="h-10 w-36" value={from} max={to || undefined} onChange={(e) => reset(setFrom)(e.target.value)} aria-label={t(`${p}.activity.from`)} />
+          <DateInput className="w-36" label={t(`${p}.activity.from`)} value={from} max={to} onChange={reset(setFrom)} clearable />
           ~
-          <Input type="date" className="h-10 w-36" value={to} min={from || undefined} onChange={(e) => reset(setTo)(e.target.value)} aria-label={t(`${p}.activity.to`)} />
+          <DateInput className="w-36" label={t(`${p}.activity.to`)} value={to} min={from} onChange={reset(setTo)} clearable />
         </div>
       }
     >

@@ -3,12 +3,11 @@ import { Controller, useFormContext } from 'react-hook-form'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { categories } from '@/lib/categories'
+import { FormDate } from '@/components/form/date-input'
 import { Field } from '@/components/form/field'
+import { kstDate } from '@/lib/format'
 import { Section } from './form-parts'
 import type { NewOrderForm } from './schema'
-
-// 오늘 날짜 (YYYY-MM-DD). 날짜 입력의 min 값
-const todayISO = () => new Date().toLocaleDateString('sv-SE')
 
 export function BasicInfoSection() {
   const { t } = useTranslation()
@@ -53,8 +52,7 @@ export function BasicInfoSection() {
           required
           error={errors.dueDate?.message}
         >
-          {/* max가 없으면 Chrome이 연도를 6자리까지 받아서, 숫자를 이어 치면 날짜가 깨진다 */}
-          <Input id="dueDate" type="date" min={todayISO()} max="9999-12-31" {...register('dueDate')} aria-invalid={!!errors.dueDate} />
+          <FormDate id="dueDate" control={control} name="dueDate" label={t('newOrder.fields.dueDate')} min={kstDate()} />
         </Field>
       </div>
 

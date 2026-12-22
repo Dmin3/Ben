@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link, Navigate, Outlet, useNavigate } from 'react-router'
 import { Logo } from '@/components/layout/sidebar'
 import { SettingsDialog } from '@/components/layout/settings-dialog'
+import { AskDialog } from '@/components/ui/ask'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { AdminNav } from './nav'
 import { NotificationBell } from './notifications'
@@ -124,6 +125,7 @@ export default function AdminLayout() {
       </Dialog>
 
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} showLogout />
+      <AskDialog />
     </div>
   )
 }

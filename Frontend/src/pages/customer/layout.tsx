@@ -1,11 +1,12 @@
 import type { ParseKeys } from 'i18next'
-import { ClipboardList, CreditCard, Factory, House, ShoppingBag, UserRound, Users } from 'lucide-react'
+import { CircleQuestionMark, ClipboardList, CreditCard, Factory, House, ShoppingBag, UserRound, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, Outlet, useMatches } from 'react-router'
 import { BottomTabBar, MobileHeader, Sidebar, type NavItem } from '@/components/layout/sidebar'
 import { useMe } from '@/lib/me'
 import { useMembershipRequests } from './members/data'
 import { useCart } from './sourcing/data'
+import { useMenuTour } from './tour'
 import { CartLink, NotificationBell, SearchButton, TopBar } from './top-bar'
 
 export default function CustomerLayout() {
@@ -13,6 +14,7 @@ export default function CustomerLayout() {
   const { data: requests = [] } = useMembershipRequests()
   const { data: cart = [] } = useCart()
   const { data: me, error } = useMe()
+  const startTour = useMenuTour()
   const user = me ?? { name: '', company: '' }
   // 라우트 handle: title(상단 바 제목 i18n 키), hideTabBar
   const handle: { title?: string; hideTabBar?: boolean } = Object.assign({}, ...useMatches().map((m) => m.handle ?? {}))
@@ -38,7 +40,22 @@ export default function CustomerLayout() {
 
   return (
     <div className="flex min-h-svh">
-      <Sidebar items={menu} user={user} />
+      <Sidebar
+        items={menu}
+        user={user}
+        footer={
+          startTour && (
+            <button
+              type="button"
+              onClick={() => startTour()}
+              className="flex w-full items-center gap-3 rounded-lg px-3.5 py-3 text-left text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+            >
+              <CircleQuestionMark className="size-5 shrink-0" />
+              {t('nav.tourAgain')}
+            </button>
+          )
+        }
+      />
       <div className="min-w-0 flex-1">
         <TopBar title={t((handle.title ?? 'nav.home') as ParseKeys)} cartCount={cart.length} userName={user.name} />
         <MobileHeader

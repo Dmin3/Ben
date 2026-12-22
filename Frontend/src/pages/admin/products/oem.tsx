@@ -1,9 +1,14 @@
-import { ImageIcon, Plus, X } from 'lucide-react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { Popover } from '@base-ui/react/popover'
+import { CircleQuestionMark, ImageIcon, Plus, X } from 'lucide-react'
 import { useState } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
+import { FieldError } from '@/components/form/field'
 import { Badge } from '@/components/ui/badge'
+import { ask } from '@/components/ui/ask'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { deleteJson, patchJson, postJson } from '@/lib/api'
@@ -15,8 +20,9 @@ import { shortCode } from '@/lib/orders'
 import { cn } from '@/lib/utils'
 import { useCustomerList } from '../customers/data'
 import { useFactoryChoices } from '../factories/data'
+import { oemSchema, type OemForm } from '../schema'
 import { td, th } from '../styles'
-import { PageHead, Panel, Pick, Switch, UnitInput } from '../ui'
+import { FormPick, PageHead, Panel, Pick, Switch, UnitInput } from '../ui'
 
 const p = 'adminPages.oem'
 const ORIGIN_BADGE = { first: 'purple', manual: 'warning' } as const
@@ -24,21 +30,8 @@ const QUALITY_BADGE = { A: 'info', B: 'success', C: 'neutral' } as const
 const ALL = 'all'
 const MAX_PHOTOS = 10
 
-/** 폼 값. 숫자 칸은 입력 그대로 문자열로 들고 있다가 저장할 때 바꾼다 */
-type Form = {
-  accountId: string
-  name: string
-  category: string
-  factoryId: string | null
-  unitPrice: string
-  moq: string
-  moqUnit: 'pcs' | 'ea'
-  avgLeadDays: string
-  quality: 'A' | 'B' | 'C' | null
-  qualityMemo: string
-  visible: boolean
-}
-const toForm = (o: OemProduct): Form => ({
+/** 폼 값(OemForm)의 숫자 칸은 입력 그대로 문자열로 들고 있다가 저장할 때 바꾼다 */
+const toForm = (o: OemProduct): OemForm => ({
   accountId: o.accountId,
   name: o.name,
   category: o.category,
@@ -51,7 +44,7 @@ const toForm = (o: OemProduct): Form => ({
   qualityMemo: o.qualityMemo ?? '',
   visible: o.visible,
 })
-const EMPTY: Form = { accountId: '', name: '', category: categories[0].value, factoryId: null, unitPrice: '', moq: '', moqUnit: 'pcs', avgLeadDays: '', quality: null, qualityMemo: '', visible: true }
+const EMPTY: OemForm = { accountId: '', name: '', category: categories[0].value, factoryId: null, unitPrice: '', moq: '', moqUnit: 'pcs', avgLeadDays: '', quality: null, qualityMemo: '', visible: true }
 const int = (v: string) => (v.trim() ? Number(v.replace(/\D/g, '')) || null : null)
 
 /** 제작상품 쓰기. 실패면 문구를 띄우고 null */
@@ -59,17 +52,17 @@ function useOemActions() {
   const done = useApiDone(`${p}.errors`, OEM_KEY)
   const base = '/api/admin/oem/products'
   return {
-    save: async (f: Form, id?: string) => {
+    save: async (f: OemForm, id?: string) => {
       const body = {
-        name: f.name.trim(),
+        name: f.name,
         category: f.category,
         factoryId: f.factoryId,
-        unitPrice: f.unitPrice.trim() || null,
+        unitPrice: f.unitPrice || null,
         moq: int(f.moq),
         moqUnit: f.moqUnit,
         avgLeadDays: int(f.avgLeadDays),
         quality: f.quality,
-        qualityMemo: f.qualityMemo.trim() || null,
+        qualityMemo: f.qualityMemo || null,
         visible: f.visible,
       }
       return done(id ? await patchJson<OemProduct>(`${base}/${id}`, body) : await postJson<OemProduct>(base, { ...body, accountId: f.accountId }))
@@ -109,7 +102,9 @@ function Photos({ product }: { product?: OemProduct }) {
           <button
             type="button"
             aria-label={t(`${p}.removePhoto`)}
-            onClick={() => confirm(t(`${p}.removePhotoConfirm`)) && removePhoto(product.id, img.id)}
+            onClick={async () => {
+              if ((await ask({ title: t(`${p}.removePhotoConfirm`), ok: t('common.delete'), danger: true })) !== null) removePhoto(product.id, img.id)
+            }}
             className="absolute top-0.5 right-0.5 rounded-full bg-black/60 p-0.5 text-white opacity-0 group-hover:opacity-100 focus:opacity-100"
           >
             <X className="size-3" />
@@ -141,23 +136,23 @@ function Editor({ product, customers, onSaved }: { product?: OemProduct; custome
   const { t } = useTranslation()
   const factories = useFactoryChoices()
   const { save } = useOemActions()
-  const [f, setF] = useState<Form>(product ? toForm(product) : EMPTY)
-  const [busy, setBusy] = useState(false)
-  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((x) => ({ ...x, [k]: v }))
+  const { register, control, setValue, handleSubmit, formState: { errors, isSubmitting } } = useForm<OemForm>({
+    resolver: zodResolver(oemSchema),
+    defaultValues: product ? toForm(product) : EMPTY,
+  })
+  const f = useWatch({ control }) as OemForm
   const row = 'grid gap-2 border-b border-divider py-4 sm:grid-cols-[90px_minmax(0,1fr)]'
   const label = 'text-[13px] font-semibold'
   const firstOrder = product?.history.at(-1)
 
-  const submit = async (form: Form) => {
-    if (!form.accountId) return toast.error(t(`${p}.customerRequired`))
-    if (form.unitPrice.trim() && !/^\d{1,16}(\.\d{1,2})?$/.test(form.unitPrice.trim())) return toast.error(t(`${p}.priceInvalid`))
-    setBusy(true)
-    const saved = await save(form, product?.id)
-    setBusy(false)
-    if (!saved || saved === true) return
-    toast.success(t(form.visible ? `${p}.saved` : `${p}.hidden`))
-    onSaved(saved.id)
-  }
+  const submit = (hide?: boolean) =>
+    handleSubmit(async (v) => {
+      const visible = hide ? false : v.visible
+      const saved = await save({ ...v, visible }, product?.id)
+      if (!saved || saved === true) return
+      toast.success(t(hide ? `${p}.hidden` : `${p}.saved`))
+      onSaved(saved.id)
+    })
 
   return (
     <Panel
@@ -168,7 +163,10 @@ function Editor({ product, customers, onSaved }: { product?: OemProduct; custome
       <div className={row}>
         <span className={label}>{t(`${p}.fields.customer`)}</span>
         {/* 등록 후에는 화주를 바꿀 수 없다 (BE 정책) */}
-        <Pick label={t(`${p}.fields.customer`)} value={f.accountId || null} placeholder={t(`${p}.pickCustomer`)} onChange={(v) => set('accountId', v)} options={customers} disabled={!!product} />
+        <div className="space-y-1.5">
+          <FormPick control={control} name="accountId" label={t(`${p}.fields.customer`)} placeholder={t(`${p}.pickCustomer`)} options={customers} disabled={!!product} />
+          <FieldError error={errors.accountId?.message} />
+        </div>
       </div>
       <div className={row}>
         <span className={label}>{t(`${p}.fields.photos`)}</span>
@@ -176,22 +174,25 @@ function Editor({ product, customers, onSaved }: { product?: OemProduct; custome
       </div>
       <div className={row}>
         <span className={label}>{t(`${p}.fields.name`)}</span>
-        <Input className="h-10" value={f.name} maxLength={160} onChange={(e) => set('name', e.target.value)} />
+        <div className="space-y-1.5">
+          <Input className="h-10" maxLength={160} {...register('name')} aria-invalid={!!errors.name} aria-label={t(`${p}.fields.name`)} />
+          <FieldError error={errors.name?.message} />
+        </div>
       </div>
       <div className={row}>
         <span className={label}>{t(`${p}.fields.categoryFactory`)}</span>
         <div className="grid grid-cols-2 gap-2">
-          <Pick
+          <FormPick
+            control={control}
+            name="category"
             label={t(`${p}.fields.category`)}
-            value={f.category}
-            onChange={(v) => set('category', v)}
             // 목록에 없는 예전 값도 고른 상태로 보이게 넣어 둔다
             options={[...categories, ...(categories.some((c) => c.value === f.category) ? [] : [{ value: f.category, label: f.category }])]}
           />
           <Pick
             label={t(`${p}.fields.factory`)}
             value={f.factoryId ?? ALL}
-            onChange={(v) => set('factoryId', v === ALL ? null : v)}
+            onChange={(v) => setValue('factoryId', v === ALL ? null : v)}
             options={[{ value: ALL, label: t(`${p}.noFactory`) }, ...factories.map((x) => ({ value: x.id, label: x.name }))]}
           />
         </div>
@@ -201,15 +202,18 @@ function Editor({ product, customers, onSaved }: { product?: OemProduct; custome
           {t(`${p}.fields.priceMoq`)}
           <span className="block text-[11px] font-normal text-muted-foreground">{t(`${p}.recentBasis`)}</span>
         </span>
-        <div className="grid grid-cols-[1fr_1fr_80px] gap-2">
-          <UnitInput before="¥" inputMode="decimal" value={f.unitPrice} onChange={(e) => set('unitPrice', e.target.value.replace(/[^\d.]/g, ''))} aria-label={t(`${p}.cols.price`)} />
-          <UnitInput inputMode="numeric" value={f.moq} onChange={(e) => set('moq', e.target.value.replace(/\D/g, ''))} placeholder="MOQ" aria-label="MOQ" />
-          <Pick label={t(`${p}.moqUnit`)} value={f.moqUnit} onChange={(v) => set('moqUnit', v as Form['moqUnit'])} options={(['pcs', 'ea'] as const).map((u) => ({ value: u, label: t(`adminPages.sourcing.units.${u}`) }))} />
+        <div className="space-y-1.5">
+          <div className="grid grid-cols-[1fr_1fr_80px] gap-2">
+            <UnitInput before="¥" inputMode="decimal" {...register('unitPrice', { onChange: (e) => setValue('unitPrice', e.target.value.replace(/[^\d.]/g, '')) })} aria-invalid={!!errors.unitPrice} aria-label={t(`${p}.cols.price`)} />
+            <UnitInput inputMode="numeric" {...register('moq', { onChange: (e) => setValue('moq', e.target.value.replace(/\D/g, '')) })} placeholder="MOQ" aria-label="MOQ" />
+            <FormPick control={control} name="moqUnit" label={t(`${p}.moqUnit`)} options={(['pcs', 'ea'] as const).map((u) => ({ value: u, label: t(`adminPages.sourcing.units.${u}`) }))} />
+          </div>
+          <FieldError error={errors.unitPrice?.message} />
         </div>
       </div>
       <div className={row}>
         <span className={label}>{t(`${p}.fields.lead`)}</span>
-        <UnitInput className="w-32" after={t(`${p}.daysUnit`)} inputMode="numeric" value={f.avgLeadDays} onChange={(e) => set('avgLeadDays', e.target.value.replace(/\D/g, ''))} aria-label={t(`${p}.fields.lead`)} />
+        <UnitInput className="w-32" after={t(`${p}.daysUnit`)} inputMode="numeric" {...register('avgLeadDays', { onChange: (e) => setValue('avgLeadDays', e.target.value.replace(/\D/g, '')) })} aria-label={t(`${p}.fields.lead`)} />
       </div>
       <div className={row}>
         <span className={label}>{t(`${p}.fields.quality`)}</span>
@@ -220,22 +224,33 @@ function Editor({ product, customers, onSaved }: { product?: OemProduct; custome
                 key={q}
                 type="button"
                 aria-pressed={f.quality === q}
-                onClick={() => set('quality', f.quality === q ? null : q)}
+                onClick={() => setValue('quality', f.quality === q ? null : q)}
                 className={cn('h-9 rounded-lg border px-3 text-[13px] font-semibold', f.quality === q ? 'border-primary bg-primary-soft text-primary' : 'hover:bg-muted')}
               >
                 {t(`${p}.quality.${q}`)}
               </button>
             ))}
           </div>
-          <Input className="h-10" value={f.qualityMemo} maxLength={2000} onChange={(e) => set('qualityMemo', e.target.value)} placeholder={t(`${p}.qualityMemo`)} />
+          <Input className="h-10" maxLength={2000} {...register('qualityMemo')} placeholder={t(`${p}.qualityMemo`)} />
         </div>
       </div>
       <div className={row}>
-        <span className={label}>{t(`${p}.fields.visible`)}</span>
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          <Switch checked={f.visible} onChange={(v) => set('visible', v)} label={t(`${p}.fields.visible`)} />
-          {t(`${p}.visibleHint`)}
-        </label>
+        <span className={cn(label, 'flex items-center gap-1')}>
+          {t(`${p}.fields.visible`)}
+          <Popover.Root>
+            <Popover.Trigger openOnHover aria-label={t(`${p}.visibleHelpOpen`)} className="rounded-full p-0.5 text-muted-foreground hover:text-foreground">
+              <CircleQuestionMark className="size-4" />
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Positioner sideOffset={6} align="start" className="isolate z-50">
+                <Popover.Popup className="w-[min(20rem,calc(100vw-2rem))] rounded-xl bg-popover p-4 text-[13px] leading-relaxed break-keep whitespace-pre-line text-popover-foreground shadow-lg ring-1 ring-foreground/10">
+                  {t(`${p}.visibleHelp`)}
+                </Popover.Popup>
+              </Popover.Positioner>
+            </Popover.Portal>
+          </Popover.Root>
+        </span>
+        <Switch checked={f.visible} onChange={(v) => setValue('visible', v)} label={t(`${p}.fields.visible`)} />
       </div>
       {product && product.history.length > 0 && (
         <div className={row}>
@@ -259,8 +274,8 @@ function Editor({ product, customers, onSaved }: { product?: OemProduct; custome
         </div>
       )}
       <div className="mt-5 grid grid-cols-2 gap-2">
-        <Button variant="outline" className="h-11" disabled={busy || !product?.visible} onClick={() => submit({ ...f, visible: false })}>{t(`${p}.hide`)}</Button>
-        <Button className="h-11 font-bold" disabled={busy || !f.name.trim()} onClick={() => submit(f)}>{t(`${p}.save`)}</Button>
+        <Button variant="outline" className="h-11" disabled={isSubmitting || !product?.visible} onClick={submit(true)}>{t(`${p}.hide`)}</Button>
+        <Button className="h-11 font-bold" disabled={isSubmitting} onClick={submit()}>{t(`${p}.save`)}</Button>
       </div>
     </Panel>
   )
@@ -377,7 +392,6 @@ export default function OemProducts() {
               })}
             </table>
           </div>
-          <p className="mt-4 rounded-lg bg-accent/60 px-4 py-3 text-xs leading-relaxed text-muted-foreground">{t(`${p}.howItWorks`)}</p>
         </Panel>
         {(editing || selected === 'new') && (
           // 사진 추가로는 입력 중인 폼을 지우지 않는다. 목록에서 공개를 바꾸면 폼을 새로 그려 옛 공개값으로 덮어쓰지 않게 한다

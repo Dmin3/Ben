@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { Field } from '@/components/form/field'
+import { PhoneInput } from '@/components/form/phone-input'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -24,7 +25,7 @@ export function ContactCard({ contact, canEdit }: { contact: MyInfo['contact']; 
   }
 
   return (
-    <Card>
+    <Card id="my-info-contact">
       <CardHeader>
         <CardTitle>{t('myInfo.contact.title')}</CardTitle>
         {canEdit && (
@@ -71,7 +72,7 @@ function ContactEditForm({ value, onSave }: { value: ContactForm; onSave: (v: Co
         </Field>
       </div>
       <Field label={t('myInfo.contact.phone')} htmlFor="p-phone" required error={errors.phone?.message}>
-        <Input id="p-phone" type="tel" inputMode="tel" placeholder="010-0000-0000" {...register('phone')} aria-invalid={!!errors.phone} />
+        <PhoneInput id="p-phone" {...register('phone')} aria-invalid={!!errors.phone} />
       </Field>
       <Field label={t('myInfo.contact.email')} htmlFor="p-email" required error={errors.email?.message}>
         <Input id="p-email" type="email" {...register('email')} aria-invalid={!!errors.email} />

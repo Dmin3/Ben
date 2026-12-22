@@ -1,11 +1,13 @@
 import { z } from 'zod'
+import { formatPhone } from '@/lib/format'
 import { newPassword } from '@/lib/validators'
 
 // 에러 메시지는 번역 키. Field 컴포넌트가 화면 언어로 바꿔 보여준다
 const required = z.string().trim().min(1, 'validation.required')
+// 예전에 하이픈 없이 저장된 번호도 그대로 저장할 수 있게 맞춘 뒤 검사한다
 const phone = z
   .string()
-  .trim()
+  .overwrite(formatPhone)
   .regex(/^0\d{1,2}-\d{3,4}-\d{4}$/, 'validation.phone')
 
 // 사업자등록번호·사업자등록증은 BE가 내 정보에서 수정하지 않는다. 비워 두면 null로 보낸다

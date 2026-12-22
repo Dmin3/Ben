@@ -61,11 +61,11 @@ function RequestsCard() {
               </div>
             </div>
             <div className="flex w-full gap-2 sm:w-auto">
-              <Button variant="outline" className="flex-1 sm:flex-none" disabled={busy} onClick={() => setRejecting(r)}>
-                {t('members.reject')}
-              </Button>
               <Button className="flex-1 sm:flex-none" disabled={busy} onClick={() => decide(r, true)}>
                 {t('members.approve')}
+              </Button>
+              <Button variant="outline" className="flex-1 sm:flex-none" disabled={busy} onClick={() => setRejecting(r)}>
+                {t('members.reject')}
               </Button>
             </div>
           </div>

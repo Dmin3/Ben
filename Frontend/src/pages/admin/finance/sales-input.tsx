@@ -1,12 +1,17 @@
+import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
+import { FieldError } from '@/components/form/field'
+import { ask } from '@/components/ui/ask'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { download } from '@/lib/download'
 import { won } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { salesSchema } from '../schema'
 import { panel } from '../styles'
 import { PageHead } from '../ui'
 import {
@@ -27,31 +32,41 @@ import {
   type SalesPart,
   type SalesRow,
 } from './data'
+import { NumberInput } from './number-input'
 
 const p = 'adminPages.sales'
-const toNum = (v: string) => Number(v.replace(/[^\d.-]/g, '')) || 0
 
 /** 한 달 매출 입력표. 저장된 달이면 그 값, 새 달이면 빈 값(환율만 전월 값)으로 시작 */
 function Sheet({ month, doc, prev }: { month: string; doc?: FinanceDoc<SalesData>; prev?: FinanceDoc<SalesData> }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { save, confirm, reopen } = useFinanceActions('sales')
-  const [f, setF] = useState<SalesForm>(() => (doc ? decodeSales(doc.data) : emptySales(prev ? decodeSales(prev.data).rate : 0)))
+  const { control, setValue, handleSubmit, formState: { errors, isSubmitted } } = useForm<SalesForm>({
+    resolver: zodResolver(salesSchema),
+    defaultValues: doc ? decodeSales(doc.data) : emptySales(prev ? decodeSales(prev.data).rate : 0),
+  })
+  const f = useWatch({ control }) as SalesForm
   const [busy, setBusy] = useState(false)
   const readOnly = doc?.status === 'CONFIRMED'
   const [year, m] = month.split('-').map(Number)
   const krw = (key: SalesPart, v: number) => toKrw(key, v, f.rate)
-  const set = (key: SalesPart, field: keyof SalesRow) => (v: string) => setF((x) => ({ ...x, rows: { ...x.rows, [key]: { ...x.rows[key], [field]: toNum(v) } } }))
+  // 원화는 1원 단위
+  const set = (key: SalesPart, field: keyof SalesRow, currency: 'KRW' | 'CNY') => (v: number) => setValue(`rows.${key}.${field}`, currency === 'KRW' ? Math.round(v) : v)
 
-  const store = async (then: 'stay' | 'leave' | 'confirm') => {
-    if (!f.rate) return toast.error(t(`${p}.form.rateRequired`))
+  const store = (then: 'stay' | 'leave' | 'confirm') => handleSubmit(async (v) => {
     let reason = ''
     if (then === 'confirm') {
-      reason = prompt(t(`${p}.form.confirmPrompt`, { month: m }), t('adminPages.capital.confirmReason'))?.trim() ?? ''
-      if (!reason) return
+      const answer = await ask({
+        title: t(`${p}.form.confirmPrompt`, { month: m }),
+        desc: t('adminPages.capital.confirmDesc'),
+        ok: t(`${p}.form.confirm`),
+        reason: { label: t('adminPages.capital.confirmReasonLabel'), required: true, initial: t('adminPages.capital.confirmReason') },
+      })
+      if (answer === null) return
+      reason = answer
     }
     setBusy(true)
-    const saved = await save(month, doc?.revision ?? 0, encodeSales(f, (key) => t(`${p}.parts.${key}`)))
+    const saved = await save(month, doc?.revision ?? 0, encodeSales(v, (key) => t(`${p}.parts.${key}`)))
     setBusy(false)
     if (!saved || saved === true) return
     if (then === 'confirm') {
@@ -60,10 +75,15 @@ function Sheet({ month, doc, prev }: { month: string; doc?: FinanceDoc<SalesData
     }
     toast.success(t(then === 'leave' ? 'adminPages.saved' : 'adminPages.draftSaved'))
     if (then === 'leave') navigate('/admin/finance/sales')
-  }
+  })
   const unlock = async () => {
-    const reason = prompt(t('adminPages.capital.reopenPrompt', { month: m }))?.trim()
-    if (!reason || !doc) return
+    const reason = await ask({
+      title: t('adminPages.capital.reopenPrompt', { month: m }),
+      desc: t('adminPages.capital.reopenDesc'),
+      ok: t('adminPages.capital.reopen'),
+      reason: { label: t('adminPages.capital.reopenReasonLabel'), required: true },
+    })
+    if (reason === null || !doc) return
     if (await reopen(month, doc.revision, reason)) toast.success(t('adminPages.capital.reopened'))
   }
 
@@ -81,9 +101,9 @@ function Sheet({ month, doc, prev }: { month: string; doc?: FinanceDoc<SalesData
               <Button variant="outline" onClick={unlock}>{t('adminPages.capital.reopen')}</Button>
             ) : (
               <>
-                <Button variant="outline" disabled={busy} onClick={() => store('stay')}>{t('adminPages.saveDraft')}</Button>
-                <Button variant="outline" disabled={busy} onClick={() => store('confirm')}>{t(`${p}.form.confirm`)}</Button>
-                <Button className="px-5 font-bold" disabled={busy} onClick={() => store('leave')}>{t('adminPages.save')}</Button>
+                <Button variant="outline" disabled={busy} onClick={store('stay')}>{t('adminPages.saveDraft')}</Button>
+                <Button variant="outline" disabled={busy} onClick={store('confirm')}>{t(`${p}.form.confirm`)}</Button>
+                <Button className="px-5 font-bold" disabled={busy} onClick={store('leave')}>{t('adminPages.save')}</Button>
               </>
             )}
           </>
@@ -95,8 +115,10 @@ function Sheet({ month, doc, prev }: { month: string; doc?: FinanceDoc<SalesData
           <span className="text-sm">
             {t(`${p}.form.rate`, { month: m })} <span className="text-xs text-muted-foreground">{t(`${p}.form.rateHint`)}</span>
           </span>
-          <Input type="number" step="any" value={f.rate || ''} readOnly={readOnly} onChange={(e) => setF((x) => ({ ...x, rate: toNum(e.target.value) }))} aria-label={t(`${p}.form.rate`, { month: m })} className="h-10 w-28 text-right font-bold tabular-nums" />
+          <NumberInput value={f.rate} readOnly={readOnly} onChange={(v) => setValue('rate', v, { shouldValidate: isSubmitted })} aria-invalid={!!errors.rate} aria-label={t(`${p}.form.rate`, { month: m })} className="h-10 w-28 text-right font-bold tabular-nums" />
         </div>
+
+        <FieldError error={errors.rate?.message} className="-mt-2 max-w-lg text-right" />
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[960px] text-sm">
@@ -110,7 +132,7 @@ function Sheet({ month, doc, prev }: { month: string; doc?: FinanceDoc<SalesData
             <tbody>
               {SALES_PARTS.map((part) => {
                 const r = f.rows[part.key]
-                const sign = part.currency === 'KRW' ? '₩' : '¥'
+                const money = (v: number) => `${part.currency === 'KRW' ? '₩' : '¥'}${v.toLocaleString('ko-KR')}`
                 return (
                   <tr key={part.key} className="border-b border-divider">
                     <td className="px-3 py-2.5 font-bold">{t(`${p}.parts.${part.key}`)}</td>
@@ -120,13 +142,13 @@ function Sheet({ month, doc, prev }: { month: string; doc?: FinanceDoc<SalesData
                       </span>
                     </td>
                     <td className="w-24 px-3 py-2.5">
-                      {'cbm' in part ? <Input className={cell} readOnly={readOnly} type="number" step="any" value={f.cbm || ''} onChange={(e) => setF((x) => ({ ...x, cbm: toNum(e.target.value) }))} aria-label="CBM" /> : '-'}
+                      {'cbm' in part ? <NumberInput className={cell} readOnly={readOnly} value={f.cbm} onChange={(v) => setValue('cbm', v)} aria-label="CBM" /> : '-'}
                     </td>
                     <td className="px-2 py-2.5">
-                      <Input className={cell} readOnly={readOnly} value={`${sign}${r.sales.toLocaleString('ko-KR')}`} onChange={(e) => set(part.key, 'sales')(e.target.value)} aria-label={`${t(`${p}.parts.${part.key}`)} ${t(`${p}.form.cols.sales`)}`} />
+                      <NumberInput className={cell} readOnly={readOnly} value={r.sales} format={money} onChange={set(part.key, 'sales', part.currency)} aria-label={`${t(`${p}.parts.${part.key}`)} ${t(`${p}.form.cols.sales`)}`} />
                     </td>
                     <td className="px-2 py-2.5">
-                      <Input className={cell} readOnly={readOnly} value={`${sign}${r.profit.toLocaleString('ko-KR')}`} onChange={(e) => set(part.key, 'profit')(e.target.value)} aria-label={`${t(`${p}.parts.${part.key}`)} ${t(`${p}.form.cols.profit`)}`} />
+                      <NumberInput className={cell} readOnly={readOnly} value={r.profit} format={money} onChange={set(part.key, 'profit', part.currency)} aria-label={`${t(`${p}.parts.${part.key}`)} ${t(`${p}.form.cols.profit`)}`} />
                     </td>
                     <td className="px-2 py-2.5"><Input readOnly className={cn(cell, 'bg-muted')} value={won(krw(part.key, r.sales))} aria-label={t(`${p}.form.cols.salesKrw`)} /></td>
                     <td className="px-2 py-2.5"><Input readOnly className={cn(cell, 'bg-muted')} value={won(krw(part.key, r.profit))} aria-label={t(`${p}.form.cols.profitKrw`)} /></td>

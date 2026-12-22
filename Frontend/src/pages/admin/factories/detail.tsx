@@ -1,8 +1,12 @@
+import { zodResolver } from '@hookform/resolvers/zod'
 import { Pencil } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
+import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { toast } from 'sonner'
+import { FormDate } from '@/components/form/date-input'
+import { FieldError } from '@/components/form/field'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,9 +14,10 @@ import { day, kstDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useCustomerList, useManagers } from '../customers/data'
 import { FileBox } from '../file-box'
+import { issueSchema, noteSchema, type IssueForm as IssueValues } from '../schema'
 import { panel } from '../styles'
-import { Panel, Pick } from '../ui'
-import { fileUrl, useAdminFactory, useAdminFactoryFiles, useAdminFactoryIssues, useFactoryActions, type FactoryFile, type FactoryIssue } from './data'
+import { FormPick, Panel, Pick } from '../ui'
+import { fileUrl, useAdminFactory, useAdminFactoryFiles, useAdminFactoryIssues, useFactoryActions, type FactoryFile } from './data'
 
 const p = 'adminPages.factories'
 
@@ -33,31 +38,51 @@ function Rows({ rows }: { rows: [string, string][] }) {
 function IssueForm({ id, accounts, onDone }: { id: string; accounts: { accountId: string; name: string }[]; onDone: () => void }) {
   const { t } = useTranslation()
   const { addIssue } = useFactoryActions(id)
-  const [accountId, setAccountId] = useState<string | null>(accounts[0]?.accountId ?? null)
-  const [type, setType] = useState<FactoryIssue['type']>('DELAY')
-  const [title, setTitle] = useState('')
-  const [orderCode, setOrderCode] = useState('')
-  const [date, setDate] = useState(kstDate)
-  const [busy, setBusy] = useState(false)
+  const { register, control, handleSubmit, formState: { errors, isSubmitting } } = useForm<IssueValues>({
+    resolver: zodResolver(issueSchema),
+    defaultValues: { accountId: accounts[0]?.accountId ?? '', type: 'DELAY', title: '', orderCode: '', date: kstDate() },
+  })
   if (!accounts.length) return <p className="mb-3 rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground">{t(`${p}.issueNeedsCustomer`)}</p>
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!accountId || !title.trim() || !date) return
-    setBusy(true)
+  const submit = handleSubmit(async ({ date, ...f }) => {
     // 날짜만 고르므로 한국시간 0시로 보낸다
-    const ok = await addIssue({ accountId, type, title: title.trim(), orderCode: orderCode.trim() || null, occurredAt: `${date}T00:00:00+09:00` })
-    setBusy(false)
-    if (ok) onDone()
-  }
+    if (await addIssue({ ...f, orderCode: f.orderCode || null, occurredAt: `${date}T00:00:00+09:00` })) onDone()
+  })
   return (
-    <form onSubmit={submit} className="mb-3 grid gap-2 rounded-xl bg-muted/50 p-3 sm:grid-cols-2">
-      <Pick label={t(`${p}.issueCustomer`)} value={accountId} onChange={setAccountId} options={accounts.map((a) => ({ value: a.accountId, label: a.name }))} />
-      <Pick label={t(`${p}.issueType`)} value={type} onChange={(v) => setType(v as FactoryIssue['type'])} options={(['DELAY', 'DEFECT', 'ETC'] as const).map((v) => ({ value: v, label: t(`${p}.issueTypes.${v}`) }))} />
-      <Input className="h-10 sm:col-span-2" maxLength={300} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t(`${p}.issueTitle`)} aria-label={t(`${p}.issueTitle`)} />
-      <Input className="h-10" maxLength={100} value={orderCode} onChange={(e) => setOrderCode(e.target.value)} placeholder={t(`${p}.issueOrder`)} aria-label={t(`${p}.issueOrder`)} />
-      <Input type="date" className="h-10" value={date} onChange={(e) => setDate(e.target.value)} aria-label={t(`${p}.issueDate`)} />
-      <Button type="submit" className="h-10 sm:col-span-2" disabled={busy || !accountId || !title.trim() || !date}>{t('adminPages.register')}</Button>
+    <form noValidate onSubmit={submit} className="mb-3 grid gap-2 rounded-xl bg-muted/50 p-3 sm:grid-cols-2">
+      <div className="space-y-1.5">
+        <FormPick control={control} name="accountId" label={t(`${p}.issueCustomer`)} options={accounts.map((a) => ({ value: a.accountId, label: a.name }))} />
+        <FieldError error={errors.accountId?.message} />
+      </div>
+      <FormPick control={control} name="type" label={t(`${p}.issueType`)} options={(['DELAY', 'DEFECT', 'ETC'] as const).map((v) => ({ value: v, label: t(`${p}.issueTypes.${v}`) }))} />
+      <div className="space-y-1.5 sm:col-span-2">
+        <Input className="h-10" maxLength={300} {...register('title')} aria-invalid={!!errors.title} placeholder={t(`${p}.issueTitle`)} aria-label={t(`${p}.issueTitle`)} />
+        <FieldError error={errors.title?.message} />
+      </div>
+      <Input className="h-10" maxLength={100} {...register('orderCode')} placeholder={t(`${p}.issueOrder`)} aria-label={t(`${p}.issueOrder`)} />
+      <div className="space-y-1.5">
+        <FormDate control={control} name="date" label={t(`${p}.issueDate`)} />
+        <FieldError error={errors.date?.message} />
+      </div>
+      <Button type="submit" className="h-10 sm:col-span-2" disabled={isSubmitting}>{t('adminPages.register')}</Button>
+    </form>
+  )
+}
+
+/** 내부 메모 추가 */
+function NoteForm({ add }: { add: (content: string) => Promise<unknown> }) {
+  const { t } = useTranslation()
+  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm({ resolver: zodResolver(noteSchema), defaultValues: { content: '' } })
+  const submit = handleSubmit(async (f) => {
+    if (await add(f.content)) reset()
+  })
+  return (
+    <form noValidate onSubmit={submit} className="mt-3">
+      <div className="flex gap-2">
+        <Input maxLength={5000} {...register('content')} aria-invalid={!!errors.content} placeholder={t(`${p}.memoPlaceholder`)} aria-label={t(`${p}.memo`)} className="h-10" />
+        <Button type="submit" disabled={isSubmitting} className="h-10 bg-foreground text-background hover:bg-foreground/90">{t('adminPages.register')}</Button>
+      </div>
+      <FieldError error={errors.content?.message} className="mt-1.5" />
     </form>
   )
 }
@@ -98,12 +123,6 @@ export default function AdminFactoryDetail() {
     setBusy(false)
     if (ok && okMsg) toast.success(okMsg)
     return ok
-  }
-  const addNote = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const form = e.currentTarget
-    const content = String(new FormData(form).get('memo') ?? '').trim()
-    if (content && (await run(() => actions.addNote(f.id, content)))) form.reset()
   }
 
   return (
@@ -245,10 +264,7 @@ export default function AdminFactoryDetail() {
                 </li>
               ))}
             </ul>
-            <form onSubmit={addNote} className="mt-3 flex gap-2">
-              <Input name="memo" maxLength={5000} placeholder={t(`${p}.memoPlaceholder`)} aria-label={t(`${p}.memo`)} className="h-10" />
-              <Button type="submit" disabled={busy} className="h-10 bg-foreground text-background hover:bg-foreground/90">{t('adminPages.register')}</Button>
-            </form>
+            <NoteForm add={(content) => actions.addNote(f.id, content)} />
           </Panel>
         </div>
       </div>

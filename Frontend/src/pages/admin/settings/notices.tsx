@@ -1,10 +1,15 @@
+import { zodResolver } from '@hookform/resolvers/zod'
 import { Pin } from 'lucide-react'
 import { useState } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
+import { FormDate } from '@/components/form/date-input'
+import { Field, FieldError } from '@/components/form/field'
 import { Pager } from '@/components/pager'
 import { Badge } from '@/components/ui/badge'
+import { ask } from '@/components/ui/ask'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -12,6 +17,7 @@ import { day, kstDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useCustomerList } from '../customers/data'
 import { FileBox } from '../file-box'
+import { noticeSchema, type NoticeForm } from '../schema'
 import { td, th } from '../styles'
 import { Panel, Switch } from '../ui'
 import { noticeState, PAGE_SIZE, useNotice, useNoticeFiles, useNotices, useSettingsActions, type NoticeDetail, type NoticeInput } from './data'
@@ -43,46 +49,46 @@ function Composer({ initial, onClose }: { initial?: NoticeDetail; onClose: (save
   const { t } = useTranslation()
   const customers = useCustomerList()
   const { saveNotice, archiveNotice } = useSettingsActions()
-  const [title, setTitle] = useState(initial?.title ?? '')
-  const [body, setBody] = useState(initial?.body ?? '')
-  const [audience, setAudience] = useState<NoticeInput['audience']>(initial?.audience ?? 'ALL')
-  const [accountIds, setAccountIds] = useState<string[]>(initial?.accountIds ?? [])
-  const [from, setFrom] = useState(() => kstDate(initial?.startsAt))
-  const [to, setTo] = useState(initial?.endsAt ? kstDate(initial.endsAt) : '')
-  const [pinned, setPinned] = useState(initial?.pinned ?? false)
-  const [popup, setPopup] = useState(initial?.popup ?? false)
+  const { register, control, setValue, handleSubmit, formState: { errors, isSubmitted, isSubmitting } } = useForm<NoticeForm>({
+    resolver: zodResolver(noticeSchema),
+    defaultValues: {
+      title: initial?.title ?? '',
+      body: initial?.body ?? '',
+      audience: initial?.audience ?? 'ALL',
+      accountIds: initial?.accountIds ?? [],
+      from: kstDate(initial?.startsAt),
+      to: initial?.endsAt ? kstDate(initial.endsAt) : '',
+      pinned: initial?.pinned ?? false,
+      popup: initial?.popup ?? false,
+    },
+  })
+  const f = useWatch({ control }) as NoticeForm
   const [preview, setPreview] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [archiving, setArchiving] = useState(false)
+  const busy = isSubmitting || archiving
 
-  const valid = !!title.trim() && !!body.trim() && !!from && (!to || to >= from) && (audience === 'ALL' || accountIds.length > 0)
-  const save = async (status: NoticeInput['status']) => {
-    if (!valid) return toast.error(t(`${p}.required`))
-    setBusy(true)
-    // 날짜만 고르므로 시작은 한국시간 0시, 종료는 그날 끝까지
-    const saved = await saveNotice(
-      {
-        title: title.trim(),
-        body: body.trim(),
-        audience,
-        accountIds: audience === 'ALL' ? [] : accountIds,
-        status,
-        pinned,
-        popup,
-        startsAt: `${from}T00:00:00+09:00`,
-        endsAt: to ? `${to}T23:59:59+09:00` : null,
-      },
-      initial?.id,
-    )
-    setBusy(false)
-    if (!saved) return
-    toast.success(t(status === 'PUBLISHED' ? `${p}.published` : 'adminPages.draftSaved'))
-    onClose(saved === true ? undefined : saved.id)
-  }
+  const save = (status: NoticeInput['status']) =>
+    handleSubmit(async ({ from, to, ...v }) => {
+      // 날짜만 고르므로 시작은 한국시간 0시, 종료는 그날 끝까지
+      const saved = await saveNotice(
+        {
+          ...v,
+          accountIds: v.audience === 'ALL' ? [] : v.accountIds,
+          status,
+          startsAt: `${from}T00:00:00+09:00`,
+          endsAt: to ? `${to}T23:59:59+09:00` : null,
+        },
+        initial?.id,
+      )
+      if (!saved) return
+      toast.success(t(status === 'PUBLISHED' ? `${p}.published` : 'adminPages.draftSaved'))
+      onClose(saved === true ? undefined : saved.id)
+    })
   const archive = async () => {
-    if (!initial || !window.confirm(t(`${p}.archiveConfirm`))) return
-    setBusy(true)
+    if (!initial || (await ask({ title: t(`${p}.archiveConfirm`), desc: t(`${p}.archiveDesc`), ok: t(`${p}.archive`), danger: true })) === null) return
+    setArchiving(true)
     const ok = await archiveNotice(initial.id)
-    setBusy(false)
+    setArchiving(false)
     if (ok) {
       toast.success(t(`${p}.archived`))
       onClose()
@@ -96,16 +102,15 @@ function Composer({ initial, onClose }: { initial?: NoticeDetail; onClose: (save
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => setPreview((v) => !v)}>{t(`${p}.preview`)}</Button>
           {initial && initial.status !== 'ARCHIVED' && <Button variant="outline" className="text-destructive" disabled={busy} onClick={archive}>{t(`${p}.archive`)}</Button>}
-          <Button variant="outline" disabled={busy || !valid} onClick={() => save('DRAFT')}>{t('adminPages.saveDraft')}</Button>
-          <Button className="font-bold" disabled={busy || !valid} onClick={() => save('PUBLISHED')}>{t(`${p}.publish`)}</Button>
+          <Button variant="outline" disabled={busy} onClick={save('DRAFT')}>{t('adminPages.saveDraft')}</Button>
+          <Button className="font-bold" disabled={busy} onClick={save('PUBLISHED')}>{t(`${p}.publish`)}</Button>
         </div>
       }
     >
       <div className="space-y-4">
-        <label className="block space-y-1.5 text-[13px] font-semibold">
-          {t(`${p}.fields.title`)}
-          <Input className="h-11" maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} />
-        </label>
+        <Field label={t(`${p}.fields.title`)} htmlFor="n-title" required error={errors.title?.message}>
+          <Input id="n-title" className="h-11" maxLength={200} {...register('title')} aria-invalid={!!errors.title} />
+        </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5 text-[13px] font-semibold">
             {t(`${p}.fields.target`)}
@@ -114,15 +119,15 @@ function Composer({ initial, onClose }: { initial?: NoticeDetail; onClose: (save
                 <button
                   key={v}
                   type="button"
-                  aria-pressed={audience === v}
-                  onClick={() => setAudience(v)}
-                  className={cn('rounded-lg border px-3 py-2 text-[13px]', audience === v ? 'border-primary bg-primary-soft font-semibold text-primary' : 'font-normal hover:bg-muted')}
+                  aria-pressed={f.audience === v}
+                  onClick={() => setValue('audience', v, { shouldValidate: isSubmitted })}
+                  className={cn('rounded-lg border px-3 py-2 text-[13px]', f.audience === v ? 'border-primary bg-primary-soft font-semibold text-primary' : 'font-normal hover:bg-muted')}
                 >
                   {t(`${p}.targets.${v}`)}
                 </button>
               ))}
             </div>
-            {audience === 'SELECTED' && (
+            {f.audience === 'SELECTED' && (
               <ul className="max-h-40 space-y-1 overflow-y-auto rounded-lg border p-2 font-normal">
                 {customers.map((c) => (
                   <li key={c.id}>
@@ -130,8 +135,8 @@ function Composer({ initial, onClose }: { initial?: NoticeDetail; onClose: (save
                       <input
                         type="checkbox"
                         className="accent-primary"
-                        checked={accountIds.includes(c.id)}
-                        onChange={(e) => setAccountIds((l) => (e.target.checked ? [...l, c.id] : l.filter((x) => x !== c.id)))}
+                        checked={f.accountIds.includes(c.id)}
+                        onChange={(e) => setValue('accountIds', e.target.checked ? [...f.accountIds, c.id] : f.accountIds.filter((x) => x !== c.id), { shouldValidate: isSubmitted })}
                       />
                       {c.name}
                     </label>
@@ -139,29 +144,30 @@ function Composer({ initial, onClose }: { initial?: NoticeDetail; onClose: (save
                 ))}
               </ul>
             )}
+            {f.audience === 'SELECTED' && <FieldError error={errors.accountIds?.message} />}
           </div>
           <div className="space-y-1.5 text-[13px] font-semibold">
             {t(`${p}.fields.period`)}
             <div className="flex items-center gap-2">
-              <Input type="date" className="h-10" value={from} onChange={(e) => setFrom(e.target.value)} aria-label={t(`${p}.fields.from`)} />
+              <FormDate control={control} name="from" label={t(`${p}.fields.from`)} />
               ~
-              <Input type="date" className="h-10" value={to} min={from} onChange={(e) => setTo(e.target.value)} aria-label={t(`${p}.fields.to`)} />
+              <FormDate control={control} name="to" label={t(`${p}.fields.to`)} min={f.from} clearable />
             </div>
+            <FieldError error={errors.from?.message ?? errors.to?.message} />
             <p className="text-xs font-normal text-muted-foreground">{t(`${p}.periodHint`)}</p>
           </div>
         </div>
         {/* ponytail: 서식 편집기는 없이 일반 텍스트. BE도 본문을 HTML로 넣지 않는 일반 텍스트로 다룬다 */}
-        <label className="block space-y-1.5 text-[13px] font-semibold">
-          {t(`${p}.fields.body`)}
-          <Textarea rows={8} maxLength={20000} value={body} onChange={(e) => setBody(e.target.value)} placeholder={t(`${p}.bodyPlaceholder`)} />
-        </label>
+        <Field label={t(`${p}.fields.body`)} htmlFor="n-body" required error={errors.body?.message}>
+          <Textarea id="n-body" rows={8} maxLength={20000} {...register('body')} aria-invalid={!!errors.body} placeholder={t(`${p}.bodyPlaceholder`)} />
+        </Field>
         {preview && (
           <div className="rounded-xl border bg-muted/40 p-4">
             <div className="mb-2 flex items-center gap-2">
-              <Badge variant={pinned ? 'danger' : 'info'}>{t(pinned ? 'home.notice.important' : 'home.notice.normal')}</Badge>
-              <b className="text-sm">{title || '-'}</b>
+              <Badge variant={f.pinned ? 'danger' : 'info'}>{t(f.pinned ? 'home.notice.important' : 'home.notice.normal')}</Badge>
+              <b className="text-sm">{f.title || '-'}</b>
             </div>
-            <p className="text-sm leading-relaxed whitespace-pre-line">{body || '-'}</p>
+            <p className="text-sm leading-relaxed whitespace-pre-line">{f.body || '-'}</p>
           </div>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
@@ -170,11 +176,11 @@ function Composer({ initial, onClose }: { initial?: NoticeDetail; onClose: (save
             <div className="font-semibold">{t(`${p}.fields.display`)}</div>
             <div className="flex items-center justify-between">
               {t(`${p}.pin`)}
-              <Switch checked={pinned} onChange={setPinned} label={t(`${p}.pin`)} />
+              <Switch checked={f.pinned} onChange={(v) => setValue('pinned', v)} label={t(`${p}.pin`)} />
             </div>
             <div className="flex items-center justify-between">
               {t(`${p}.popup`)}
-              <Switch checked={popup} onChange={setPopup} label={t(`${p}.popup`)} />
+              <Switch checked={f.popup} onChange={(v) => setValue('popup', v)} label={t(`${p}.popup`)} />
             </div>
           </div>
         </div>

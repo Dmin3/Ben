@@ -1,7 +1,7 @@
 import { Settings, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NavLink } from 'react-router'
+import { Link, NavLink } from 'react-router'
 import logoDark from '@/assets/logo-dark.svg'
 import logo from '@/assets/logo.svg'
 import { cn } from '@/lib/utils'
@@ -40,15 +40,15 @@ function Avatar({ name, className }: { name: string; className?: string }) {
 }
 
 /** 데스크톱(lg 이상): 왼쪽 고정 사이드바 (시안: 로고 · 사용자 카드 · 아이콘 메뉴). 사용자 카드를 누르면 설정 모달 */
-export function Sidebar({ items, user }: { items: NavItem[]; user: User }) {
+export function Sidebar({ items, user, footer }: { items: NavItem[]; user: User; footer?: ReactNode }) {
   const { t } = useTranslation()
   const [settingsOpen, setSettingsOpen] = useState(false)
 
   return (
     <aside className="sticky top-0 hidden h-svh w-62 shrink-0 flex-col overflow-y-auto border-r bg-sidebar px-4 py-6 lg:flex">
-      <div className="mb-6 px-2">
+      <Link to="/" className="mb-6 self-start px-2">
         <Logo className="h-9" />
-      </div>
+      </Link>
       <button
         type="button"
         onClick={() => setSettingsOpen(true)}
@@ -96,6 +96,7 @@ export function Sidebar({ items, user }: { items: NavItem[]; user: User }) {
           </NavLink>
         ))}
       </nav>
+      {footer && <div className="mt-auto pt-6">{footer}</div>}
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} showLogout />
     </aside>
   )
@@ -108,7 +109,9 @@ export function MobileHeader({ user, profileTo, extra }: { user: User; profileTo
 
   return (
     <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b bg-sidebar px-4 lg:hidden">
-      <Logo className="h-7 sm:h-9" />
+      <Link to="/">
+        <Logo className="h-7 sm:h-9" />
+      </Link>
       <div className="flex items-center gap-0.5 sm:gap-1">
         {extra}
         <button

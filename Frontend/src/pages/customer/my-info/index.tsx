@@ -1,4 +1,4 @@
-import { ChevronRight, Users } from 'lucide-react'
+import { ChevronRight, CircleQuestionMark, Users } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -9,12 +9,14 @@ import { CompanyCard } from './company-card'
 import { ContactCard } from './contact-card'
 import { useMyInfo } from './data'
 import { useMembershipRequests } from '../members/data'
+import { startMyInfoTour, useMenuTour } from '../tour'
 import { ProfileCard } from './profile-card'
 
 export default function MyInfo() {
   const { t } = useTranslation()
   const { data: info, error, refetch } = useMyInfo()
   const { data: requests = [] } = useMembershipRequests()
+  const startTour = useMenuTour()
 
   if (error) {
     // 로그인이 풀렸으면 로그인 화면으로
@@ -35,7 +37,19 @@ export default function MyInfo() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-[22px] font-bold">{t('myInfo.title')}</h1>
+      <div className="flex items-center gap-1">
+        <h1 className="text-[22px] font-bold">{t('myInfo.title')}</h1>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="text-muted-foreground"
+          aria-label={t('myInfo.guide.open')}
+          title={t('myInfo.guide.open')}
+          onClick={startMyInfoTour}
+        >
+          <CircleQuestionMark className="size-5" />
+        </Button>
+      </div>
 
       <ProfileCard profile={info.profile} />
 
@@ -69,6 +83,15 @@ export default function MyInfo() {
           <AccountCard account={info.account} />
         </div>
       </div>
+
+      {/* 데스크톱은 사이드바 아래에 있다 */}
+      <Button
+        variant="ghost"
+        className="h-11 w-full text-muted-foreground lg:hidden"
+        onClick={() => startTour?.()}
+      >
+        <CircleQuestionMark /> {t('nav.tourAgain')}
+      </Button>
     </div>
   )
 }

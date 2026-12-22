@@ -1,4 +1,5 @@
 import { download } from '@/lib/download'
+import { Copy } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate } from 'react-router'
@@ -8,12 +9,17 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { InfoRow } from '../my-info/info-parts'
 import { AlertsCard } from './alerts-card'
 import { BalanceCard } from './balance-card'
-import { invoiceUrl, useDepositAlerts, useDepositOverview, type RemittanceAccount } from './data'
+import { invoiceUrl, REMITTANCE, useDepositAlerts, useDepositOverview } from './data'
 import { HistoryCard } from './history-card'
 
-function TtGuideDialog({ account, open, onOpenChange }: { account: RemittanceAccount | null; open: boolean; onOpenChange: (open: boolean) => void }) {
+function TtGuideDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation()
-  const rows = ['bank', 'swift', 'account', 'holder', 'address'] as const
+  const rows = ['holder', 'holderAddress', 'bank', 'address', 'swift', 'account'] as const
+  // 화면에 보이는 그대로 "항목: 값"을 한 줄씩
+  const copyAll = () =>
+    navigator.clipboard
+      .writeText(rows.map((key) => `${t(`deposit.tt.${key}`)}: ${REMITTANCE[key]}`).join('\n'))
+      .then(() => toast.success(t('deposit.tt.copied')))
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -21,19 +27,18 @@ function TtGuideDialog({ account, open, onOpenChange }: { account: RemittanceAcc
           <DialogTitle>{t('deposit.tt.title')}</DialogTitle>
           <DialogDescription>{t('deposit.tt.description')}</DialogDescription>
         </DialogHeader>
-        {account ? (
-          <dl className="mt-2">
-            {rows.map((key) => (
-              <InfoRow key={key} label={t(`deposit.tt.${key}`)}>
-                {account[key]}
-              </InfoRow>
-            ))}
-          </dl>
-        ) : (
-          <p className="mt-2 text-sm text-muted-foreground">{t('deposit.tt.none')}</p>
-        )}
+        <dl className="mt-2">
+          {rows.map((key) => (
+            <InfoRow key={key} label={t(`deposit.tt.${key}`)}>
+              {REMITTANCE[key]}
+            </InfoRow>
+          ))}
+        </dl>
         <p className="mt-3 rounded-lg bg-warning-subtle px-3 py-2.5 text-[13px]">{t('deposit.tt.note')}</p>
         <DialogFooter>
+          <Button variant="outline" className="h-10 px-4" onClick={copyAll}>
+            <Copy /> {t('deposit.tt.copy')}
+          </Button>
           <DialogClose render={<Button className="h-10 px-5" />}>{t('common.close')}</DialogClose>
         </DialogFooter>
       </DialogContent>
@@ -47,8 +52,8 @@ export default function Deposit() {
   const { data, error } = useDepositOverview()
   const { data: alerts = [] } = useDepositAlerts()
 
-  // 가장 최근 인보이스를 받는다
-  const downloadInvoice = () => (data?.invoice ? download(invoiceUrl(data.invoice.id)) : toast(t('deposit.noInvoice')))
+  // BEN이 올린 인보이스가 있으면 가장 최근 것, 없으면 고객이 채워 쓰는 양식(public 폴더)을 받는다
+  const downloadInvoice = () => download(data?.invoice ? invoiceUrl(data.invoice.id) : '/SAMPLE CI - HANMAO.xlsx')
 
   if (!data) {
     if ((error as { status?: number } | null)?.status === 401) return <Navigate to="/login" replace />
@@ -73,7 +78,7 @@ export default function Deposit() {
 
       <HistoryCard />
 
-      <TtGuideDialog account={data.remittance} open={ttOpen} onOpenChange={setTtOpen} />
+      <TtGuideDialog open={ttOpen} onOpenChange={setTtOpen} />
     </div>
   )
 }

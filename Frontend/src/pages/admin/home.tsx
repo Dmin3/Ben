@@ -72,7 +72,7 @@ function StepProgress({ counts }: { counts: AdminDashboard['stepCounts'] }) {
               {i < all.length - 1 && <span aria-hidden className="absolute top-[7px] left-1/2 h-0.5 w-full bg-primary" />}
               <span className="relative size-4 rounded-full border-2 border-primary bg-card" />
               <span className="text-xs text-muted-foreground">{t(`adminPages.steps.${s}`)}</span>
-              <Link to={`/admin/orders/${kind}`} className="text-2xl font-extrabold tabular-nums hover:underline">
+              <Link to={`/admin/orders/${kind}?step=${s}`} className="text-2xl font-extrabold tabular-nums hover:underline">
                 {counts[kind][i]}
               </Link>
             </li>
@@ -246,9 +246,9 @@ export default function AdminHome() {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Kpi to="/admin/orders/incoming" className="ring-primary" icon={<Mail className="size-5" />} iconClass="bg-primary-soft text-primary" label={t(`${k}.newOrders`)} value={<span className="text-primary">{data.newOrders}</span>} note={t(`${k}.newOrdersNote`)} noteClass="text-primary" />
         <Kpi to="/admin/orders" icon={<Package className="size-5" />} iconClass="bg-primary-soft text-primary" label={t(`${k}.active`)} value={data.active.value} note={vs(data.active)} noteClass="text-success" />
-        <Kpi to="/admin/orders" icon={<Clock className="size-5" />} iconClass="bg-danger-subtle text-destructive" label={t(`${k}.delayed`)} value={<span className="text-destructive">{data.delayed.value}</span>} note={vs(data.delayed)} noteClass="text-success" />
-        <Kpi to="/admin/orders/logistics" icon={<Truck className="size-5" />} iconClass="bg-success-soft text-success" label={t(`${k}.shipToday`)} value={data.shipToday.value} note={vs(data.shipToday)} />
-        <Kpi to="/admin/customers" icon={<CreditCard className="size-5" />} iconClass="bg-warning-soft text-warning" label={t(`${k}.shortage`)} value={<span className="text-warning">{data.shortage}</span>} note={t(`${k}.shortageNote`)} noteClass="text-warning" />
+        <Kpi to="/admin/orders?filter=delayed" icon={<Clock className="size-5" />} iconClass="bg-danger-subtle text-destructive" label={t(`${k}.delayed`)} value={<span className="text-destructive">{data.delayed.value}</span>} note={vs(data.delayed)} noteClass="text-success" />
+        <Kpi to="/admin/orders?filter=ship_today" icon={<Truck className="size-5" />} iconClass="bg-success-soft text-success" label={t(`${k}.shipToday`)} value={data.shipToday.value} note={vs(data.shipToday)} />
+        <Kpi to="/admin/customers?status=SHORTAGE" icon={<CreditCard className="size-5" />} iconClass="bg-warning-soft text-warning" label={t(`${k}.shortage`)} value={<span className="text-warning">{data.shortage}</span>} note={t(`${k}.shortageNote`)} noteClass="text-warning" />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">

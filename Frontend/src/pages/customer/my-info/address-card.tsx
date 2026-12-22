@@ -14,7 +14,7 @@ export function AddressCard({ addresses, canEdit }: { addresses: MyAddress[]; ca
   const sorted = addresses
 
   return (
-    <Card>
+    <Card id="my-info-address">
       <CardHeader>
         <CardTitle>{t('myInfo.address.title')}</CardTitle>
         {canEdit && (

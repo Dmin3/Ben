@@ -2,6 +2,7 @@ import { CheckCircle2 } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Field } from '@/components/form/field'
+import { PhoneInput } from '@/components/form/phone-input'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { postJson } from '@/lib/api'
@@ -111,12 +112,8 @@ export function PhoneVerify({
     <div className="space-y-3">
       <Field label={t('signup.phone')} htmlFor={`${id}-phone`} required error={inputError ?? (verified ? undefined : error)}>
         <div className="flex gap-2">
-          <Input
+          <PhoneInput
             id={`${id}-phone`}
-            type="tel"
-            inputMode="numeric"
-            autoComplete="tel"
-            placeholder="010-0000-0000"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             onKeyDown={(e) => onEnter(e, send)}

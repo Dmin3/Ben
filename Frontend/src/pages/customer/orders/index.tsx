@@ -1,8 +1,10 @@
+import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowLeft, Clock, RefreshCw } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
+import { FieldError } from '@/components/form/field'
 import { OrderProgress } from '@/components/order/order-progress'
 import { OrderStatusBadge } from '@/components/order/order-status-badge'
 import { KIND_BADGE } from '@/components/order/steps'
@@ -14,6 +16,7 @@ import { useOemProducts } from '@/lib/oem'
 import { badgeOf, isDelayed, shortCode, totalQty, useOrder, useOrderActions, type OrderDetail } from '@/lib/orders'
 import { cn } from '@/lib/utils'
 import type { ReorderState } from '../products/reorder'
+import { replySchema } from './schema'
 import { FilesTab, PaymentTab, ProgressTab, RequestTab } from './tabs'
 
 const ORDER_TABS = ['progress', 'request', 'files', 'payment'] as const
@@ -39,26 +42,20 @@ function BackLink() {
 function ReplyBox({ order, title, message }: { order: OrderDetail; title: string; message?: string | null }) {
   const { t } = useTranslation()
   const { reply } = useOrderActions()
-  const [busy, setBusy] = useState(false)
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const form = e.currentTarget
-    const text = String(new FormData(form).get('reply') ?? '').trim()
-    if (!text) return
-    setBusy(true)
-    const ok = await reply(order, text)
-    setBusy(false)
-    if (!ok) return
-    form.reset()
+  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm({ resolver: zodResolver(replySchema), defaultValues: { reply: '' } })
+  const submit = handleSubmit(async (f) => {
+    if (!(await reply(order, f.reply))) return
+    reset()
     toast.success(t('orderDetail.replied'))
-  }
+  })
   return (
-    <form onSubmit={submit} className="space-y-2.5 rounded-xl bg-warning-subtle p-4">
+    <form noValidate onSubmit={submit} className="space-y-2.5 rounded-xl bg-warning-subtle p-4">
       <div className="text-sm font-bold">{title}</div>
       {message && <p className="text-[13px] whitespace-pre-line">{message}</p>}
-      <Textarea name="reply" rows={3} required maxLength={500} className="bg-card" placeholder={t('orderDetail.replyPlaceholder')} aria-label={title} />
+      <Textarea rows={3} maxLength={500} className="bg-card" placeholder={t('orderDetail.replyPlaceholder')} aria-label={title} {...register('reply')} aria-invalid={!!errors.reply} />
+      <FieldError error={errors.reply?.message} />
       <div className="flex justify-end">
-        <Button type="submit" disabled={busy}>
+        <Button type="submit" disabled={isSubmitting}>
           {t('orderDetail.replySubmit')}
         </Button>
       </div>

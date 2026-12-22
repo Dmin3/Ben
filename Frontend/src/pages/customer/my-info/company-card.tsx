@@ -8,6 +8,8 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/componen
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { patchJson } from '@/lib/api'
+import type { CertificateFields } from '@/lib/business-certificate'
+import { CertificateRow } from './certificate-row'
 import { useSaveMyInfo, type MyInfo } from './data'
 import { DialogForm, EditButton, InfoRow } from './info-parts'
 import { companySchema, type CompanyForm } from './schema'
@@ -18,6 +20,8 @@ export function CompanyCard({ company, canEdit }: { company: Company; canEdit: b
   const { t } = useTranslation()
   const save = useSaveMyInfo()
   const [open, setOpen] = useState(false)
+  // 사업자등록증에서 읽은 값. 바로 저장하지 않고 수정 창에 채워 확인받는다
+  const [read, setRead] = useState<CertificateFields>()
 
   const onSave = async (v: CompanyForm) => {
     const ok = await save(
@@ -35,12 +39,17 @@ export function CompanyCard({ company, canEdit }: { company: Company; canEdit: b
   }
 
   return (
-    <Card>
+    <Card id="my-info-company">
       <CardHeader>
         <CardTitle>{t('myInfo.company.title')}</CardTitle>
         {canEdit && (
           <CardAction>
-            <EditButton onClick={() => setOpen(true)} />
+            <EditButton
+              onClick={() => {
+                setRead(undefined)
+                setOpen(true)
+              }}
+            />
           </CardAction>
         )}
       </CardHeader>
@@ -56,21 +65,27 @@ export function CompanyCard({ company, canEdit }: { company: Company; canEdit: b
           <InfoRow label={t('myInfo.company.ceo')}>{company.ceoName ?? '-'}</InfoRow>
           <InfoRow label={t('myInfo.company.businessType')}>{company.businessType ?? '-'}</InfoRow>
           <InfoRow label={t('myInfo.company.address')}>{company.address ?? '-'}</InfoRow>
-          {/* ponytail: 사업자등록증 업로드 API가 아직 없어 표시만. 업로드 API가 생기면 수정 창에 파일 선택을 다시 넣는다 */}
-          <InfoRow label={t('myInfo.company.certificate')}>{company.certificate ?? '-'}</InfoRow>
+          <CertificateRow
+            certificate={company.certificate}
+            canEdit={canEdit}
+            onRead={(fields) => {
+              setRead(fields)
+              setOpen(true)
+            }}
+          />
         </dl>
       </CardContent>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
-          <CompanyEditForm value={company} onSave={onSave} />
+          <CompanyEditForm value={company} read={read} onSave={onSave} />
         </DialogContent>
       </Dialog>
     </Card>
   )
 }
 
-function CompanyEditForm({ value, onSave }: { value: Company; onSave: (v: CompanyForm) => Promise<void> }) {
+function CompanyEditForm({ value, read, onSave }: { value: Company; read?: CertificateFields; onSave: (v: CompanyForm) => Promise<void> }) {
   const { t } = useTranslation()
   const {
     register,
@@ -84,11 +99,12 @@ function CompanyEditForm({ value, onSave }: { value: Company; onSave: (v: Compan
       ceo: value.ceoName ?? '',
       businessType: value.businessType ?? '',
       address: value.address ?? '',
+      ...read,
     },
   })
 
   return (
-    <DialogForm title={t('myInfo.company.editTitle')} onSubmit={handleSubmit(onSave)}>
+    <DialogForm title={t('myInfo.company.editTitle')} description={read && t('myInfo.company.certificateRead')} onSubmit={handleSubmit(onSave)}>
       <Field label={t('myInfo.company.name')} htmlFor="c-name" required error={errors.name?.message}>
         <Input id="c-name" {...register('name')} aria-invalid={!!errors.name} />
       </Field>

@@ -1,6 +1,9 @@
+import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
+import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { Field, FieldError } from '@/components/form/field'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -8,8 +11,9 @@ import { Input } from '@/components/ui/input'
 import { day } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useAdminUser } from '../me'
+import { reasonSchema, staffSchema, type ReasonForm, type StaffForm } from '../schema'
 import { td, th } from '../styles'
-import { DarkBadge, Initial, Panel, Pick, Switch } from '../ui'
+import { DarkBadge, FormPick, Initial, Panel, Pick, Switch } from '../ui'
 import { useSettingsActions, useStaff, type Staff, type StaffRole } from './data'
 
 const p = 'adminPages.settings.roles'
@@ -30,30 +34,20 @@ function RoleBadge({ role }: { role: StaffRole }) {
 function CreateDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const { t } = useTranslation()
   const { createStaff } = useSettingsActions()
-  const [form, setForm] = useState({ email: '', name: '', password: '', title: '', systemRole: 'BEN_ADMIN' as StaffRole })
-  const [busy, setBusy] = useState(false)
-  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim()) && !!form.name.trim() && form.password.length >= 10 && form.password.length <= 128
-  const submit = async () => {
-    setBusy(true)
-    const ok = await createStaff({ ...form, email: form.email.trim(), name: form.name.trim(), title: form.title.trim() })
-    setBusy(false)
-    if (!ok) return
-    toast.success(t(`${p}.created`, { name: form.name.trim() }))
-    setForm({ email: '', name: '', password: '', title: '', systemRole: 'BEN_ADMIN' })
+  const { register, control, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<StaffForm>({
+    resolver: zodResolver(staffSchema),
+    defaultValues: { email: '', name: '', password: '', title: '', systemRole: 'BEN_ADMIN' },
+  })
+  const submit = handleSubmit(async (f) => {
+    if (!(await createStaff(f))) return
+    toast.success(t(`${p}.created`, { name: f.name }))
+    reset()
     onOpenChange(false)
-  }
+  })
   const field = (k: 'email' | 'name' | 'password' | 'title', type = 'text', max = 100) => (
-    <label className="block space-y-1.5 text-[13px] font-semibold">
-      {t(`${p}.fields.${k}`)}
-      <Input
-        className="h-10"
-        type={type}
-        maxLength={max}
-        autoComplete={k === 'password' ? 'new-password' : 'off'}
-        value={form[k]}
-        onChange={(e) => setForm((f) => ({ ...f, [k]: e.target.value }))}
-      />
-    </label>
+    <Field label={t(`${p}.fields.${k}`)} htmlFor={`s-${k}`} required={k !== 'title'} error={errors[k]?.message}>
+      <Input id={`s-${k}`} className="h-10" type={type} maxLength={max} autoComplete={k === 'password' ? 'new-password' : 'off'} {...register(k)} aria-invalid={!!errors[k]} />
+    </Field>
   )
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -67,11 +61,11 @@ function CreateDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v:
           {field('title')}
           {field('password', 'password', 128)}
           <p className="text-xs text-muted-foreground">{t(`${p}.passwordHint`)}</p>
-          <Pick label={t(`${p}.cols.role`)} value={form.systemRole} onChange={(v) => setForm((f) => ({ ...f, systemRole: v as StaffRole }))} options={ROLES.map((r) => ({ value: r, label: t(`${p}.roleNames.${r}`) }))} />
+          <FormPick control={control} name="systemRole" label={t(`${p}.cols.role`)} options={ROLES.map((r) => ({ value: r, label: t(`${p}.roleNames.${r}`) }))} />
         </div>
         <DialogFooter>
           <DialogClose render={<Button variant="outline" className="h-10 px-4" />}>{t('adminPages.cancel')}</DialogClose>
-          <Button className="h-10 px-5 font-semibold" disabled={!valid || busy} onClick={submit}>{t(`${p}.create`)}</Button>
+          <Button className="h-10 px-5 font-semibold" disabled={isSubmitting} onClick={submit}>{t(`${p}.create`)}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -82,18 +76,13 @@ function CreateDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v:
 function EditDialog({ target, onClose }: { target: (Staff & { next: { systemRole?: StaffRole; active?: boolean } }) | null; onClose: () => void }) {
   const { t } = useTranslation()
   const { updateStaff } = useSettingsActions()
-  const [reason, setReason] = useState('')
-  const [busy, setBusy] = useState(false)
+  const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<ReasonForm>({ resolver: zodResolver(reasonSchema), defaultValues: { reason: '' } })
   if (!target) return null
-  const submit = async () => {
-    setBusy(true)
-    const ok = await updateStaff(target.id, { ...target.next, reason: reason.trim() })
-    setBusy(false)
-    if (!ok) return
+  const submit = handleSubmit(async (f) => {
+    if (!(await updateStaff(target.id, { ...target.next, ...f }))) return
     toast.success(t(`${p}.updated`, { name: target.name }))
-    setReason('')
     onClose()
-  }
+  })
   const change =
     target.next.active !== undefined
       ? t(`${p}.${target.next.active ? 'on' : 'off'}`)
@@ -105,10 +94,13 @@ function EditDialog({ target, onClose }: { target: (Staff & { next: { systemRole
           <DialogTitle>{t(`${p}.changeTitle`, { name: target.name, change })}</DialogTitle>
         </DialogHeader>
         <p className="text-xs text-muted-foreground">{t(`${p}.changeHint`)}</p>
-        <Input className="h-10" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t(`${p}.reasonPlaceholder`)} aria-label={t(`${p}.reasonPlaceholder`)} />
+        <div className="space-y-1.5">
+          <Input className="h-10" maxLength={500} {...register('reason')} aria-invalid={!!errors.reason} placeholder={t(`${p}.reasonPlaceholder`)} aria-label={t(`${p}.reasonPlaceholder`)} />
+          <FieldError error={errors.reason?.message} />
+        </div>
         <DialogFooter>
           <DialogClose render={<Button variant="outline" className="h-10 px-4" />}>{t('adminPages.cancel')}</DialogClose>
-          <Button className="h-10 px-5 font-semibold" disabled={!reason.trim() || busy} onClick={submit}>{t('common.save')}</Button>
+          <Button className="h-10 px-5 font-semibold" disabled={isSubmitting} onClick={submit}>{t('common.save')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

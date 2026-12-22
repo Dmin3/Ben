@@ -1,7 +1,11 @@
+import { zodResolver } from '@hookform/resolvers/zod'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { FormDate } from '@/components/form/date-input'
+import { FieldError } from '@/components/form/field'
 import { Pager } from '@/components/pager'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -10,7 +14,8 @@ import { Input } from '@/components/ui/input'
 import { getJson, must } from '@/lib/api'
 import { cny, day, kstDate, signed } from '@/lib/format'
 import { cn, uuid } from '@/lib/utils'
-import { AMOUNT_RE, useDepositActions, useRequests } from '../deposit/data'
+import { useDepositActions, useRequests } from '../deposit/data'
+import { depositSchema, reverseSchema, type DepositForm, type ReverseForm } from '../schema'
 import { Panel } from '../ui'
 
 // 고객사 예치금 (BE docs/deposit-api.md 운영자). 등록·취소는 승인 요청으로 들어가고 수퍼관리자가 승인해야 반영된다.
@@ -38,50 +43,40 @@ export function DepositPanel({ accountId }: { accountId: string }) {
   const reversed = new Set([...rows.map((r) => r.reversalOf), ...pending.map((r) => r.reversalOf)].filter(Boolean))
 
   // 등록 폼. requestKey는 성공할 때까지 같은 값을 써서 다시 눌러도 두 번 들어가지 않게 한다
-  const [sign, setSign] = useState<1 | -1>(1)
-  const [amount, setAmount] = useState('')
-  const [text, setText] = useState('')
-  const [date, setDate] = useState(kstDate)
-  const [orderCode, setOrderCode] = useState('')
+  const form = useForm<DepositForm>({
+    resolver: zodResolver(depositSchema),
+    defaultValues: { sign: 1, amount: '', description: '', occurredOn: kstDate(), orderCode: '' },
+  })
+  const { errors, isSubmitting } = form.formState
+  const sign = useWatch({ control: form.control, name: 'sign' })
   const [key, setKey] = useState(() => uuid())
-  const [busy, setBusy] = useState(false)
-  const value = amount.replaceAll(',', '').trim()
-  const valid = AMOUNT_RE.test(value) && Number(value) > 0 && text.trim() && date
 
-  const submit = async () => {
-    setBusy(true)
+  const submit = form.handleSubmit(async (f) => {
     const ok = await request(accountId, {
-      amount: sign < 0 ? `-${value}` : value,
-      description: text.trim(),
-      occurredOn: date,
-      ...(orderCode.trim() ? { orderCode: orderCode.trim() } : {}),
+      amount: f.sign < 0 ? `-${f.amount}` : f.amount,
+      description: f.description,
+      occurredOn: f.occurredOn,
+      ...(f.orderCode ? { orderCode: f.orderCode } : {}),
       requestKey: key,
     })
-    setBusy(false)
     if (!ok) return
     toast.success(t(`${p}.added`))
-    setAmount('')
-    setText('')
-    setOrderCode('')
+    form.reset({ ...f, amount: '', description: '', orderCode: '' })
     setKey(uuid())
-  }
+  })
 
   // 취소 거래
   const [target, setTarget] = useState<Tx | null>(null)
-  const [reason, setReason] = useState('')
-  const [reverseDate, setReverseDate] = useState(kstDate)
+  const reverseForm = useForm<ReverseForm>({ resolver: zodResolver(reverseSchema), defaultValues: { description: '', occurredOn: kstDate() } })
+  const reverseErrors = reverseForm.formState.errors
   const [reverseKey, setReverseKey] = useState(() => uuid())
-  const reverse = async () => {
-    if (!target) return
-    setBusy(true)
-    const ok = await requestReverse(accountId, target.id, { description: reason.trim(), occurredOn: reverseDate, requestKey: reverseKey })
-    setBusy(false)
-    if (!ok) return
+  const reverse = reverseForm.handleSubmit(async (f) => {
+    if (!target || !(await requestReverse(accountId, target.id, { ...f, requestKey: reverseKey }))) return
     toast.success(t(`${p}.reversed`))
     setTarget(null)
-    setReason('')
+    reverseForm.reset({ ...f, description: '' })
     setReverseKey(uuid())
-  }
+  })
 
   return (
     <Panel title={t(`${p}.title`)}>
@@ -93,20 +88,29 @@ export function DepositPanel({ accountId }: { accountId: string }) {
                 key={s}
                 type="button"
                 aria-pressed={sign === s}
-                onClick={() => setSign(s)}
+                onClick={() => form.setValue('sign', s)}
                 className={cn('h-10 border px-3 text-sm font-semibold first:rounded-l-lg last:rounded-r-lg', sign === s ? (s > 0 ? 'bg-primary-soft text-primary' : 'bg-danger-subtle text-destructive') : 'bg-card text-muted-foreground')}
               >
                 {t(`${p}.${s > 0 ? 'in' : 'out'}`)}
               </button>
             ))}
           </div>
-          <Input className="h-10 text-right tabular-nums" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" aria-label={t(`${p}.amount`)} />
-          <Input type="date" className="h-10" value={date} onChange={(e) => setDate(e.target.value)} aria-label={t(`${p}.date`)} />
+          <div className="space-y-1.5">
+            <Input className="h-10 text-right tabular-nums" inputMode="decimal" {...form.register('amount')} aria-invalid={!!errors.amount} placeholder="0.00" aria-label={t(`${p}.amount`)} />
+            <FieldError error={errors.amount?.message} />
+          </div>
+          <div className="space-y-1.5">
+            <FormDate control={form.control} name="occurredOn" label={t(`${p}.date`)} />
+            <FieldError error={errors.occurredOn?.message} />
+          </div>
         </div>
         <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_160px_auto]">
-          <Input className="h-10" maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder={t(`${p}.textPlaceholder`)} aria-label={t(`${p}.text`)} />
-          <Input className="h-10" maxLength={100} value={orderCode} onChange={(e) => setOrderCode(e.target.value)} placeholder={t(`${p}.orderPlaceholder`)} aria-label={t(`${p}.order`)} />
-          <Button className="h-10 font-bold" disabled={!valid || busy} onClick={submit}>{t(`${p}.submit`)}</Button>
+          <div className="space-y-1.5">
+            <Input className="h-10" maxLength={500} {...form.register('description')} aria-invalid={!!errors.description} placeholder={t(`${p}.textPlaceholder`)} aria-label={t(`${p}.text`)} />
+            <FieldError error={errors.description?.message} />
+          </div>
+          <Input className="h-10" maxLength={100} {...form.register('orderCode')} placeholder={t(`${p}.orderPlaceholder`)} aria-label={t(`${p}.order`)} />
+          <Button className="h-10 font-bold" disabled={isSubmitting} onClick={submit}>{t(`${p}.submit`)}</Button>
         </div>
         <p className="text-xs text-muted-foreground">{t(`${p}.hint`)}</p>
       </div>
@@ -159,7 +163,11 @@ export function DepositPanel({ accountId }: { accountId: string }) {
       )}
       <Pager page={page} total={data?.total ?? 0} pageSize={PAGE_SIZE} onChange={setPage} className="mt-2" />
 
-      <Dialog open={!!target} onOpenChange={(open) => !open && setTarget(null)}>
+      <Dialog open={!!target} onOpenChange={(open) => {
+        if (open) return
+        setTarget(null)
+        reverseForm.clearErrors()
+      }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t(`${p}.reverseTitle`)}</DialogTitle>
@@ -168,12 +176,18 @@ export function DepositPanel({ accountId }: { accountId: string }) {
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_150px]">
-            <Input className="h-10" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t(`${p}.reasonPlaceholder`)} aria-label={t(`${p}.text`)} />
-            <Input type="date" className="h-10" value={reverseDate} onChange={(e) => setReverseDate(e.target.value)} aria-label={t(`${p}.date`)} />
+            <div className="space-y-1.5">
+              <Input className="h-10" maxLength={500} {...reverseForm.register('description')} aria-invalid={!!reverseErrors.description} placeholder={t(`${p}.reasonPlaceholder`)} aria-label={t(`${p}.text`)} />
+              <FieldError error={reverseErrors.description?.message} />
+            </div>
+            <div className="space-y-1.5">
+              <FormDate control={reverseForm.control} name="occurredOn" label={t(`${p}.date`)} />
+              <FieldError error={reverseErrors.occurredOn?.message} />
+            </div>
           </div>
           <DialogFooter>
-            <DialogClose render={<Button variant="outline" className="h-10 px-4" />}>{t('adminPages.cancel')}</DialogClose>
-            <Button variant="destructive" className="h-10 px-5 font-semibold" disabled={!reason.trim() || !reverseDate || busy} onClick={reverse}>
+            <DialogClose render={<Button variant="outline" className="h-10 px-4" />}>{t('common.close')}</DialogClose>
+            <Button variant="destructive" className="h-10 px-5 font-semibold" disabled={reverseForm.formState.isSubmitting} onClick={reverse}>
               {t(`${p}.reverse`)}
             </Button>
           </DialogFooter>

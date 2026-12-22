@@ -1,7 +1,7 @@
 import { ChevronRight, Search } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { FilterChips } from '@/components/filter-chips'
 import { Pager } from '@/components/pager'
 import { Badge } from '@/components/ui/badge'
@@ -11,31 +11,37 @@ import { useDebounced } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
 import { panel, td, th } from '../styles'
 import { PageHead } from '../ui'
-import { PAGE_SIZE, useCustomers, type CustomerStatus } from './data'
+import { PAGE_SIZE, useCustomerList, useCustomers } from './data'
 
-const STATUSES = ['ALL', 'ACTIVE', 'SUSPENDED'] as const
+const STATUSES = ['ALL', 'ACTIVE', 'SUSPENDED', 'SHORTAGE'] as const
 
 /** 고객사 목록 (시안 없음). 검색·상태·페이지는 서버에서 거른다 */
 export default function AdminCustomers() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const p = 'adminPages.customers'
-  const [status, setStatus] = useState<'ALL' | CustomerStatus>('ALL')
+  const [params, setParams] = useSearchParams()
+  const status = STATUSES.find((s) => s === params.get('status')) ?? 'ALL'
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
   // 글자마다 요청하지 않게 입력이 멈추면 검색
   const q = useDebounced(query.trim())
-  const { data, isPending, isError } = useCustomers(q, status, page)
-  const rows = data?.items ?? []
+  const shortage = status === 'SHORTAGE'
+  const { data, isPending, isError } = useCustomers(q, shortage ? 'ALL' : status, page)
+  // ponytail: BE 목록에 잔액 조건이 없어 예치금 부족은 고객사 앞 100곳에서 화면이 거른다. 넘으면 BE에 조건을 요청한다
+  const short = useCustomerList().filter(
+    (c) => Number(c.balance) < 0 && [c.name, c.code, c.customerNo, c.owner.name, c.owner.email].some((v) => v?.toLowerCase().includes(q.toLowerCase())),
+  )
+  const rows = shortage ? short : (data?.items ?? [])
   const cols = ['customer', 'owner', 'manager', 'balance', 'members', 'status', 'joined'] as const
 
   return (
     <div>
       <PageHead title={t(`${p}.title`)} desc={t(`${p}.desc`)} />
       <FilterChips
-        options={STATUSES.map((v) => ({ value: v, label: t(`${p}.tabs.${v}`), count: v === status ? data?.total : undefined }))}
+        options={STATUSES.map((v) => ({ value: v, label: t(`${p}.tabs.${v}`), count: v === 'SHORTAGE' ? short.length : v === status ? data?.total : undefined }))}
         value={status}
-        onChange={(v) => { setStatus(v); setPage(1) }}
+        onChange={(v) => { setParams(v === 'ALL' ? {} : { status: v }, { replace: true }); setPage(1) }}
         className="mb-4"
       />
       <section className={cn(panel, 'overflow-hidden')}>
@@ -89,7 +95,7 @@ export default function AdminCustomers() {
             </tbody>
           </table>
         </div>
-        <Pager page={page} total={data?.total ?? 0} pageSize={PAGE_SIZE} onChange={setPage} className="p-3" />
+        <Pager page={page} total={shortage ? 0 : (data?.total ?? 0)} pageSize={PAGE_SIZE} onChange={setPage} className="p-3" />
       </section>
     </div>
   )
