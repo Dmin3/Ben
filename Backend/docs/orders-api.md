@@ -31,7 +31,7 @@ POST /api/orders JSON. 새 주문마다 requestKey UUID를 생성한다. 같은 
 - reject와 restore는 사유와 최신 버전이 필요하다. 아래 반려·원복 예시 참고.
 - 승인 `{"version":2,"action":"approve","managerId":"운영자 UUID"}` → active. assistantId와 생산 factoryId는 선택이다. assign은 담당자만 재배정한다.
 - 양산 견적 `{"version":3,"action":"quote","quoteCny":"1500.00"}`. 금액은 수기 입력하며 자동 차감하지 않는다.
-- `{"version":4,"action":"advance"}`로 다음 단계 이동. 배송 단계에서 complete로 종료한다. 단계 건너뛰기와 취소·환불은 지원하지 않는다. 견적 입력을 다음 단계의 필수 조건으로 두지 않았다.
+- `{"version":4,"action":"advance"}`로 다음 단계 이동. 배송 단계에서 complete로 종료한다. 단계 건너뛰기와 취소·환불은 지원하지 않는다. 생산 advance는 샘플·양산에서 출고 예정일이 필요하며 양산에서는 견적도 필요하다. 누락 시 409 SHIP_DATE_REQUIRED 또는 QUOTE_REQUIRED. 최초 approve는 기존처럼 양산에 진입한다.
 
 ## 이전 단계로 이동 및 목록 확장
 - 기존 POST /api/admin/orders/{id}/actions 요청에 `{"action":"revert","version":4,"message":"단계 선택 정정"}` 사용. message는 선택이다. 관리자만 active에서 한 단계씩 이동한다. 첫 단계·진행 외 상태·버전 충돌은 409. 양산 → 샘플도 active를 유지해 advance로 다시 진행한다. 이전 단계에서 QC를 다시 요청할 수 있도록 대기 플래그는 해제한다. 견적·담당자·제작상품·결제·출고 예정일은 유지한다. 이력과 알림에 기록된다.
@@ -71,6 +71,14 @@ URL은 기존 `POST /api/admin/orders/{id}/actions`를 사용한다. ADMIN/SUPER
 
 ## 홈 연동용 관리자 액션
 기존 POST /api/admin/orders/{id}/actions에서 아래 본문을 사용한다. 성공 시 version이 1 증가한다.
-- `{"action":"schedule","version":2,"shipDate":"2027-01-10"}`로 진행 중인 주문에 출고 예정일을 지정한다. null로 해제하며 통관·배송 이후는 변경할 수 없다.
+- `{"action":"schedule","version":2,"shipDate":"2027-01-10"}`로 진행 중인 주문에 출고 예정일을 지정한다. 한국 날짜 기준 과거는 400 PAST_SHIP_DATE. null로 해제하며 통관·배송 이후는 변경할 수 없다.
 - `{"action":"request_qc","version":3,"message":"검품 결과 확인 부탁드립니다."}`는 inspection/check에서만 가능하다. 중복 요청은 409다. 고객은 기존 reply API로 답변한다. qcRequested는 답변 또는 다음 단계로 이동할 때 false로 바뀐다.
 - 대시보드·검색·알림 응답은 operations-api.md 및 operations-openapi.json 참조.
+
+## 고객·관리자 목록 페이지
+
+- GET /api/admin/orders?status=active,needs_info&filter=delayed&page=1&pageSize=20. 고객은 /api/orders 사용. status 반복도 가능하다. factoryId는 UUID.
+- total은 선택한 조건의 전체 건수다. counts는 filter만 제외하고 같은 검색·권한·상태 조건에서 계산한다. 한 주문이 여러 조건에 해당할 수 있다.
+- all 전체, delayed 한국 날짜 기준 납기 경과 진행 건, ship_today 오늘 출고 예정 진행 건(통관·배송 제외), needs_check 보완 요청 또는 QC 확인 요청(고객은 지연 포함), waiting 미견적 양산 또는 물류 입고 대기, quote_pending 미견적 양산, inbound_pending 입고 단계.
+- normal은 확인 요청·지연·미견적·배송 단계를 제외한 진행 건이다. in_progress는 여기서 입고도 제외한다. shipping은 출고·통관·배송 진행 건이며 관리자 목록에서는 확인 요청·지연을 제외한다.
+- GET /api/oem/products 및 /api/admin/oem/products에서 factoryId, origin=manual|first, q(상품명·조회 가능한 공장명·오더번호), sort=created|recent|runs|priceLow|priceHigh 지원. recent는 완료 주문 최종 수정일(없으면 상품 생성일), runs는 완료 횟수 내림차순.

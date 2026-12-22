@@ -3,11 +3,12 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { orderFiles, workOrders } from "@/db/schema";
-import { activities, notices, financeDocuments, factories, accountMembers, accounts, users, localCredentials, factoryFiles, depositRequests, depositTransactions, depositAlerts, operatorNotifications } from "@/db/schema";
+import { oauthIdentities, activities, notices, financeDocuments, factories, accountMembers, accounts, users, localCredentials, factoryFiles, depositRequests, depositTransactions, depositAlerts, operatorNotifications } from "@/db/schema";
 import { issueTokenPair } from "@/lib/auth/jwt";
 import { createSession, revokeMemberSessions, sessionExists } from "@/lib/auth/session-store";
 import type { AuthContext } from "@/lib/auth/types";
 import { hashPassword } from "@/lib/auth/password";
+import { businessNumberHash } from "@/lib/business-number";
 import { signupProof, commitSignup } from "@/lib/auth/phone-verification";
 import { ensureRedisConnected } from "@/lib/redis";
 import { getEnv } from "@/lib/env";
@@ -94,6 +95,9 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
             memberIds.push(row.account_members.id);
         }
         expect(rows).toHaveLength(1);
+        const [created] = await db().select({ number: accounts.businessNumber }).from(accounts)
+            .where(eq(accounts.id, rows[0].account_members.accountId));
+        expect(created.number).toBe("0000000000");
         expect(results.filter(r => r.status === 201)).toHaveLength(1);
         expect(await redis.exists(key)).toBe(0);
         expect((await signup()).status).toBe(400);
@@ -158,9 +162,12 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
         await json(reply,sub,"POST",{version:1,message:"sent"});
         expect((await json("/api/admin/notifications",root)).items[0]).toMatchObject({type:"ORDER_REPLY",resourceId:row.id});
         await json(actions,admin,"POST",{version:2,action:"approve",managerId:admin.userId});
+        expect((await call(actions,admin,"POST",{version:3,action:"schedule",shipDate:"2000-01-01"})).status).toBe(400);
         await json(actions,admin,"POST",{version:3,action:"schedule",shipDate:today});
         await json(actions,admin,"POST",{version:4,action:"advance"});
         await json(actions,admin,"POST",{version:5,action:"request_qc",message:"check"});
+        const filtered=await json("/api/orders?status=active,pending&filter=delayed&pageSize=1",owner);
+        expect(filtered).toMatchObject({total:1,counts:{ship_today:1,delayed:1,needs_check:1}});
         const home=await json("/api/dashboard",owner);
         expect(home.stepCounts.logistics[1]).toBe(1);
         expect(home.todos.map((t:{type:string})=>t.type)).toEqual(["qc","delay"]);
@@ -173,6 +180,9 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
         expect((await json("/api/admin/notifications",root)).items).toHaveLength(1);
         const debit={accountId:owner.accountId,amount:"-87654321.21",description:"test",occurredOn:today,createdBy:admin.userId,requestKey:randomUUID()};
         const [entry]=await db().insert(depositTransactions).values(debit).returning();
+        expect((await json("/api/admin/customers?negativeBalance=true",admin)).items).toContainEqual(expect.objectContaining({id:owner.accountId}));
+        expect(await json("/api/deposit/alerts?pageSize=1",owner)).toMatchObject({total:0,items:[]});
+        expect(await json("/api/purchase/products?sort=priceLow&newOnly=true",owner)).toMatchObject({total:expect.any(Number)});
         const spent=await json("/api/admin/dashboard",root);
         expect(spent.topCustomers).toContainEqual(expect.objectContaining({id:owner.accountId,amount:"87654321.21"}));
         expect((await json("/api/dashboard",sub)).todos).toContainEqual(expect.objectContaining({type:"deposit"}));
@@ -209,7 +219,9 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
         expect((await json("/api/admin/oem/products?accountId="+owner.accountId,admin)).total).toBe(1);
         expect((await json("/api/orders",owner,"POST",input)).details).toEqual(details);
         expect((await json("/api/orders",owner)).items[0].details).toEqual(details);
-        expect((await json(path,admin,"POST",{action:"advance",version:10})).stage).toBe("inbound");
+        expect((await call(path,admin,"POST",{action:"advance",version:10})).status).toBe(409);
+        await json(path,admin,"POST",{action:"schedule",shipDate:"2099-01-01",version:10});
+        expect((await json(path,admin,"POST",{action:"advance",version:11})).stage).toBe("inbound");
     },30000);
     it("moves back one step and scopes assigned names and factory links",async()=>{
         const f=await json("/api/admin/factories",admin,"POST",{code:"test-"+randomUUID(),name:"factory-test",region:"Seoul",primaryCategory:"coat",contactName:"internal"});
@@ -227,6 +239,8 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
         expect(await json(path,sub)).toMatchObject({factoryId:null,factoryName:null});
         expect(await json(product,owner)).toMatchObject({factoryId:null,factoryName:null});
         await json("/api/admin/factories/"+f.id+"/accounts/"+owner.accountId,admin,"PUT",{status:"ACTIVE"});
+        expect(await json("/api/oem/products?sort=runs&factoryId="+f.id+"&q="+created.orderCode,owner)).toMatchObject({total:1});
+        expect(await json("/api/oem/products?sort=recent&q=factory-test",owner)).toMatchObject({total:1});
         const linked={factoryId:f.id,factoryName:"factory-test"};
         for(const row of [await json(path,owner),(await json("/api/orders",sub)).items[0]]){
             expect(row).toMatchObject({...linked,managerName:"ops-test",assistantName:"ops-test"});
@@ -249,7 +263,9 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
         expect(sample.history.at(-1).action).toBe("revert");
         expect((await json("/api/notifications",sub)).orders[0].action).toBe("revert");
         expect((await call(actions,admin,"POST",{...back,version:3})).status).toBe(409);
-        expect(await json(actions,admin,"POST",{action:"advance",version:3})).toMatchObject({stage:"mass",status:"active",quoteCny:"95.00",oemProductId:mass.oemProductId});
+        expect((await call(actions,admin,"POST",{action:"advance",version:3})).status).toBe(409);
+        await json(actions,admin,"POST",{action:"schedule",shipDate:"2099-01-01",version:3});
+        expect(await json(actions,admin,"POST",{action:"advance",version:4})).toMatchObject({stage:"mass",status:"active",quoteCny:"95.00",oemProductId:mass.oemProductId});
     },60000);
     it("scopes order review, handles retries and advances once under contention", async () => {
         const input = {kind:"production",requestKey:randomUUID(),productName:"coat",shipping:"sea",destination:"Seoul",
@@ -274,11 +290,12 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
         const results=await Promise.all([admin,root].map(a=>call(actions,a,"POST",approve)));
         expect(results.map(r=>r.status).sort()).toEqual([200,409]);
         expect(await json(actions,root,"POST",{version:3,action:"quote",quoteCny:"99.50"})).toMatchObject({stage:"mass",quoteCny:"99.50"});
-        for(let version=4;version<9;version++) await json(actions,admin,"POST",{action:"advance",version});
-        await json(actions,admin,"POST",{action:"complete",version:9});
+        await json(actions,admin,"POST",{action:"schedule",shipDate:"2099-01-01",version:4});
+        for(let version=5;version<10;version++) await json(actions,admin,"POST",{action:"advance",version});
+        await json(actions,admin,"POST",{action:"complete",version:10});
         const detail=await json(path,owner);
         expect(detail).toMatchObject({progress:100,status:"completed"});
-        expect(detail.history).toHaveLength(11);
+        expect(detail.history).toHaveLength(12);
         const oemPath="/api/oem/products/"+detail.oemProductId;
         expect((await call(oemPath,owner)).status).toBe(404);
         const adminPath="/api/admin/oem/products/"+detail.oemProductId;
@@ -299,7 +316,7 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
         const reorder={...input,requestKey:randomUUID(),process:"reorder",oemProductId:product.id};
         expect((await call("/api/orders",other,"POST",reorder)).status).toBe(404);
         expect(detail).not.toHaveProperty("requestHash");
-        expect((await call(actions,admin,"POST",{version:10,action:"advance"})).status).toBe(409);
+        expect((await call(actions,admin,"POST",{version:11,action:"advance"})).status).toBe(409);
         const logistics=await json("/api/orders",owner,"POST",{kind:"logistics",requestKey:randomUUID(),
             productName:"shirts",supplier:"online",shipping:"air",destination:"Seoul"});
         const logisticsPath="/api/admin/orders/"+logistics.id+"/actions";
@@ -423,6 +440,53 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
         expect((await json("/api/admin/deposit/summary", admin)).allowNegativeBalance).toBe(true);
         expect((await json("/api/admin/activities", admin)).items).toBeInstanceOf(Array);
     }, 30000);
+    it("recovers a legacy company number only for its owner and retains the full digits", async () => {
+        const number = "1234567891";
+        const businessNo = "123-45-67891";
+        const hash = businessNumberHash(number);
+        await db().update(accounts).set({ businessNumberHash: hash, businessNumberLast4: "7891" })
+            .where(eq(accounts.id, owner.accountId));
+        const patch = (actor: Actor, value: string) => call("/api/my-info/company", actor, "PATCH", { businessNo: value });
+        expect((await json("/api/my-info", owner)).company.businessNo).toBe("***-**-*7891");
+        expect((await patch(sub, number)).status).toBe(403);
+        expect((await patch(owner, "1234567890")).status).toBe(400);
+        expect((await patch(owner, "0000000015")).status).toBe(409);
+        expect((await patch(owner, businessNo)).status).toBe(200);
+        expect((await patch(owner, number)).status).toBe(200);
+        expect((await patch(owner, "0000000015")).status).toBe(409);
+        expect((await patch(other, number)).status).toBe(409);
+        const [saved] = await db().select().from(accounts).where(eq(accounts.id, owner.accountId));
+        expect(saved).toMatchObject({ businessNumber: number, businessNumberHash: hash, businessNumberLast4: "7891" });
+        expect((await json("/api/my-info", owner)).company.businessNo).toBe(businessNo);
+        expect((await json("/api/my-info", sub)).company.businessNo).toBe("***-**-*7891");
+        const detail = await json("/api/admin/customers/" + owner.accountId, admin);
+        expect(detail.company).toMatchObject({ businessNo, businessNumberLast4: "7891" });
+        expect(JSON.stringify(detail)).not.toContain(hash);
+    }, 30000);
+    it("blocks disabled SSO accounts before onboarding",async()=>{
+        const { completeOAuth }=await import("@/lib/auth/service");
+        const subject=randomUUID();
+        await db().insert(oauthIdentities).values({provider:"KAKAO",providerSubject:subject,userId:owner.userId});
+        await db().update(accountMembers).set({authMethod:"BOTH",ssoProvider:"KAKAO"}).where(eq(accountMembers.userId,owner.userId));
+        await db().update(accounts).set({active:false}).where(eq(accounts.id,owner.accountId));
+        for(const action of ["LOGIN","MAIN_LOGIN"] as const)
+            await expect(completeOAuth({subject,provider:"kakao",email:null,emailVerified:false,name:"test",phone:null,profileImageUrl:null},{action,provider:"kakao"})).rejects.toMatchObject({code:"ACCOUNT_DISABLED"});
+    });
+    it("filters historical ORDER and OEM activities before counting and paging", async () => {
+        const resourceId = randomUUID();
+        await db().insert(activities).values([
+            { actorUserId: admin.userId, area: "ORDER", action: "schedule", resourceId },
+            { actorUserId: admin.userId, area: "ORDER", action: "restore", resourceId, reason: "retry" },
+            { actorUserId: admin.userId, area: "OEM", action: "CREATE", resourceId },
+        ]);
+        const path = `/api/admin/activities?resourceId=${resourceId}&pageSize=1&area=`;
+        const pages = await Promise.all([1, 2].map(page => json(path + "ORDER&page=" + page, admin)));
+        expect(await json(path+"ORDER&cursor="+encodeURIComponent(pages[0].nextCursor),admin)).toMatchObject({items:pages[1].items,nextCursor:null,total:2});
+        expect(pages.map(p => p.total)).toEqual([2, 2]);
+        expect(pages.map(p => p.items[0].action).sort()).toEqual(["restore", "schedule"]);
+        expect(await json(path + "OEM", admin)).toMatchObject({ total: 1, items: [{ area: "OEM", action: "CREATE" }] });
+        expect((await call(path + "INVALID", admin)).status).toBe(400);
+    });
     it("manages factories, tenant connections, internal data, issue resolution and private files", async () => {
         const f = await json("/api/admin/factories", admin, "POST", { code: `test-${randomUUID()}`, name: "ops-test-factory", region: "서울", primaryCategory: "의류", contactName: "private-contact" });
         factoryIds.push(f.id);

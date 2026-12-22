@@ -537,12 +537,16 @@
                     },
                     "pageSize": {
                       "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
                     }
                   },
                   "required": [
                     "items",
                     "page",
-                    "pageSize"
+                    "pageSize",
+                    "total"
                   ]
                 }
               }

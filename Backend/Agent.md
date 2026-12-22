@@ -233,7 +233,7 @@
 
 - `GET /api/my-info` 한 번으로 프로필, 회사, 고객사 대표 연락처, 배송지, BEN 담당자, 로그인 수단과 화면 수정 권한을 반환한다.
 - 회사 공용 정보 수정은 고객사 `MAIN/OWNER`만 가능하고, `SUB` 계정은 조회만 가능하다.
-- 사업자등록번호는 회사 정보와 중복 확인용으로 유지되며 내 정보 API에서는 수정하지 않는다. 신규 소속 요청 기준은 invitationCode다.
+- 0021부터 본인 회사 MAIN/OWNER는 PATCH /api/my-info/company의 businessNo로 기존 번호를 보완할 수 있다. 다른 번호로 변경할 수 없다. 신규 소속 요청 기준은 invitationCode다.
 - 대표 연락처는 `account_contacts`, 배송지는 `account_addresses`, BEN 담당자 프로필과 배정은 `ben_staff_profiles`, `account_manager_assignments`에 저장한다.
 - 배송지는 고객사당 최대 20개이며 첫 배송지는 자동으로 기본 배송지가 된다. 기본 배송지는 다른 배송지를 기본으로 지정하기 전에는 삭제할 수 없다.
 - 비밀번호 변경 성공 시 해당 회원의 Redis 세션을 모두 폐기하고 재로그인을 요구한다.
@@ -260,3 +260,15 @@
 신규 파일은 `ben/{업무}/YYYY/MM/UUID`에 저장한다. 사입 사진 `purchase`, 제작 사진 `oem`, 주문 첨부 `orders`, 공장 `factories`, 공지 `notices`, 인보이스 `invoices`, 사입 일괄 등록 원본 `submissions`를 사용한다. `qc`는 예약 경로다. 기존 키는 그대로 읽는다.
 0020 마이그레이션 후 사입 엑셀 등록 시 원본을 보관하고 `purchase_import_files`에 원본명, 바이트 수, 등록자, 시각, 저장 키와 상품 ID 목록을 기록한다. 상품과 보관 기록은 한 트랜잭션으로 처리하며 실패하면 업로드 파일 삭제를 시도한다. JSON 요청은 보관 대상에서 제외한다. 별도 원본 다운로드 API는 없다.
 CloudFront `ben/*` 전체에 신뢰 키 그룹을 적용한 후 `S3_DOMAIN_PREFIXES_ENABLED=true`를 설정한다. 비활성화 시 S3 쓰기는 기존 purchase, invoices 경로만 사용한다.
+
+## 사업자등록번호와 활동기록 (0021)
+- 앱 배포 전 0021 적용. 신규 자체·SSO 회사 생성 시 accounts.business_number에 선행 0을 포함한 10자리 전체를 저장한다. 기존 HMAC과 끝 네 자리도 유지한다. 기존 행은 원본이 없어 자동 복원하지 않는다.
+- 본인 회사 MAIN/OWNER와 관리자 고객 상세의 company.businessNo는 전체 번호를 하이픈과 함께 반환한다. SUB 및 원본 미입력 회사는 기존 마스킹을 유지한다. 관리자 목록에는 추가하지 않는다.
+- PATCH /api/my-info/company는 businessNo 생략 시 변경하지 않는다. 미보유 회사는 최초 등록, 해시가 있으면 일치할 때만 보완한다. 타사 중복과 불일치는 409다.
+- GET /api/admin/activities는 ORDER, OEM 필터를 지원한다. 기존 area/action은 유지하고 화면이 번역한다. FE #29 번역 및 메뉴 필터 선택지 연동이 필요하다.
+
+## PR #29·#30 후속 백엔드
+
+- 기존 URL과 page/pageSize 유지. 주문 status 복수, filter별 counts, 공장 조건, 제작상품 검색·정렬, 사입 신상·가격, 음수 잔액 고객, 예치금 알림 total 및 활동기록 nextCursor 지원. 화면의 전체 페이지 순회 제거는 FE 후속 작업이다.
+- 정지 SSO 계정은 ACCOUNT_DISABLED 처리. 최초 생산 approve는 양산 진입, 이후 advance는 샘플·양산에서 출고일, 양산에서 견적 필수. schedule은 KST 과거 불가, null 해제 허용.
+- 0021 사업자번호 보존 후 0022 목록 인덱스 순으로 적용한다. 0022는 일반 CREATE INDEX이므로 운영 적용 전 쓰기 잠금과 여유 공간을 확인한다. 알림 읽음 조회는 반환 대상 ID로 제한한다. 상세 조건은 docs/*-api.md 참조.

@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
   return endpoint(async () => {
     const actor = await customer(req);
 
-    return list(filters.parse(query(req)), actor.accountId);
+    return list(filters.parse({ ...query(req), status: req.nextUrl.searchParams.getAll("status").join(",") || undefined }), actor.accountId);
   });
 }
 

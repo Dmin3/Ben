@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { accounts, depositTransactions as ledger, depositSchedules, depositAlerts, depositInvoices, remittanceAccounts } from "@/db/schema";
 import { AppError } from "@/lib/http";
@@ -55,6 +55,14 @@ export async function listTransactions(accountId: string, query: z.infer<typeof 
       AND (${query.type} = 'all' OR (${query.type} = 'in' AND amount > 0) OR (${query.type} = 'out' AND amount < 0))
       AND (${months} = 0 OR occurred_on >= (CURRENT_DATE - ${months} * INTERVAL '1 month')::date)`);
   return { items: rows.map(row => { const item = { ...row }; delete item.total; return item; }), total: rows[0]?.total ?? totalRows[0]?.total ?? 0, page: query.page, pageSize: query.pageSize };
+}
+
+export async function alertPage(accountId: string, page: number, pageSize: number) {
+  const [items, [total]] = await Promise.all([
+    listAlerts(accountId, page, pageSize),
+    getDb().select({ n: count() }).from(depositAlerts).where(eq(depositAlerts.accountId, accountId)),
+  ]);
+  return { items, total: total.n, page, pageSize };
 }
 
 export async function listAlerts(accountId: string, page: number, pageSize: number) {

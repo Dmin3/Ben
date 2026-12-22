@@ -100,7 +100,7 @@ DB BEN_ADMIN이 외부 ADMIN이다. 예전 기획서의 MANAGER/FINANCE/READONLY
 - SUPER_ADMIN: GET/POST `/api/admin/staff`, PATCH `/api/admin/staff/{userId}`.
 - 생성 `{email,name,password,systemRole:"BEN_ADMIN|SUPER_ADMIN",title?}`. 비밀번호10~128자. 내부 계정·자체 로그인 생성, **초대메일 발송 아님**.
 - 수정 `{systemRole?,active?,name?,title?,reason}`. 사유와 변경 필드 하나 이상. 본인 비활성/강등·마지막 최고관리자 해제 차단. 권한/상태 변경 시 세션 폐기.
-- ADMIN/SUPER_ADMIN GET `/api/admin/activities`: area/actorUserId/resourceId/from/to 필터.
+- ADMIN/SUPER_ADMIN GET `/api/admin/activities`: area/actorUserId/resourceId/from/to 필터. area는 CUSTOMER, DEPOSIT, FACTORY, NOTICE, STAFF, FINANCE, AUTH, ORDER(주문관리), OEM(제작상품)을 지원한다. action은 저장된 코드 그대로 반환하며 화면에서 번역한다.
 - 영역/대상/행위자/사유/시각 기록. 비밀번호·토큰 미기록. 과거 모든 변경 이력을 소급 생성하지 않는다.
 
 ## 재무: CNY 수기 월 마감
@@ -153,3 +153,7 @@ npm test
 외부 SMS 발송 없이 로컬 Redis에 일회용 테스트 증명을 넣는다.
 Postman 무인증 회귀: postman/collections/operations-auth-smoke. 동시성/역할/상태 전이는 src/lib/operations/operations.test.ts 실제 HTTP/DB/Redis 검증.
 계약 재생성: node scripts/generate-operations-spec.mjs. 입력 검증과 명세를 함께 갱신한다.
+
+## 서버 페이지네이션
+
+GET /api/admin/activities?area=ORDER&pageSize=20 응답의 nextCursor를 URL 인코딩해 같은 조건의 cursor에 전달한다. null이면 끝이다. cursor가 있으면 page 오프셋을 무시한다. total은 필터 전체 건수다.

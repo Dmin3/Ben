@@ -4,8 +4,8 @@ import { getDb } from "@/db/client";
 import { workOrders as orders } from "@/db/schema";
 import { progress, stages, type Order } from "@/lib/orders/workflow";
 
-export const seoulDate = () =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(new Date());
+import { seoulDate } from "@/lib/seoul-date";
+export { seoulDate };
 function emptySteps() {
   return {
     production: stages.production.map(() => 0),

@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql, type SQLWrapper } from "drizzle-orm";
 import type { getDb } from "@/db/client";
 import { accountFactories, factories, purchaseOrderItems as items, users } from "@/db/schema";
 import type { Tx } from "@/lib/operations/core";
@@ -6,6 +6,15 @@ import type { Order } from "./workflow";
 
 type Db = Tx | ReturnType<typeof getDb>;
 const unique = (values: (string | null)[]) => [...new Set(values.filter((v): v is string => v !== null))];
+
+// Apply the same visibility rules to factory searches as to displayed names.
+export function matchingFactory(id: SQLWrapper, customer?: string, pattern?: string) {
+  const linked = customer ? sql`and f.status = 'ACTIVE' and exists (
+    select 1 from ${accountFactories} af where af.factory_id = f.id
+      and af.account_id = ${customer} and af.status = 'ACTIVE')` : sql.empty();
+  return sql`exists (select 1 from ${factories} f where f.id = ${id}
+    ${linked} ${pattern ? sql`and f.name ilike ${pattern}` : sql.empty()})`;
+}
 
 export async function factoryLookup(db: Db, rows: { factoryId: string | null }[], customerId?: string) {
   const ids = unique(rows.map((r) => r.factoryId));

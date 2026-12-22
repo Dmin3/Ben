@@ -77,17 +77,18 @@ try {
       const [account] = await tx`
         insert into accounts (
           code, name, owner_user_id, business_number_hash,
-          business_number_last4, member_limit, active
+          business_number, business_number_last4, member_limit, active
         )
         values (
           ${seed.accountCode}, ${seed.accountName}, ${user.id}, ${seed.businessHash},
-          ${seed.businessLast4}, ${seed.memberLimit}, true
+          ${seed.businessHash ? demoBusinessNumber : null}, ${seed.businessLast4}, ${seed.memberLimit}, true
         )
         on conflict (code)
         do update set
           name = excluded.name,
           owner_user_id = excluded.owner_user_id,
           business_number_hash = excluded.business_number_hash,
+          business_number = excluded.business_number,
           business_number_last4 = excluded.business_number_last4,
           member_limit = excluded.member_limit,
           active = true,

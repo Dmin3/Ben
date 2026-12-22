@@ -1,3 +1,4 @@
+import { displayBusinessNumber } from "@/lib/business-number";
 import { and, asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db/client";
@@ -25,6 +26,9 @@ function customerRows() {
 }
 export async function listCustomers(query: CustomerQuery) {
   const where = and(eq(owner.systemRole, "USER"),
+    query.negativeBalance === "true" ? sql`${accounts.id} in (
+      select account_id from deposit_transactions group by account_id having sum(amount) < 0
+    )` : undefined,
     query.status === "ALL" ? undefined : eq(accounts.active, query.status === "ACTIVE"),
     query.managerUserId ? eq(accountManagerAssignments.managerUserId, query.managerUserId) : undefined,
     query.q ? or(ilike(accounts.name, search(query.q)), ilike(accounts.code, search(query.q)),
@@ -43,7 +47,7 @@ export async function customerDetail(id: string) {
   const db = getDb();
   const [company, contact, addresses, members, recentTransactions, recentPurchaseOrders, summary, events] = await Promise.all([
     db.select({ nameEn: accounts.nameEn, ceoName: accounts.ceoName, businessType: accounts.businessType,
-      address: accounts.address, businessNumberLast4: accounts.businessNumberLast4 }).from(accounts).where(eq(accounts.id, id)),
+      address: accounts.address, businessNo: accounts.businessNumber, businessNumberLast4: accounts.businessNumberLast4 }).from(accounts).where(eq(accounts.id, id)),
     db.select().from(accountContacts).where(eq(accountContacts.accountId, id)),
     db.select().from(accountAddresses).where(eq(accountAddresses.accountId, id)).orderBy(desc(accountAddresses.isDefault), asc(accountAddresses.id)),
     db.select({ id: accountMembers.id, userId: users.id, name: users.name, email: users.email,
@@ -59,7 +63,7 @@ export async function customerDetail(id: string) {
       .from(purchaseOrders).where(eq(purchaseOrders.accountId, id)),
     db.select().from(accountManagementEvents).where(eq(accountManagementEvents.accountId, id)).orderBy(desc(accountManagementEvents.createdAt)).limit(20),
   ]);
-  return { ...customer, manager: customer.manager?.userId ? customer.manager : null, status: customer.active ? "ACTIVE" : "SUSPENDED", company: company[0], contact: contact[0] ?? null,
+  return { ...customer, manager: customer.manager?.userId ? customer.manager : null, status: customer.active ? "ACTIVE" : "SUSPENDED", company: { ...company[0], businessNo: displayBusinessNumber(company[0].businessNo, company[0].businessNumberLast4) }, contact: contact[0] ?? null,
     addresses, members, recentTransactions, recentPurchaseOrders, purchaseSummary: summary[0], recentManagementEvents: events };
 }
 export async function listManagers(query: Pick<CustomerQuery, "q" | "page" | "pageSize">) {

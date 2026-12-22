@@ -1,6 +1,6 @@
-import { and, asc, count, desc, eq, ilike, inArray } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { factoryLookup } from "./summary";
+import { factoryLookup, matchingFactory } from "./summary";
 import { getDb } from "@/db/client";
 import {
   accounts,
@@ -35,7 +35,11 @@ export const oemPatch = oemInput
   .omit({ accountId: true })
   .partial()
   .refine((v) => Object.keys(v).length > 0);
-export const oemFilters = paging.extend({ accountId: z.uuid().optional(), category: label.optional() });
+export const oemFilters = paging.extend({
+  accountId: z.uuid().optional(), category: label.optional(), factoryId: z.uuid().optional(),
+  origin: z.enum(["manual", "first"]).optional(),
+  sort: z.enum(["created", "recent", "runs", "priceLow", "priceHigh"]).optional(),
+});
 const missing = () => new AppError(404, "OEM_NOT_FOUND", "제작상품을 찾을 수 없습니다.");
 const scope = (id: string, customer?: string) =>
   and(
@@ -92,18 +96,33 @@ export async function getOem(id: string, customer?: string) {
 }
 export async function listOem(q: z.output<typeof oemFilters>, customer?: string) {
   const accountId = customer ?? q.accountId;
+  const linked = sql`w.oem_product_id = ${products.id} and w.account_id = ${products.accountId}`;
+  const completed = sql`from ${orders} w where ${linked} and w.status = 'completed'`;
+  const sorts = {
+    created: [],
+    recent: [sql`coalesce((select max(w.updated_at) ${completed}), ${products.createdAt}) desc`],
+    runs: [sql`(select count(*) ${completed}) desc`],
+    priceLow: [sql`${products.unitPrice} asc nulls last`],
+    priceHigh: [sql`${products.unitPrice} desc nulls last`],
+  };
   const where = and(
     customer ? eq(products.visible, true) : undefined,
     accountId ? eq(products.accountId, accountId) : undefined,
     q.category ? eq(products.category, q.category) : undefined,
-    q.q ? ilike(products.name, like(q.q)) : undefined,
+    q.factoryId ? and(eq(products.factoryId, q.factoryId), customer ? matchingFactory(products.factoryId, customer) : undefined) : undefined,
+    q.origin ? eq(products.origin, q.origin) : undefined,
+    q.q ? or(
+      ilike(products.name, like(q.q)),
+      matchingFactory(products.factoryId, customer, like(q.q)),
+      sql`exists (select 1 from ${orders} w where ${linked} and w.order_code ilike ${like(q.q)})`,
+    ) : undefined,
   );
   const db = getDb();
   const rows = await db
     .select()
     .from(products)
     .where(where)
-    .orderBy(desc(products.createdAt), desc(products.id))
+    .orderBy(...sorts[q.sort ?? "created"], desc(products.createdAt), desc(products.id))
     .limit(q.pageSize)
     .offset(offset(q));
   const [total] = await db.select({ n: count() }).from(products).where(where);

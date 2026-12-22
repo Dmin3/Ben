@@ -1,4 +1,4 @@
-import { and, count, desc, eq, ilike, sql } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, sql, getTableColumns } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { adminHome,customerHome } from "./dashboard";
@@ -9,11 +9,27 @@ import type { AuthContext } from "@/lib/auth/types";
 import { AppError } from "@/lib/http";
 import { listNotices } from "./notices";
 import { like, offset, paging } from "./core";
-export const activityQuery = paging.extend({ area: z.enum(["FACTORY", "NOTICE", "STAFF", "FINANCE", "AUTH", "DEPOSIT", "CUSTOMER"]).optional(), actorUserId: z.uuid().optional(), resourceId: z.uuid().optional(), from: z.iso.datetime({ offset: true }).optional(), to: z.iso.datetime({ offset: true }).optional() });
+const activityCursor = z.string().max(80).refine(value => {
+    const parts = value.split("|");
+    return parts.length === 2 && z.iso.datetime().safeParse(parts[0]).success && z.uuid().safeParse(parts[1]).success;
+});
+export const activityQuery = paging.extend({ cursor: activityCursor.optional(), area: z.enum(["FACTORY", "NOTICE", "STAFF", "FINANCE", "AUTH", "DEPOSIT", "CUSTOMER", "ORDER", "OEM"]).optional(), actorUserId: z.uuid().optional(), resourceId: z.uuid().optional(), from: z.iso.datetime({ offset: true }).optional(), to: z.iso.datetime({ offset: true }).optional() });
 export async function activityList(q: z.infer<typeof activityQuery>) {
     const where = and(q.area ? eq(activities.area, q.area) : undefined, q.actorUserId ? eq(activities.actorUserId, q.actorUserId) : undefined, q.resourceId ? eq(activities.resourceId, q.resourceId) : undefined, q.from ? sql `${activities.createdAt}>=${q.from}` : undefined, q.to ? sql `${activities.createdAt}<=${q.to}` : undefined);
-    const [items, total] = await Promise.all([getDb().select().from(activities).where(where).orderBy(desc(activities.createdAt), desc(activities.id)).limit(q.pageSize).offset(offset(q)), getDb().select({ total: count() }).from(activities).where(where)]);
-    return { items, total: total[0].total, page: q.page, pageSize: q.pageSize };
+    const [time, id] = q.cursor?.split("|") ?? [];
+    // Keep all six fractional digits; converting to JS Date would skip rows in the same millisecond.
+    const seek = time ? sql`(${activities.createdAt}, ${activities.id}) < (${time}::timestamptz, ${id}::uuid)` : undefined;
+    const [rows, totals] = await Promise.all([
+        getDb().select({ ...getTableColumns(activities),
+            stamp: sql<string>`to_char(${activities.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+        }).from(activities).where(and(where, seek)).orderBy(desc(activities.createdAt), desc(activities.id))
+          .limit(q.pageSize + 1).offset(q.cursor ? 0 : offset(q)),
+        getDb().select({ total: count() }).from(activities).where(where),
+    ]);
+    const last = rows[q.pageSize - 1];
+    const nextCursor = rows.length > q.pageSize ? last.stamp + "|" + last.id : null;
+    const items = rows.slice(0, q.pageSize).map(({ stamp, ...item }) => { void stamp; return item; });
+    return { items, total: totals[0].total, page: q.page, pageSize: q.pageSize, nextCursor };
 }
 export const depositQuery = paging.extend({ accountId: z.uuid().optional(), type: z.enum(["all", "in", "out"]).default("all"), from: z.iso.date().optional(), to: z.iso.date().optional() });
 export async function globalDeposits(q: z.infer<typeof depositQuery>) {
@@ -46,7 +62,9 @@ export async function notifications(actor: AuthContext, q: z.infer<typeof paging
     const notices = await listNotices(q, actor);
     const alerts = await getDb().select().from(depositAlerts).where(eq(depositAlerts.accountId, actor.accountId)).orderBy(desc(depositAlerts.createdAt)).limit(q.pageSize).offset(offset(q));
     const orders = await orderAlerts(actor.accountId,q.pageSize,offset(q));
-    const reads = await getDb().select().from(notificationReads).where(eq(notificationReads.userId, actor.userId));
+    const ids = [...orders, ...notices.items, ...alerts].map(row => row.id);
+    const reads = ids.length ? await getDb().select({ source: notificationReads.source, sourceId: notificationReads.sourceId })
+        .from(notificationReads).where(and(eq(notificationReads.userId, actor.userId), inArray(notificationReads.sourceId, ids))) : [];
     const seen = new Set(reads.map(x => `${x.source}:${x.sourceId}`));
     return { orders:orders.map(x=>({...x,source:"ORDER",read:seen.has("ORDER:"+x.id)})),notices: notices.items.map(x => ({ ...x, source: "NOTICE", read: seen.has(`NOTICE:${x.id}`) })), alerts: alerts.map(x => ({ ...x, source: "DEPOSIT", read: seen.has(`DEPOSIT:${x.id}`) })), page: q.page, pageSize: q.pageSize };
 }

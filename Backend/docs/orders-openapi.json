@@ -94,15 +94,48 @@
             "in": "query",
             "name": "status",
             "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "needs_info",
+                  "active",
+                  "completed",
+                  "rejected"
+                ]
+              },
+              "maxItems": 5
+            },
+            "style": "form",
+            "explode": false
+          },
+          {
+            "name": "factoryId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query"
+          },
+          {
+            "name": "filter",
+            "schema": {
               "type": "string",
               "enum": [
-                "pending",
-                "needs_info",
-                "active",
-                "completed",
-                "rejected"
+                "all",
+                "delayed",
+                "ship_today",
+                "needs_check",
+                "waiting",
+                "normal",
+                "shipping",
+                "quote_pending",
+                "inbound_pending",
+                "in_progress"
               ]
-            }
+            },
+            "in": "query"
           }
         ],
         "responses": {
@@ -127,6 +160,42 @@
                     },
                     "pageSize": {
                       "type": "integer"
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "all": {
+                          "type": "integer"
+                        },
+                        "delayed": {
+                          "type": "integer"
+                        },
+                        "ship_today": {
+                          "type": "integer"
+                        },
+                        "needs_check": {
+                          "type": "integer"
+                        },
+                        "waiting": {
+                          "type": "integer"
+                        },
+                        "normal": {
+                          "type": "integer"
+                        },
+                        "shipping": {
+                          "type": "integer"
+                        },
+                        "quote_pending": {
+                          "type": "integer"
+                        },
+                        "inbound_pending": {
+                          "type": "integer"
+                        },
+                        "in_progress": {
+                          "type": "integer"
+                        }
+                      },
+                      "description": "filter 적용 전 조건별 건수. 중복 가능"
                     }
                   }
                 }
@@ -338,6 +407,39 @@
               "minLength": 1,
               "maxLength": 160
             }
+          },
+          {
+            "name": "factoryId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query"
+          },
+          {
+            "name": "origin",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "manual",
+                "first"
+              ]
+            },
+            "in": "query"
+          },
+          {
+            "name": "sort",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "created",
+                "recent",
+                "runs",
+                "priceLow",
+                "priceHigh"
+              ]
+            },
+            "in": "query"
           }
         ],
         "responses": {
@@ -673,15 +775,48 @@
             "in": "query",
             "name": "status",
             "schema": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "needs_info",
+                  "active",
+                  "completed",
+                  "rejected"
+                ]
+              },
+              "maxItems": 5
+            },
+            "style": "form",
+            "explode": false
+          },
+          {
+            "name": "factoryId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query"
+          },
+          {
+            "name": "filter",
+            "schema": {
               "type": "string",
               "enum": [
-                "pending",
-                "needs_info",
-                "active",
-                "completed",
-                "rejected"
+                "all",
+                "delayed",
+                "ship_today",
+                "needs_check",
+                "waiting",
+                "normal",
+                "shipping",
+                "quote_pending",
+                "inbound_pending",
+                "in_progress"
               ]
-            }
+            },
+            "in": "query"
           }
         ],
         "responses": {
@@ -706,6 +841,42 @@
                     },
                     "pageSize": {
                       "type": "integer"
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "all": {
+                          "type": "integer"
+                        },
+                        "delayed": {
+                          "type": "integer"
+                        },
+                        "ship_today": {
+                          "type": "integer"
+                        },
+                        "needs_check": {
+                          "type": "integer"
+                        },
+                        "waiting": {
+                          "type": "integer"
+                        },
+                        "normal": {
+                          "type": "integer"
+                        },
+                        "shipping": {
+                          "type": "integer"
+                        },
+                        "quote_pending": {
+                          "type": "integer"
+                        },
+                        "inbound_pending": {
+                          "type": "integer"
+                        },
+                        "in_progress": {
+                          "type": "integer"
+                        }
+                      },
+                      "description": "filter 적용 전 조건별 건수. 중복 가능"
                     }
                   }
                 }
@@ -876,6 +1047,39 @@
               "minLength": 1,
               "maxLength": 160
             }
+          },
+          {
+            "name": "factoryId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query"
+          },
+          {
+            "name": "origin",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "manual",
+                "first"
+              ]
+            },
+            "in": "query"
+          },
+          {
+            "name": "sort",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "created",
+                "recent",
+                "runs",
+                "priceLow",
+                "priceHigh"
+              ]
+            },
+            "in": "query"
           }
         ],
         "responses": {
@@ -1236,7 +1440,7 @@
             "description": "상태 또는 버전 충돌"
           }
         },
-        "description": "ADMIN/SUPER_ADMIN. reject는 pending/needs_info/active에서 현재 단계에 정지. restore는 rejected에서 직전 상태로 복구. 두 액션은 사유(message)와 최신 version 필수. 이력 누락, 잘못된 상태, 버전 충돌은 409. 완료 건과 결제 원장은 변경하지 않는다. revert는 진행 중(active) 주문을 한 단계 되돌린다. 사유 선택. 첫 단계 불가. 양산에서 샘플로 이동해도 active 유지."
+        "description": "ADMIN/SUPER_ADMIN. reject는 pending/needs_info/active에서 현재 단계에 정지. restore는 rejected에서 직전 상태로 복구. 두 액션은 사유(message)와 최신 version 필수. 이력 누락, 잘못된 상태, 버전 충돌은 409. 완료 건과 결제 원장은 변경하지 않는다. revert는 진행 중(active) 주문을 한 단계 되돌린다. 사유 선택. 첫 단계 불가. 양산에서 샘플로 이동해도 active 유지. schedule은 KST 과거 날짜에 400 PAST_SHIP_DATE. 생산 advance 샘플·양산 출고일 누락은 409 SHIP_DATE_REQUIRED, 양산 견적 누락은 409 QUOTE_REQUIRED."
       }
     },
     "/api/admin/oem/products/{id}/photos": {

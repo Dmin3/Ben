@@ -52,7 +52,7 @@ export const oemPhotos = pgTable("oem_photos", {
   name: text("name").notNull(),
   type: text("type").notNull(),
   createdAt: created(),
-});
+}, t => [index("oem_photo_product_idx").on(t.productId, t.createdAt)]);
 export const workOrders = pgTable(
   "work_orders",
   {
@@ -85,6 +85,9 @@ export const workOrders = pgTable(
   },
   (t) => [
     uniqueIndex("work_request").on(t.accountId, t.kind, t.requestKey),
+    index("work_status_created_idx").on(t.status, t.createdAt, t.id),
+    index("work_oem_created_idx").on(t.oemProductId, t.createdAt),
+    index("work_factory_created_idx").on(t.factoryId, t.createdAt, t.id),
     index("work_customer").on(t.accountId, t.createdAt),
   ],
 );
@@ -154,4 +157,4 @@ export const orderFiles = pgTable("order_files", {
   name: text("name").notNull(),
   type: text("type").notNull(),
   createdAt: created(),
-});
+}, t => [index("order_file_order_idx").on(t.orderId, t.createdAt)]);

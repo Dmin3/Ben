@@ -7,6 +7,6 @@ export async function GET(req: NextRequest) {
   return endpoint(async () => {
     await operator(req);
 
-    return list(filters.parse(query(req)));
+    return list(filters.parse({ ...query(req), status: req.nextUrl.searchParams.getAll("status").join(",") || undefined }));
   });
 }

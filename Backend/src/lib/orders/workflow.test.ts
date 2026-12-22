@@ -5,7 +5,7 @@ describe("order rejection and restoration", () => {
   for (const kind of Object.keys(stages) as Order["kind"][]) {
     for (const stage of stages[kind]) {
       it("reverts " + kind + " " + stage, () => {
-        const row = { kind, stage, status: "active", version: 1, qcRequested: true };
+        const row = { kind, stage, status: "active", version: 1, shipDate: null, quoteCny: null, qcRequested: true };
         const cmd = command.parse({ action: "revert", version: 1, message: "correction" });
         const index = stages[kind].indexOf(stage);
         if (index === 0) expect(() => transition(row, cmd)).toThrow();
@@ -20,7 +20,7 @@ describe("order rejection and restoration", () => {
       });
       it(kind + " " + stage, () => {
         const status = stage === "sample" ? "pending" : "active";
-        const row = { kind, stage, status, version: 1, qcRequested: false };
+        const row = { kind, stage, status, version: 1, shipDate: null, quoteCny: null, qcRequested: false };
         const reject = command.parse({ action: "reject", message: "pause", version: 1 });
         const restore = command.parse({ action: "restore", message: "resume", version: 2 });
         const rejected = { ...row, ...transition(row, reject), version: 2 };
