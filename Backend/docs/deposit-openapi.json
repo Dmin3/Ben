@@ -165,6 +165,13 @@
                           },
                           "active": {
                             "type": "boolean"
+                          },
+                          "holderAddress": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "TT 수취인 주소. address는 은행 주소"
                           }
                         },
                         "required": [

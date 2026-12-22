@@ -102,3 +102,10 @@ export const purchaseOrderItems = pgTable("purchase_order_items", {
   note: text("note").notNull(),
   snapshot: jsonb("snapshot").$type<PurchaseSnapshot>().notNull(),
 }, t => [index("purchase_order_items_order_idx").on(t.orderId)]);
+
+// Existing account_id remains the first recipient. Null still means public.
+export const additionalRecipients = pgTable("purchase_product_accounts", {
+  productId: uuid("product_id").notNull().references(() => purchaseProducts.id, { onDelete: "cascade" }),
+  accountId: uuid("account_id").notNull().references(() => accounts.id, { onDelete: "cascade" }),
+}, t => [uniqueIndex("purchase_recipient_idx").on(t.productId, t.accountId),
+         index("purchase_recipient_account_idx").on(t.accountId)]);

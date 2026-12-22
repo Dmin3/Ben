@@ -72,6 +72,7 @@ export const remittanceAccounts = pgTable("remittance_accounts", {
   swift: text("swift").notNull(),
   account: text("account").notNull(),
   holder: text("holder").notNull(),
+  holderAddress: text("holder_address"),
   address: text("address").notNull(),
   active: boolean("active").notNull().default(true),
 });
@@ -518,3 +519,12 @@ export const factoryFiles = pgTable(
     index("factory_files_account_idx").on(table.accountId),
   ],
 );
+
+export const accountCertificates = pgTable("account_certificates", {
+  accountId: uuid("account_id").primaryKey().references(() => accounts.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  contentType: text("content_type").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  objectKey: text("object_key").notNull().unique(),
+  uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
+});

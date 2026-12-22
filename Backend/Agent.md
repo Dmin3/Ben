@@ -237,7 +237,7 @@
 - 대표 연락처는 `account_contacts`, 배송지는 `account_addresses`, BEN 담당자 프로필과 배정은 `ben_staff_profiles`, `account_manager_assignments`에 저장한다.
 - 배송지는 고객사당 최대 20개이며 첫 배송지는 자동으로 기본 배송지가 된다. 기본 배송지는 다른 배송지를 기본으로 지정하기 전에는 삭제할 수 없다.
 - 비밀번호 변경 성공 시 해당 회원의 Redis 세션을 모두 폐기하고 재로그인을 요구한다.
-- 사업자등록증은 Object Storage 연동 전까지 응답의 `certificate`가 `null`이다.
+- 사업자등록증은 회사당 1개. 메인이 등록·교체·다운로드, 운영자는 다운로드 가능. company.certificate에 메타데이터를 제공한다.
 - 계약과 요청/응답 형식은 `docs/openapi.yaml`의 `My Info` 태그를 기준으로 한다.
 
 ## 2026-11-18 공장 API
@@ -272,3 +272,10 @@ CloudFront `ben/*` 전체에 신뢰 키 그룹을 적용한 후 `S3_DOMAIN_PREFI
 - 기존 URL과 page/pageSize 유지. 주문 status 복수, filter별 counts, 공장 조건, 제작상품 검색·정렬, 사입 신상·가격, 음수 잔액 고객, 예치금 알림 total 및 활동기록 nextCursor 지원. 화면의 전체 페이지 순회 제거는 FE 후속 작업이다.
 - 정지 SSO 계정은 ACCOUNT_DISABLED 처리. 최초 생산 approve는 양산 진입, 이후 advance는 샘플·양산에서 출고일, 양산에서 견적 필수. schedule은 KST 과거 불가, null 해제 허용.
 - 0021 사업자번호 보존 후 0022 목록 인덱스 순으로 적용한다. 0022는 일반 CREATE INDEX이므로 운영 적용 전 쓰기 잠금과 여유 공간을 확인한다. 알림 읽음 조회는 반환 대상 ID로 제한한다. 상세 조건은 docs/*-api.md 참조.
+
+## 승인 기준 주문 편집과 고객사 공개 설정 (0023)
+
+- 고객사 MAIN·SUB는 생산·물류 pending/needs_info, ADMIN·SUPER_ADMIN은 active만 PATCH. 승인 전 고객 첨부 DELETE도 version 필수. 주문 행 잠금과 이력 기록으로 동시 승인·수정 충돌을 막는다. 단계별 신규 파일 기능은 보류.
+- 사입은 purchase_products.account_id가 첫 대상(null은 공용), purchase_product_accounts는 추가 대상이다. 변경 시 동일 트랜잭션으로 교체한다. 검색·이미지·장바구니·결제도 audience를 사용한다.
+- account_certificates는 비공개 저장 키와 메타데이터를 보관한다. 교체 커밋 후 이전 객체를 정리한다. remittance_accounts.holder_address는 은행 주소와 분리하며 실제 계좌 등록은 검증 후 별도 실행한다.
+- FE는 승인 상태에 따라 PATCH 경로 선택, 수정 후 상세 갱신, 신규 이력 라벨, accountIds 전체 선택 및 TT 상수 교체가 필요하다. 상세 계약은 docs/orders-api.md, purchase-api.md, admin-customers-api.md, deposit-api.md 참조.

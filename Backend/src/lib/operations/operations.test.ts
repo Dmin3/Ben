@@ -2,7 +2,7 @@ import { randomUUID, createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { orderFiles, workOrders } from "@/db/schema";
+import { remittanceAccounts, accountCertificates, orderFiles, workOrders } from "@/db/schema";
 import { oauthIdentities, activities, notices, financeDocuments, factories, accountMembers, accounts, users, localCredentials, factoryFiles, depositRequests, depositTransactions, depositAlerts, operatorNotifications } from "@/db/schema";
 import { issueTokenPair } from "@/lib/auth/jwt";
 import { createSession, revokeMemberSessions, sessionExists } from "@/lib/auth/session-store";
@@ -117,6 +117,7 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
             const attachments = await db().select({key:orderFiles.objectKey}).from(orderFiles)
                 .innerJoin(workOrders,eq(orderFiles.orderId,workOrders.id)).where(inArray(workOrders.accountId,accountIds));
             for(const file of attachments) await cleanupObject(file.key);
+            for(const file of await db().select().from(accountCertificates).where(inArray(accountCertificates.accountId,accountIds))) await cleanupObject(file.objectKey);
             const requests = await db().select({ id: depositRequests.id }).from(depositRequests).where(inArray(depositRequests.accountId, accountIds));
             if (requests.length)
                 await db().delete(operatorNotifications).where(inArray(operatorNotifications.resourceId, requests.map(r => r.id)));
@@ -139,6 +140,63 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
         for (const list of [userIds, accountIds, memberIds, factoryIds, noticeIds, financeIds, redisKeys])
             list.length = 0;
     }, 30000);
+    it("hands edits to operators only after approval and preserves the outbound stage", async()=>{
+        const row=await json("/api/orders",owner,"POST",{kind:"logistics",requestKey:randomUUID(),supplier:"mall",
+            productName:"test",destination:"Seoul",shipping:"air"});
+        const path="/api/orders/"+row.id, management="/api/admin/orders/"+row.id, actions=management+"/actions";
+        const patch={version:0,details:{memo:"first"}};
+        expect((await call(path,other,"PATCH",patch)).status).toBe(404);
+        expect((await call(management,admin,"PATCH",patch)).status).toBe(409);
+        expect((await call(path,owner,"PATCH",{version:0,details:{kind:"production"}})).status).toBe(400);
+        expect(await json(path,owner,"PATCH",patch)).toMatchObject({version:1});
+        expect((await call(path,owner,"PATCH",patch)).status).toBe(409);
+        await json(actions,admin,"POST",{action:"request_info",version:1,message:"more?"});
+        await json(path,sub,"PATCH",{version:2,details:{memo:null,boxes:2}});
+        const form=new FormData();
+        form.set("file",new Blob(["%PDF-order-test"],{type:"application/pdf"}),"order.pdf");
+        const file=await json(path+"/files",owner,"POST",form);
+        expect(await json(path+"/files/"+file.id+"?version=3",owner,"DELETE")).toMatchObject({version:4});
+        await json(path+"/reply",sub,"POST",{version:4,message:"done"});
+        await json(actions,admin,"POST",{action:"approve",version:5,managerId:admin.userId});
+        for (const version of [6,7]) await json(actions,admin,"POST",{action:"advance",version});
+        const edit={version:8,details:{destination:"Busan",quantities:[{color:"navy",size:"XL",qty:50}]}};
+        expect((await call(path,owner,"PATCH",edit)).status).toBe(409);
+        await json(management,admin,"PATCH",edit);
+        const after=await json(path,owner);
+        expect(after).toMatchObject({version:9,stage:"outbound",details:{...edit.details,boxes:2},files:[]});
+        expect(after.details.memo).toBeUndefined();
+        expect(after.history.at(-1).action).toBe("admin_edit");
+    },30000);
+    it("serializes production approval against content changes",async()=>{
+        const row=await json("/api/orders",owner,"POST",{kind:"production",requestKey:randomUUID(),productName:"coat",category:"winter",process:"sample",dueDate:"2099-01-01",destination:"Seoul",shipping:"air",quantities:[{color:"red",size:"S",qty:4}]});
+        const path="/api/orders/"+row.id;
+        const edit={productName:"edited",version:0,details:{category:"outer"}};
+        const results=await Promise.all([call(path,owner,"PATCH",edit),call("/api/admin/orders/"+row.id+"/actions",admin,"POST",{action:"approve",version:0,managerId:admin.userId})]);
+        expect(results.map(r=>r.status).sort()).toEqual([200,409]);
+        const saved=await json(path,owner);
+        expect(saved.version).toBe(1);
+        expect(saved.productName).toBe(saved.status==="active"?"coat":"edited");
+    },30000);
+    it("limits replacement and download of company certificates and exposes TT holder address",async()=>{
+        const path="/api/my-info/company/certificate";
+        const form=new FormData();
+        form.set("file",new Blob(["%PDF-first"],{type:"application/pdf"}),"old.pdf");
+        expect((await call(path,sub,"PUT",form)).status).toBe(403);
+        await json(path,owner,"PUT",form);
+        form.set("file",new Blob(["%PDF-second"],{type:"application/pdf"}),"new.pdf");
+        await json(path,owner,"PUT",form);
+        expect((await json("/api/my-info",owner)).company.certificate.name).toBe("new.pdf");
+        expect((await call(path,other)).status).toBe(404);
+        expect((await call(path,sub)).status).toBe(403);
+        const detail="/api/admin/customers/"+owner.accountId;
+        expect((await json(detail,admin)).company.certificate.name).toBe("new.pdf");
+        expect(await (await call(detail+"/certificate",admin)).text()).toBe("%PDF-second");
+        const [tt]=await db().insert(remittanceAccounts).values({holder:"test",holderAddress:"company",address:"bank",
+            swift:"test",account:randomUUID(),bank:"test"}).returning();
+        try {
+            expect((await json("/api/deposit",owner)).remittanceAccounts).toContainEqual(expect.objectContaining({id:tt.id,holderAddress:"company",address:"bank"}));
+        } finally { await db().delete(remittanceAccounts).where(eq(remittanceAccounts.id,tt.id)); }
+    },30000);
     it("aggregates orders, scheduled shipping, spending and tenant-scoped notifications",async()=>{
         const name=randomUUID();
         const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Seoul"}).format(new Date());

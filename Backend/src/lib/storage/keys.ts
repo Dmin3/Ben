@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 export const areas = [
-  "purchase", "oem", "orders", "qc", "factories", "notices", "invoices", "submissions",
+  "purchase", "oem", "orders", "qc", "factories", "notices", "invoices", "submissions", "certificates",
 ] as const;
 export type StorageArea = typeof areas[number];
 

@@ -88,6 +88,13 @@ describe.skipIf(process.env.BEN_PURCHASE_DB_TEST !== "1")("purchase database int
     await expect(productDetail(p.id,false,other.accountId)).rejects.toMatchObject({status:404});
     const line={variantId:product.variants[0].id,quantity:1,note:""};
     await expect(putCartItem(other,line)).rejects.toMatchObject({status:409});
+    await updateProduct(p.id,{visibility:"SELECTED",accountIds:[main.accountId,other.accountId]});
+    expect((await productDetail(p.id,true)).accountIds).toEqual([main.accountId,other.accountId]);
+    expect((await productDetail(p.id,false,other.accountId)).accountIds).toBeUndefined();
+    const second=await putCartItem(other,line);
+    await updateProduct(p.id,{accountId:main.accountId});
+    expect((await getCart(other)).items).toHaveLength(0);
+    await expect(placeOrder(other,{requestKey:randomUUID(),cartItemIds:[second.id],expectedTotal:"10",shippingMethod:"SEA"})).rejects.toBeDefined();
     const row=await putCartItem(main,line);
     expect((await getCart(main)).items[0].product.shopMemo).toBeUndefined();
     await updateProduct(p.id,{soldOut:true});

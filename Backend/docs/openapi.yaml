@@ -859,6 +859,39 @@ paths:
               schema: { $ref: "#/components/schemas/MyInfoResponse" }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
+  /api/my-info/company/certificate:
+    get:
+      tags: [My Info]
+      security: [{ bearerAuth: [] }]
+      summary: 고객사 메인 사업자등록증 다운로드
+      responses:
+        "200":
+          description: 등록증 파일
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "403": { description: 메인 전용 }
+        "404": { description: 등록증 없음 }
+    put:
+      tags: [My Info]
+      security: [{ bearerAuth: [] }]
+      summary: 고객사 메인 사업자등록증 등록 및 교체
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary, description: PDF/JPEG/PNG/WebP 최대 10MiB }
+      responses:
+        "200":
+          description: 등록증 정보
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Certificate" }
+        "403": { description: 메인 전용 }
   /api/my-info/company:
     patch:
       tags: [My Info]
@@ -1128,6 +1161,14 @@ components:
           schema: { $ref: "#/components/schemas/ErrorResponse" }
 
   schemas:
+    Certificate:
+      type: object
+      required: [name, contentType, sizeBytes, uploadedAt]
+      properties:
+        name: { type: string }
+        contentType: { type: string }
+        sizeBytes: { type: integer }
+        uploadedAt: { type: string, format: date-time }
     MembershipRequestStatus:
       type: object
       required: [id, status]
@@ -1540,8 +1581,9 @@ components:
             businessType: { type: [string, "null"] }
             address: { type: [string, "null"] }
             certificate:
-              type: "null"
-              description: 파일 저장소 연동 전까지 null
+              oneOf:
+                - type: "null"
+                - $ref: "#/components/schemas/Certificate"
         contact:
           oneOf:
             - $ref: "#/components/schemas/ContactRequest"

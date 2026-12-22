@@ -302,6 +302,83 @@
             "description": "상태 또는 버전 충돌"
           }
         }
+      },
+      "patch": {
+        "summary": "고객이 승인 전 pending, needs_info 주문 수정",
+        "description": "생산·물류 전용. productName 또는 details 중 하나 이상 필요.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "productName": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "details": {
+                    "type": "object",
+                    "description": "동일 유형 접수 필드 일부. 선택 항목 null로 제거. oemProductId 변경 불가"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "저장 후 상세 재조회",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력 오류"
+          },
+          "403": {
+            "description": "권한 없음"
+          },
+          "404": {
+            "description": "주문 또는 첨부 없음"
+          },
+          "409": {
+            "description": "STALE_ORDER 또는 ORDER_LOCKED"
+          }
+        }
       }
     },
     "/api/orders/{id}/files/{fileId}": {
@@ -353,6 +430,72 @@
           },
           "409": {
             "description": "상태 또는 버전 충돌"
+          }
+        }
+      },
+      "delete": {
+        "summary": "자사 승인 전 주문 첨부 삭제",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "in": "path",
+            "name": "fileId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "저장 후 상세 재조회",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력 오류"
+          },
+          "403": {
+            "description": "권한 없음"
+          },
+          "404": {
+            "description": "주문 또는 첨부 없음"
+          },
+          "409": {
+            "description": "STALE_ORDER 또는 ORDER_LOCKED"
           }
         }
       }
@@ -940,6 +1083,83 @@
           },
           "409": {
             "description": "상태 또는 버전 충돌"
+          }
+        }
+      },
+      "patch": {
+        "summary": "관리자가 승인 후 active 주문 수정",
+        "description": "생산·물류 전용. productName 또는 details 중 하나 이상 필요.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "version"
+                ],
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "productName": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "details": {
+                    "type": "object",
+                    "description": "동일 유형 접수 필드 일부. 선택 항목 null로 제거. oemProductId 변경 불가"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "저장 후 상세 재조회",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "version": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력 오류"
+          },
+          "403": {
+            "description": "권한 없음"
+          },
+          "404": {
+            "description": "주문 또는 첨부 없음"
+          },
+          "409": {
+            "description": "STALE_ORDER 또는 ORDER_LOCKED"
           }
         }
       }

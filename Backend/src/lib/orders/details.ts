@@ -25,41 +25,41 @@ export async function readDetails(db: Tx | ReturnType<typeof getDb>, id: string)
   return payload.details;
 }
 
-export async function insertDetails(tx: Tx, orderId: string, input: z.output<typeof intake>) {
+export async function insertDetails(tx: Tx, orderId: string, input: z.output<typeof intake>, replace = false) {
   const shared = {
     orderId,
     destination: input.destination,
     shipping: input.shipping,
-    memo: input.memo,
-    internalCode: input.internalCode,
-    factory: input.factory,
-    inspection: input.inspection,
+    memo: input.memo ?? null,
+    internalCode: input.internalCode ?? null,
+    factory: input.factory ?? null,
+    inspection: input.inspection ?? null,
   };
   if (input.kind === "production") {
-    await tx
-      .insert(productionOrders)
-      .values({
-        ...shared,
-        category: input.category,
-        dueDate: input.dueDate,
-        process: input.process,
-        requestedOemId: input.oemProductId,
-        quantities: input.quantities,
-      });
+    const values = {
+      ...shared,
+      category: input.category ?? null,
+      dueDate: input.dueDate ?? null,
+      process: input.process ?? null,
+      requestedOemId: input.oemProductId ?? null,
+      quantities: input.quantities ?? null,
+    };
+    if (replace) await tx.update(productionOrders).set(values).where(eq(productionOrders.orderId, orderId));
+    else await tx.insert(productionOrders).values(values);
   } else {
-    await tx
-      .insert(logisticsOrders)
-      .values({
-        ...shared,
-        supplier: input.supplier,
-        category: input.category,
-        process: input.process,
-        trackingNumber: input.trackingNumber,
-        boxes: input.boxes,
-        weightKg: input.weightKg,
-        cbm: input.cbm,
-        dueDate: input.dueDate,
-        quantities: input.quantities,
-      });
+    const values = {
+      ...shared,
+      supplier: input.supplier ?? null,
+      category: input.category ?? null,
+      process: input.process ?? null,
+      trackingNumber: input.trackingNumber ?? null,
+      boxes: input.boxes ?? null,
+      weightKg: input.weightKg ?? null,
+      cbm: input.cbm ?? null,
+      dueDate: input.dueDate ?? null,
+      quantities: input.quantities ?? null,
+    };
+    if (replace) await tx.update(logisticsOrders).set(values).where(eq(logisticsOrders.orderId, orderId));
+    else await tx.insert(logisticsOrders).values(values);
   }
 }

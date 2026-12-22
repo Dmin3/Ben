@@ -70,7 +70,13 @@
           {
             "name": "negativeBalance",
             "in": "query",
-            "schema": {"type":"string","enum":["true","false"]}
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
           },
           {
             "name": "managerUserId",
@@ -893,8 +899,20 @@
                           ]
                         },
                         "businessNo": {
-                          "type": ["string", "null"],
+                          "type": [
+                            "string",
+                            "null"
+                          ],
                           "description": "전체 사업자등록번호. 원본 미등록 시 마스킹 또는 null"
+                        },
+                        "certificate": {
+                          "type": ["object", "null"],
+                          "properties": {
+                            "name": {"type":"string"},
+                            "contentType": {"type":"string"},
+                            "sizeBytes": {"type":"integer"},
+                            "uploadedAt": {"type":"string","format":"date-time"}
+                          }
                         },
                         "businessNumberLast4": {
                           "type": [
@@ -1960,6 +1978,38 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/admin/customers/{accountId}/certificate": {
+      "get": {
+        "summary": "관리자 사업자등록증 다운로드",
+        "parameters": [
+          {
+            "name": "accountId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "PDF 또는 이미지 파일",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "등록증 없음"
           }
         }
       }

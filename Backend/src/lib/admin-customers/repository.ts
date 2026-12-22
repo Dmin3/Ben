@@ -1,3 +1,4 @@
+import { certificateInfo } from "@/lib/certificates";
 import { displayBusinessNumber } from "@/lib/business-number";
 import { and, asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
@@ -63,7 +64,7 @@ export async function customerDetail(id: string) {
       .from(purchaseOrders).where(eq(purchaseOrders.accountId, id)),
     db.select().from(accountManagementEvents).where(eq(accountManagementEvents.accountId, id)).orderBy(desc(accountManagementEvents.createdAt)).limit(20),
   ]);
-  return { ...customer, manager: customer.manager?.userId ? customer.manager : null, status: customer.active ? "ACTIVE" : "SUSPENDED", company: { ...company[0], businessNo: displayBusinessNumber(company[0].businessNo, company[0].businessNumberLast4) }, contact: contact[0] ?? null,
+  return { ...customer, manager: customer.manager?.userId ? customer.manager : null, status: customer.active ? "ACTIVE" : "SUSPENDED", company: { ...company[0], certificate: await certificateInfo(id), businessNo: displayBusinessNumber(company[0].businessNo, company[0].businessNumberLast4) }, contact: contact[0] ?? null,
     addresses, members, recentTransactions, recentPurchaseOrders, purchaseSummary: summary[0], recentManagementEvents: events };
 }
 export async function listManagers(query: Pick<CustomerQuery, "q" | "page" | "pageSize">) {

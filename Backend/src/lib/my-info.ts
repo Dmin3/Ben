@@ -1,3 +1,4 @@
+import { certificateInfo } from "@/lib/certificates";
 import { businessNumberHash, displayBusinessNumber, normalizeBusinessNumber } from "@/lib/business-number";
 import { and, asc, count, desc, eq } from "drizzle-orm";
 
@@ -151,7 +152,7 @@ export async function getMyInfo(actor: AuthContext) {
       ceoName: member.ceoName,
       businessType: member.businessType,
       address: member.address,
-      certificate: null,
+      certificate: await certificateInfo(actor.accountId),
     },
     contact: contactRows[0]
       ? {

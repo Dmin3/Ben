@@ -1452,6 +1452,22 @@
               ],
               "additionalProperties": false
             }
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "SELECTED"
+            ],
+            "description": "관리자 전용. 기존 accountId와 동시 지정 금지"
+          },
+          "accountIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "SELECTED는 고객사 1개 이상. ALL 요청 시 생략"
           }
         },
         "required": [
@@ -1706,6 +1722,22 @@
               ],
               "additionalProperties": false
             }
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "SELECTED"
+            ],
+            "description": "관리자 전용. 기존 accountId와 동시 지정 금지"
+          },
+          "accountIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "SELECTED는 고객사 1개 이상. ALL 요청 시 생략"
           }
         },
         "required": [],
@@ -2017,6 +2049,22 @@
               ],
               "additionalProperties": false
             }
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "ALL",
+              "SELECTED"
+            ],
+            "description": "관리자 전용. 기존 accountId와 동시 지정 금지"
+          },
+          "accountIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "SELECTED는 고객사 1개 이상. ALL 요청 시 생략"
           }
         },
         "required": []
