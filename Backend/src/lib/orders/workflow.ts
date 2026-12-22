@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { workOrders } from "@/db/schema";
 import { AppError } from "@/lib/http";
+import { seoulDate } from "@/lib/seoul-date";
 import { paging, reason } from "@/lib/operations/core";
 
 export type Order = typeof workOrders.$inferSelect;
@@ -68,7 +69,12 @@ export const filters = paging.extend({
   managerId: z.uuid().optional(),
   kind: z.enum(["production", "purchase", "logistics"]).optional(),
   stage: label.optional(),
-  status: z.enum(["pending", "needs_info", "active", "completed", "rejected"]).optional(),
+  factoryId: z.uuid().optional(),
+  status: z.string().max(120).transform(v => v.split(",")).pipe(
+    z.array(z.enum(["pending", "needs_info", "active", "completed", "rejected"])).min(1).max(5)
+  ).optional(),
+  filter: z.enum(["all", "delayed", "ship_today", "needs_check", "waiting", "normal", "shipping",
+    "quote_pending", "inbound_pending", "in_progress"]).optional(),
 });
 const version = z.number().int().nonnegative();
 const assignment = {
@@ -99,7 +105,7 @@ export const command = z.discriminatedUnion("action", [
 ]);
 export type Command = z.output<typeof command> | z.output<typeof reply>;
 export function transition(
-  order: Pick<Order, "kind" | "stage" | "status" | "version" | "qcRequested">,
+  order: Pick<Order, "kind" | "stage" | "status" | "version" | "qcRequested" | "shipDate" | "quoteCny">,
   cmd: Command,
   priorStatus?: string,
 ): Partial<Order> {
@@ -131,6 +137,8 @@ export function transition(
             : {}),
         };
       case "schedule":
+        if (cmd.shipDate && cmd.shipDate < seoulDate())
+          throw new AppError(400, "PAST_SHIP_DATE", "출고 예정일은 오늘 이후로 지정해 주세요.");
         if (status === "active" && !["customs", "delivery"].includes(stage))
           return { shipDate: cmd.shipDate };
         break;
@@ -157,6 +165,10 @@ export function transition(
         break;
       }
       case "advance":
+        if (status === "active" && kind === "production" && (stage === "sample" || stage === "mass")) {
+          if (!order.shipDate) throw new AppError(409, "SHIP_DATE_REQUIRED", "출고 예정일을 먼저 저장해 주세요.");
+          if (stage === "mass" && !order.quoteCny) throw new AppError(409, "QUOTE_REQUIRED", "견적을 먼저 저장해 주세요.");
+        }
         if (status === "active" && next) return { stage: next, qcRequested: false };
         break;
       case "complete":

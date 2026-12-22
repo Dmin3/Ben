@@ -15,7 +15,7 @@
 
 목록 응답은 `{items,total,page,pageSize}`. 고객사 항목은 `id,code,name,customerNo,active,status,joinedAt,memberLimit,owner,manager,balance,memberCount`이다. `owner`에는 userId/name/email/phone, `manager`에는 userId/name/email/title이 들어간다. 담당자가 없으면 manager는 null. balance는 소수 정밀도를 보존한 문자열이며 활성 멤버 수만 memberCount에 포함한다.
 
-상세는 목록 항목에 `company,contact,addresses,members,recentTransactions,recentPurchaseOrders,purchaseSummary,recentManagementEvents`를 추가한다. 연락처가 없으면 null, 목록이 없으면 빈 배열이다. 최근 예치금 10건·사입 주문 10건·관리 이력 20건을 반환한다. company.businessNumberLast4는 끝 4자리만 반환한다. 비밀번호 해시, 사업자번호 해시, 초대코드, 토큰은 반환하지 않는다.
+상세는 목록 항목에 `company,contact,addresses,members,recentTransactions,recentPurchaseOrders,purchaseSummary,recentManagementEvents`를 추가한다. 연락처가 없으면 null, 목록이 없으면 빈 배열이다. 최근 예치금 10건·사입 주문 10건·관리 이력 20건을 반환한다. company.businessNo는 전체 사업자번호(예: 123-45-67891), 원본 미등록 시 마스킹 또는 null이다. 기존 company.businessNumberLast4는 유지한다. 비밀번호 해시, 사업자번호 해시, 초대코드, 토큰은 반환하지 않는다.
 
 `purchaseSummary={orderCount,totalAmount}`는 사입 주문만 집계한다. 전체 제작 주문 통계/수수료율/진행 주문 수/탈퇴 여부는 현재 계약에 없다. 화면의 목업 필드와 임의로 대응시키지 않는다.
 
@@ -40,3 +40,7 @@
 기존 `{error:{code,message}}` 형태. 400 입력/담당자 오류, 401 미인증·세션 만료, 403 권한 부족·운영 계정 변경, 404 고객사 없음, 409 운영자가 소속된 고객사 상태 변경, 503 Redis 세션 종료 실패.
 
 기존 accounts.active, account_manager_assignments를 사용한다. 신규 account_management_events는 accountId/actorUserId/action/reason/before/after/createdAt을 저장한다. 0012 마이그레이션 적용 후 배포한다. [OpenAPI](admin-customers-openapi.json) 참고.
+
+## 서버 페이지네이션
+
+GET /api/admin/customers?negativeBalance=true는 실제 반영된 예치금 합계가 0 미만인 고객사만 집계하고 페이지로 반환한다. false 또는 생략 시 전체 잔액 범위를 조회한다.

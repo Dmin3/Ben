@@ -1,3 +1,4 @@
+import { businessNumberHash, displayBusinessNumber, normalizeBusinessNumber } from "@/lib/business-number";
 import { and, asc, count, desc, eq } from "drizzle-orm";
 
 import {
@@ -18,6 +19,7 @@ import type { AuthContext } from "@/lib/auth/types";
 import { AppError } from "@/lib/http";
 
 type CompanyUpdate = {
+  businessNo?: string;
   name?: string;
   nameEn?: string | null;
   ceoName?: string | null;
@@ -32,10 +34,6 @@ function assertCompanyOwner(actor: AuthContext) {
   if (actor.memberType !== "MAIN" || actor.role !== "OWNER") {
     throw new AppError(403, "OWNER_REQUIRED", "고객사 메인 계정만 수정할 수 있습니다.");
   }
-}
-
-function maskBusinessNumber(last4: string | null) {
-  return last4 ? `***-**-*${last4}` : null;
 }
 
 async function requireActiveMember(actor: AuthContext) {
@@ -55,6 +53,7 @@ async function requireActiveMember(actor: AuthContext) {
       ceoName: accounts.ceoName,
       businessType: accounts.businessType,
       address: accounts.address,
+      businessNumber: accounts.businessNumber,
       businessNumberLast4: accounts.businessNumberLast4,
       accountActive: accounts.active,
       memberId: accountMembers.id,
@@ -148,7 +147,7 @@ export async function getMyInfo(actor: AuthContext) {
     company: {
       name: member.accountName,
       nameEn: member.nameEn,
-      businessNo: maskBusinessNumber(member.businessNumberLast4),
+      businessNo: displayBusinessNumber(canManageCompany ? member.businessNumber : null, member.businessNumberLast4),
       ceoName: member.ceoName,
       businessType: member.businessType,
       address: member.address,
@@ -183,18 +182,42 @@ export async function getMyInfo(actor: AuthContext) {
 export async function updateMyCompany(actor: AuthContext, input: CompanyUpdate) {
   assertCompanyOwner(actor);
   await requireActiveMember(actor);
-  const [company] = await getDb()
-    .update(accounts)
-    .set({ ...input, updatedAt: new Date() })
-    .where(eq(accounts.id, actor.accountId))
-    .returning({
-      name: accounts.name,
-      nameEn: accounts.nameEn,
-      ceoName: accounts.ceoName,
-      businessType: accounts.businessType,
-      address: accounts.address,
+  const { businessNo, ...fields } = input;
+  const number = businessNo === undefined ? null : normalizeBusinessNumber(businessNo);
+  try {
+    return await getDb().transaction(async tx => {
+      const registration: Partial<Pick<typeof accounts.$inferInsert, "businessNumber" | "businessNumberHash" | "businessNumberLast4">> = {};
+      if (number) {
+        const [current] = await tx.select({
+          number: accounts.businessNumber, hash: accounts.businessNumberHash, last4: accounts.businessNumberLast4,
+        }).from(accounts).where(eq(accounts.id, actor.accountId)).for("update");
+        if (!current) throw new AppError(404, "ACCOUNT_NOT_FOUND", "고객사를 찾을 수 없습니다.");
+        const hash = businessNumberHash(number);
+        if ((current.number && current.number !== number) || (current.hash && current.hash !== hash)
+          || (current.last4 && current.last4 !== number.slice(-4))) {
+          throw new AppError(409, "BUSINESS_NUMBER_MISMATCH", "기존 사업자등록번호와 일치하지 않습니다.");
+        }
+        registration.businessNumber = number;
+        registration.businessNumberHash = hash;
+        registration.businessNumberLast4 = number.slice(-4);
+      }
+      const [company] = await tx.update(accounts).set({ ...fields, ...registration, updatedAt: new Date() })
+        .where(eq(accounts.id, actor.accountId))
+        .returning({
+          name: accounts.name, nameEn: accounts.nameEn, ceoName: accounts.ceoName,
+          businessType: accounts.businessType, address: accounts.address,
+          number: accounts.businessNumber, last4: accounts.businessNumberLast4,
+        });
+      const { number: saved, last4, ...info } = company;
+      return { ...info, businessNo: displayBusinessNumber(saved, last4) };
     });
-  return company;
+  } catch (error) {
+    const cause = error instanceof Error && error.cause ? error.cause : error;
+    if (number && (cause as { code?: string })?.code === "23505") {
+      throw new AppError(409, "BUSINESS_NUMBER_EXISTS", "이미 등록된 사업자등록번호입니다.");
+    }
+    throw error;
+  }
 }
 
 export async function updateMyContact(actor: AuthContext, input: ContactInput) {

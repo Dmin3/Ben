@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, inArray, or, lte } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, or, lte } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import type { z } from "zod";
 import { getDb } from "@/db/client";
@@ -19,8 +19,9 @@ import { audit } from "@/lib/operations/audit";
 import { like, lockOperator, offset } from "@/lib/operations/core";
 import { orderDetail } from "@/lib/purchase/orders";
 import { payloads, readDetails } from "./details";
-import { orderSummary } from "./summary";
+import { matchingFactory, orderSummary } from "./summary";
 import { present } from "./intake";
+import { orderConditions, orderCounts } from "./list-filters";
 import { filters, transition, type Command } from "./workflow";
 
 export async function customer(req: NextRequest) {
@@ -35,11 +36,12 @@ export function scope(id: string, accountId?: string) {
 export const missing = () => new AppError(404, "ORDER_NOT_FOUND", "주문을 찾을 수 없습니다.");
 export async function list(q: z.output<typeof filters>, customerId?: string) {
   const accountId = customerId ?? q.accountId;
-  const where = and(
+  const base = and(
     accountId ? eq(orders.accountId, accountId) : undefined,
     q.kind ? eq(orders.kind, q.kind) : undefined,
     q.stage ? eq(orders.stage, q.stage) : undefined,
-    q.status ? eq(orders.status, q.status) : undefined,
+    q.status ? inArray(orders.status, q.status) : undefined,
+    q.factoryId ? and(eq(orders.factoryId, q.factoryId), customerId ? matchingFactory(orders.factoryId, customerId) : undefined) : undefined,
     q.managerId ? or(eq(orders.managerId, q.managerId), eq(orders.assistantId, q.managerId)) : undefined,
     q.q
       ? or(
@@ -51,7 +53,10 @@ export async function list(q: z.output<typeof filters>, customerId?: string) {
   );
   const db = getDb();
   const join = eq(accounts.id, orders.accountId);
-  const [rows, [total]] = await Promise.all([
+  const conditions = orderConditions(!!customerId);
+  const filter = q.filter ?? "all";
+  const where = and(base, conditions[filter]);
+  const [rows, [counts]] = await Promise.all([
     db
       .select({ order: orders, details: payloads.details, customerName: accounts.name })
       .from(orders)
@@ -61,7 +66,8 @@ export async function list(q: z.output<typeof filters>, customerId?: string) {
       .orderBy(desc(orders.createdAt), desc(orders.id))
       .limit(q.pageSize)
       .offset(offset(q)),
-    db.select({ n: count() }).from(orders).innerJoin(accounts, join).where(where),
+    db.select(orderCounts(conditions)).from(orders).innerJoin(accounts, join)
+      .innerJoin(payloads, eq(payloads.orderId, orders.id)).where(base),
   ]);
   const summarize = await orderSummary(
     db,
@@ -74,7 +80,8 @@ export async function list(q: z.output<typeof filters>, customerId?: string) {
       ...summarize(order),
       customerName,
     })),
-    total: total.n,
+    total: counts[filter],
+    counts,
     page: q.page,
     pageSize: q.pageSize,
   };

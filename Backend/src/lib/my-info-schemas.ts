@@ -4,6 +4,7 @@ const nullableText = (max: number) => z.string().trim().min(1).max(max).nullable
 
 export const companyUpdateSchema = z
   .object({
+    businessNo: z.string().trim().regex(/^(?:[0-9]{10}|[0-9]{3}-[0-9]{2}-[0-9]{5})$/).optional(),
     name: z.string().trim().min(1).max(160).optional(),
     nameEn: nullableText(160),
     ceoName: nullableText(80),

@@ -85,3 +85,7 @@ npm test
 
 ## 사입 엑셀 원본
 0020 마이그레이션 후 사입 엑셀 등록 시 원본을 보관하고 `purchase_import_files`에 원본명, 바이트 수, 등록자, 시각, 저장 키와 상품 ID 목록을 기록한다. 상품과 보관 기록은 한 트랜잭션으로 처리하며 실패하면 업로드 파일 삭제를 시도한다. JSON 요청은 보관 대상에서 제외한다. 별도 원본 다운로드 API는 없다.
+
+## 서버 페이지네이션
+
+GET /api/purchase/products 및 /api/admin/purchase/products에 newOnly=true(최근 7일), sort=recent|priceLow|priceHigh 적용 후 page·pageSize로 조회한다.

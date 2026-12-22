@@ -6,7 +6,9 @@ export const activities = pgTable("activities", {
     id: uuid("id").primaryKey().defaultRandom(), actorUserId: uuid("actor_user_id").references(() => users.id),
     area: text("area").notNull(), action: text("action").notNull(), resourceId: uuid("resource_id"), accountId: uuid("account_id").references(() => accounts.id),
     reason: text("reason"), detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default({}), createdAt: createdAt(),
-}, t => [index("activities_date_idx").on(t.createdAt), index("activities_resource_idx").on(t.resourceId)]);
+}, t => [index("activities_time_id_idx").on(t.createdAt, t.id),
+    index("activities_area_time_idx").on(t.area, t.createdAt, t.id),
+    index("activities_actor_time_idx").on(t.actorUserId, t.createdAt, t.id), index("activities_resource_idx").on(t.resourceId)]);
 export const factoryPrivateProfiles = pgTable("factory_private_profiles", {
     factoryId: uuid("factory_id").primaryKey().references(() => factories.id, { onDelete: "cascade" }),
     managerUserId: uuid("manager_user_id").references(() => users.id),

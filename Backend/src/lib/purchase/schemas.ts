@@ -23,6 +23,8 @@ export const productPatch = productShape.partial().extend({
   imageIds: z.array(z.uuid()).max(10).refine(v => new Set(v).size === v.length).optional(),
 }).strict().refine(v => Object.keys(v).length > 0);
 export const listQuery = z.object({
+  sort: z.enum(["recent", "priceLow", "priceHigh"]).optional(),
+  newOnly: z.enum(["true", "false"]).optional(),
   q: z.string().trim().max(100).default(""), market: z.string().trim().max(100).optional(),
   page: z.coerce.number().int().min(1).max(100000).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),

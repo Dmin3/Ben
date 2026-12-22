@@ -1,6 +1,6 @@
-import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 
-import { and, count, desc, eq, gt, isNull, ne, or } from "drizzle-orm";
+import { and, count, desc, eq, gt, isNull, or } from "drizzle-orm";
 
 import {
   accountInvitations,
@@ -20,6 +20,7 @@ import {
   revokeMemberSessions,
   sessionExists,
 } from "@/lib/auth/session-store";
+import { businessNumberHash, normalizeBusinessNumber } from "@/lib/business-number";
 import { getEnv } from "@/lib/env";
 import { commitSignup, signupProof, normalizePhone } from "@/lib/auth/phone-verification";
 import type {
@@ -121,6 +122,7 @@ export async function registerMainAccount(input: {
         name: input.accountName.trim(),
         ownerUserId: user.id,
         businessNumberHash: businessHash,
+        businessNumber: normalizedBusinessNumber,
         businessNumberLast4: normalizedBusinessNumber.slice(-4),
       })
       .returning();
@@ -265,65 +267,35 @@ export async function loginWithPassword(input: {
 
 async function findOAuthMembership(
   profile: OAuthProfile,
-  memberType: "MAIN" | "SUB",
+  memberType?: "MAIN" | "SUB",
   accountCode?: string,
 ) {
   const provider = providerName(profile.provider);
-  const conditions = [
-    eq(oauthIdentities.provider, provider),
-    eq(oauthIdentities.providerSubject, profile.subject),
-    eq(accountMembers.type, memberType),
-    ne(accountMembers.authMethod, "LOCAL_ONLY"),
-    eq(accountMembers.ssoProvider, provider),
-    eq(accountMembers.status, "ACTIVE"),
-    eq(users.status, "ACTIVE"),
-    eq(accounts.active, true),
-  ];
-  if (accountCode) conditions.push(eq(accounts.code, normalizeAccountCode(accountCode)));
-
-  const [match] = await getDb()
-    .select({
-      userId: users.id,
-      accountId: accounts.id,
-      memberId: accountMembers.id,
-      memberType: accountMembers.type,
-      role: accountMembers.role,
-    })
-    .from(oauthIdentities)
+  const matches = await getDb().select({
+    userId: users.id, accountId: accounts.id, memberId: accountMembers.id,
+    memberType: accountMembers.type, role: accountMembers.role,
+    userStatus: users.status, memberStatus: accountMembers.status, accountActive: accounts.active,
+    authMethod: accountMembers.authMethod, ssoProvider: accountMembers.ssoProvider,
+  }).from(oauthIdentities)
     .innerJoin(users, eq(users.id, oauthIdentities.userId))
     .innerJoin(accountMembers, eq(accountMembers.userId, users.id))
     .innerJoin(accounts, eq(accounts.id, accountMembers.accountId))
-    .where(and(...conditions))
-    .limit(1);
-  if (!match) throw new AppError(401, "OAUTH_ACCOUNT_NOT_FOUND", "연결된 SSO 계정을 찾을 수 없습니다.");
-  return match;
-}
-
-async function findAnyOAuthMembership(profile: OAuthProfile) {
-  const [match] = await getDb()
-    .select({
-      userId: users.id,
-      accountId: accounts.id,
-      memberId: accountMembers.id,
-      memberType: accountMembers.type,
-      role: accountMembers.role,
-    })
-    .from(oauthIdentities)
-    .innerJoin(users, eq(users.id, oauthIdentities.userId))
-    .innerJoin(accountMembers, eq(accountMembers.userId, users.id))
-    .innerJoin(accounts, eq(accounts.id, accountMembers.accountId))
-    .where(
-      and(
-        eq(oauthIdentities.provider, providerName(profile.provider)),
-        eq(oauthIdentities.providerSubject, profile.subject),
-        ne(accountMembers.authMethod, "LOCAL_ONLY"),
-        eq(accountMembers.status, "ACTIVE"),
-        eq(users.status, "ACTIVE"),
-        eq(accounts.active, true),
-      ),
-    )
-    .limit(1);
-  return match;
+    .where(and(
+      eq(oauthIdentities.provider, provider),
+      eq(oauthIdentities.providerSubject, profile.subject),
+      memberType ? eq(accountMembers.type, memberType) : undefined,
+      accountCode ? eq(accounts.code, normalizeAccountCode(accountCode)) : undefined,
+    ));
+  // Prefer an eligible active membership; never onboard a suspended customer.
+  const eligible = matches.filter(m => m.authMethod !== "LOCAL_ONLY" && (!memberType || m.ssoProvider === provider));
+  const match = eligible.find(m => m.accountActive && m.userStatus === "ACTIVE" && m.memberStatus === "ACTIVE");
+  if (match) {
+    const { userId, accountId, memberId, memberType, role } = match;
+    return { userId, accountId, memberId, memberType, role };
+  }
+  if (eligible.length || matches.some(m => !m.accountActive || m.userStatus !== "ACTIVE"))
+    throw new AppError(403, "ACCOUNT_DISABLED", "비활성화된 계정입니다.");
+  return undefined;
 }
 
 async function ensureOnboardingUser(profile: OAuthProfile) {
@@ -337,8 +309,9 @@ async function ensureOnboardingUser(profile: OAuthProfile) {
     try { providerPhone = normalizePhone(profile.phone); } catch { providerPhone = null; }
   }
   const [identity] = await db
-    .select({ userId: oauthIdentities.userId })
+    .select({ userId: oauthIdentities.userId, status: users.status })
     .from(oauthIdentities)
+    .innerJoin(users, eq(users.id, oauthIdentities.userId))
     .where(
       and(
         eq(oauthIdentities.provider, provider),
@@ -347,6 +320,7 @@ async function ensureOnboardingUser(profile: OAuthProfile) {
     )
     .limit(1);
   if (identity) {
+    if (identity.status !== "ACTIVE") throw new AppError(403, "ACCOUNT_DISABLED", "비활성화된 계정입니다.");
     await db
       .update(users)
       .set({
@@ -543,7 +517,7 @@ export async function completeOAuth(profile: OAuthProfile, state: OAuthStateReco
     return { kind: "AUTHENTICATED" as const, ...(await startSession(membership)) };
   }
   if (state.action === "LOGIN") {
-    const membership = await findAnyOAuthMembership(profile);
+    const membership = await findOAuthMembership(profile);
     if (membership) {
       await getDb()
         .update(users)
@@ -569,29 +543,9 @@ export async function completeOAuth(profile: OAuthProfile, state: OAuthStateReco
     state.action === "MAIN_LOGIN" ? "MAIN" : "SUB",
     state.accountCode,
   );
+  if (!membership) throw new AppError(401, "OAUTH_ACCOUNT_NOT_FOUND", "연결된 SSO 계정을 찾을 수 없습니다.");
   await getDb().update(users).set({ lastLoginAt: new Date(), updatedAt: new Date() }).where(eq(users.id, membership.userId));
   return { kind: "AUTHENTICATED" as const, ...(await startSession(membership)) };
-}
-
-function normalizeBusinessNumber(value: string) {
-  const digits = value.replace(/\D/g, "");
-  if (!/^\d{10}$/.test(digits)) {
-    throw new AppError(400, "INVALID_BUSINESS_NUMBER", "사업자등록번호 형식이 올바르지 않습니다.");
-  }
-  const weights = [1, 3, 7, 1, 3, 7, 1, 3, 5];
-  const numbers = [...digits].map(Number);
-  const sum = weights.reduce((total, weight, index) => total + weight * numbers[index], 0)
-    + Math.floor((numbers[8] * 5) / 10);
-  if ((10 - (sum % 10)) % 10 !== numbers[9]) {
-    throw new AppError(400, "INVALID_BUSINESS_NUMBER", "유효하지 않은 사업자등록번호입니다.");
-  }
-  return digits;
-}
-
-function businessNumberHash(value: string) {
-  return createHmac("sha256", getEnv().JWT_REFRESH_SECRET)
-    .update(normalizeBusinessNumber(value))
-    .digest("hex");
 }
 
 export async function getOnboardingStatus(userId: string) {
@@ -720,7 +674,7 @@ export async function createMainForOnboarding(userId: string, input: {
     await tx.update(users).set({ name: input.name.trim(), phone, phoneVerifiedAt: new Date(), updatedAt: new Date() }).where(eq(users.id, userId));
     const [account] = await tx.insert(accounts).values({
       code: accountCode, name: input.accountName.trim(), ownerUserId: userId,
-      businessNumberHash: businessHash, businessNumberLast4: businessNumber.slice(-4),
+      businessNumber, businessNumberHash: businessHash, businessNumberLast4: businessNumber.slice(-4),
     }).returning();
     const [identity] = await tx.select({ provider: oauthIdentities.provider }).from(oauthIdentities).where(eq(oauthIdentities.userId, userId)).limit(1);
     const [member] = await tx.insert(accountMembers).values({

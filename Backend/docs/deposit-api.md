@@ -44,3 +44,7 @@ remittance_accounts는 운영팀이 bank, swift, account, holder, address, activ
 
 ## 파일 저장 (2026-12-02)
 신규 업로드는 운영 S3 / 로컬 디스크에 저장합니다. 기존 URL·응답·권한은 유지하며 저장소 장애는 503 STORAGE_UNAVAILABLE입니다. 기존 DB 파일도 조회할 수 있습니다. 상세: [storage.md](./storage.md).
+
+## 서버 페이지네이션
+
+GET /api/deposit/alerts는 현재 회사의 items, total(전체 알림 수), page, pageSize를 반환한다.

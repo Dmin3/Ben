@@ -30,7 +30,10 @@ export const depositTransactions = pgTable("deposit_transactions", {
   requestKey: uuid("request_key").notNull(),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-}, (t) => [index("deposit_transactions_account_idx").on(t.accountId), uniqueIndex("deposit_request_unique").on(t.accountId, t.requestKey)]);
+}, (t) => [
+  index("deposit_created_idx").on(t.createdAt, t.id),
+  index("deposit_occurred_idx").on(t.occurredOn),
+  index("deposit_transactions_account_idx").on(t.accountId), uniqueIndex("deposit_request_unique").on(t.accountId, t.requestKey)]);
 
 export const depositSchedules = pgTable("deposit_schedules", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -50,7 +53,7 @@ export const depositAlerts = pgTable("deposit_alerts", {
   link: text("link"),
   createdBy: uuid("created_by").notNull().references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-});
+}, t => [index("deposit_alert_account_time_idx").on(t.accountId, t.createdAt, t.id)]);
 
 // Legacy inline PDFs remain readable; new uploads use private object storage.
 export const depositInvoices = pgTable("deposit_invoices", {
@@ -151,6 +154,7 @@ export const accounts = pgTable(
     businessType: text("business_type"),
     address: text("address"),
     businessNumberHash: text("business_number_hash").unique(),
+    businessNumber: text("business_number"),
     businessNumberLast4: text("business_number_last4"),
     memberLimit: integer("member_limit").notNull().default(20),
     ownerUserId: uuid("owner_user_id")

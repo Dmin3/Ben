@@ -68,6 +68,11 @@
             }
           },
           {
+            "name": "negativeBalance",
+            "in": "query",
+            "schema": {"type":"string","enum":["true","false"]}
+          },
+          {
             "name": "managerUserId",
             "in": "query",
             "schema": {
@@ -887,6 +892,10 @@
                             "null"
                           ]
                         },
+                        "businessNo": {
+                          "type": ["string", "null"],
+                          "description": "전체 사업자등록번호. 원본 미등록 시 마스킹 또는 null"
+                        },
                         "businessNumberLast4": {
                           "type": [
                             "string",
@@ -899,6 +908,7 @@
                         "ceoName",
                         "businessType",
                         "address",
+                        "businessNo",
                         "businessNumberLast4"
                       ]
                     },

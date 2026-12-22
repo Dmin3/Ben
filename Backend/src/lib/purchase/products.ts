@@ -100,10 +100,13 @@ export async function productDetail(id: string, admin = false,accountId?:string)
 
 export async function listProducts(query: ListQuery, admin = false,accountId?:string) {
   const pattern = `%${query.q.replace(/[\\%_]/g, "\\$&")}%`;
-  const filter = and(admin ? undefined : and(eq(products.active,true),audience(accountId)), query.market ? eq(products.market, query.market) : undefined,
+  const price = query.sort === "priceLow" ? asc(products.unitPrice)
+    : query.sort === "priceHigh" ? desc(products.unitPrice) : undefined;
+  const filter = and(query.newOnly === "true" ? sql`${products.createdAt} >= now() - interval '7 days'` : undefined,
+    admin ? undefined : and(eq(products.active,true),audience(accountId)), query.market ? eq(products.market, query.market) : undefined,
     or(ilike(products.productName,pattern),ilike(products.productNumber, pattern), ilike(products.market, pattern), ilike(products.shopNumber, pattern)));
   const [rows, totals] = await Promise.all([
-    getDb().select().from(products).where(filter).orderBy(desc(products.createdAt), desc(products.id)).limit(query.pageSize).offset((query.page - 1) * query.pageSize),
+    getDb().select().from(products).where(filter).orderBy(...(price ? [price] : []), desc(products.createdAt), desc(products.id)).limit(query.pageSize).offset((query.page - 1) * query.pageSize),
     getDb().select({ total: count() }).from(products).where(filter),
   ]);
   return { items: await decorate(rows,admin), total: totals[0].total, page: query.page, pageSize: query.pageSize };
