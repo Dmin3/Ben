@@ -1,0 +1,41 @@
+/* 메뉴 안내 말풍선: driver.js 기본 모양을 우리 색·글꼴로 (다크 포함) */
+.driver-popover.menu-tour {
+  font-family: inherit;
+  color: var(--popover-foreground);
+  background-color: var(--popover);
+  border-radius: 14px;
+  padding: 18px 20px;
+}
+.menu-tour .driver-popover-title { font-size: 16px; }
+.menu-tour .driver-popover-description { color: var(--muted-foreground); word-break: keep-all; }
+.menu-tour .driver-popover-close-btn { color: var(--muted-foreground); }
+.menu-tour .driver-popover-close-btn:is(:hover, :focus-visible) { color: var(--popover-foreground); }
+.menu-tour .driver-popover-progress-text { color: var(--muted-foreground); }
+.menu-tour .driver-popover-footer-btn {
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--popover-foreground);
+  background-color: transparent;
+  border-color: var(--border);
+  border-radius: 8px;
+}
+.menu-tour .driver-popover-footer-btn:hover { background-color: var(--muted); }
+.menu-tour .menu-tour-skip { color: var(--muted-foreground); border-color: transparent; padding-inline: 8px; }
+/* 버튼이 네 개까지 들어가는 안내 */
+.driver-popover.menu-tour-wide { max-width: min(370px, calc(100vw - 20px)); }
+.menu-tour .menu-tour-fill { color: var(--primary); border-color: var(--primary); }
+.menu-tour .driver-popover-footer { gap: 8px; }
+.menu-tour .driver-popover-navigation-btns { flex-wrap: wrap; row-gap: 4px; }
+/* 첫 단계의 못 누르는 "이전"은 숨긴다 */
+.menu-tour .driver-popover-btn-disabled { display: none; }
+.menu-tour .driver-popover-next-btn,
+.menu-tour .driver-popover-next-btn:hover { color: var(--primary-foreground); background-color: var(--primary); border-color: var(--primary); }
+.menu-tour .driver-popover-footer-btn:focus-visible,
+.menu-tour .driver-popover-close-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.menu-tour .driver-popover-arrow-side-left { border-left-color: var(--popover); }
+.menu-tour .driver-popover-arrow-side-right { border-right-color: var(--popover); }
+.menu-tour .driver-popover-arrow-side-top { border-top-color: var(--popover); }
+.menu-tour .driver-popover-arrow-side-bottom { border-bottom-color: var(--popover); }
+/* 짚은 카드가 고정된 상단 바·하단 탭에 가리지 않게 띄우는 여백 */
+[id^='my-info-'] { scroll-margin-block: 80px; }

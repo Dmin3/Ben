@@ -1,22 +1,27 @@
-import { Check, Download } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { Check } from 'lucide-react'
+import { useState } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { toast } from 'sonner'
+import { FormDate } from '@/components/form/date-input'
+import { FieldError } from '@/components/form/field'
 import { KindBadge } from '@/components/order/kind-badge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { download } from '@/lib/download'
-import { day, num } from '@/lib/format'
-import { badgeOf, fileUrl, shortCode, totalQty, useOrder, useOrderActions, type AdminCommand, type OrderDetail } from '@/lib/orders'
+import { day, kstDate, num } from '@/lib/format'
+import { badgeOf, shortCode, totalQty, useOrder, useOrderActions, type AdminCommand, type OrderDetail } from '@/lib/orders'
 import { cn } from '@/lib/utils'
 import { RequestTab } from '@/pages/customer/orders/tabs'
 import { useCustomerNames, useManagers } from '../customers/data'
+import { assignSchema, qcSchema, quoteSchema, shipDateSchema } from '../schema'
 import { panel } from '../styles'
-import { Panel, Pick } from '../ui'
-import { canRevert, useRejectRestore, useRevert } from './revert'
+import { FormPick, Panel } from '../ui'
+import { Attachments } from './attachments'
+import { canRevert, useAdvance, useRejectRestore, useRevert } from './revert'
 
 const p = 'adminPages.orderDetail'
 
@@ -31,7 +36,7 @@ function Timeline({ order, delayed }: { order: OrderDetail; delayed: boolean }) 
         {order.steps.map((s, i) => {
           const done = finished || i < order.step
           const current = !finished && order.status === 'active' && i === order.step
-          const date = enteredAt(s)
+          const date = finished || i <= order.step ? enteredAt(s) : undefined // 되돌린 단계의 지난 날짜는 안 보인다
           return (
             <li key={s} className="relative flex flex-1 flex-col items-center gap-1.5">
               {i < order.steps.length - 1 && <span aria-hidden className={cn('absolute top-[11px] left-1/2 h-0.5 w-full', done ? 'bg-primary' : 'bg-border')} />}
@@ -58,62 +63,71 @@ function Timeline({ order, delayed }: { order: OrderDetail; delayed: boolean }) 
   )
 }
 
-/** 진행 중 액션: 견적(양산), 출고 예정일, 검품 확인 요청. BE가 허용하는 단계에서만 보인다 */
-function Actions({ order, run }: { order: OrderDetail; run: (cmd: AdminCommand, done: string) => Promise<unknown> }) {
-  const { t } = useTranslation()
-  const canQuote = order.stage === 'mass'
-  const canSchedule = !['customs', 'delivery'].includes(order.stage)
-  const canQc = ['inspection', 'check'].includes(order.stage) && !order.qcRequested
-  const value = (e: FormEvent<HTMLFormElement>, name: string) => {
-    e.preventDefault()
-    return String(new FormData(e.currentTarget).get(name) ?? '').trim()
-  }
+type Run = (cmd: AdminCommand, done: string) => Promise<unknown>
 
+/** 견적 금액 (양산 단계) */
+function QuoteForm({ order, run, missing }: { order: OrderDetail; run: Run; missing?: string }) {
+  const { t } = useTranslation()
+  const { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(quoteSchema), defaultValues: { quote: order.quoteCny ?? '' } })
+  const error = errors.quote?.message ?? missing
+  return (
+    <form noValidate onSubmit={handleSubmit((f) => run({ action: 'quote', quoteCny: f.quote }, t(`${p}.toasts.quote`)))}>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex-1 space-y-1.5 text-xs text-muted-foreground">
+          {t(`${p}.quote`)}
+          <Input inputMode="decimal" className="h-10 text-right tabular-nums" {...register('quote')} aria-invalid={!!error} />
+        </label>
+        <Button type="submit" className="h-10">{t('adminPages.save')}</Button>
+      </div>
+      <FieldError error={error} className="mt-1.5" />
+    </form>
+  )
+}
+
+/** 출고 예정일. 비우면 예정일을 지운다 */
+function ShipDateForm({ order, run, missing }: { order: OrderDetail; run: Run; missing?: string }) {
+  const { t } = useTranslation()
+  const { control, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(shipDateSchema), defaultValues: { shipDate: order.shipDate ?? '' } })
+  const error = errors.shipDate?.message ?? missing
+  return (
+    <form noValidate onSubmit={handleSubmit((f) => run({ action: 'schedule', shipDate: f.shipDate || null }, t(`${p}.toasts.schedule`)))}>
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="flex-1 space-y-1.5 text-xs text-muted-foreground">
+          <label htmlFor="ship-date">{t(`${p}.shipDate`)}</label>
+          <FormDate id="ship-date" control={control} name="shipDate" label={t(`${p}.shipDate`)} min={kstDate()} clearable invalid={!!error} />
+        </div>
+        <Button type="submit" variant="outline" className="h-10">{t('adminPages.save')}</Button>
+      </div>
+      <FieldError error={error} className="mt-1.5" />
+    </form>
+  )
+}
+
+/** 고객에게 검품 확인 요청 */
+function QcForm({ run }: { run: Run }) {
+  const { t } = useTranslation()
+  const { register, handleSubmit, formState: { errors } } = useForm({ resolver: zodResolver(qcSchema), defaultValues: { message: '' } })
+  return (
+    <form noValidate className="space-y-2" onSubmit={handleSubmit((f) => run({ action: 'request_qc', message: f.message }, t(`${p}.toasts.request_qc`)))}>
+      <label className="block space-y-1.5 text-xs text-muted-foreground">
+        {t(`${p}.qcRequest`)}
+        <Textarea rows={3} maxLength={500} placeholder={t(`${p}.qcPlaceholder`)} {...register('message')} aria-invalid={!!errors.message} />
+      </label>
+      <FieldError error={errors.message?.message} />
+      <Button type="submit" variant="outline" className="w-full">{t(`${p}.qcSend`)}</Button>
+    </form>
+  )
+}
+
+/** 진행 중 액션: 견적(양산), 출고 예정일, 검품 확인 요청. BE가 허용하는 단계에서만 보인다 */
+function Actions({ order, run, missing }: { order: OrderDetail; run: Run; missing: Record<string, string> }) {
+  const { t } = useTranslation()
   return (
     <Panel title={t(`${p}.actions`)}>
       <div className="space-y-4">
-        {canQuote && (
-          <form
-            className="flex flex-wrap items-end gap-2"
-            onSubmit={(e) => {
-              const v = value(e, 'quote')
-              if (v) run({ action: 'quote', quoteCny: v }, t(`${p}.toasts.quote`))
-            }}
-          >
-            <label className="flex-1 space-y-1.5 text-xs text-muted-foreground">
-              {t(`${p}.quote`)}
-              <Input name="quote" inputMode="decimal" pattern="\d+(\.\d{1,2})?" defaultValue={order.quoteCny ?? ''} className="h-10 text-right tabular-nums" />
-            </label>
-            <Button type="submit" className="h-10">{t('adminPages.save')}</Button>
-          </form>
-        )}
-        {canSchedule && (
-          <form
-            className="flex flex-wrap items-end gap-2"
-            onSubmit={(e) => run({ action: 'schedule', shipDate: value(e, 'shipDate') || null }, t(`${p}.toasts.schedule`))}
-          >
-            <label className="flex-1 space-y-1.5 text-xs text-muted-foreground">
-              {t(`${p}.shipDate`)}
-              <Input name="shipDate" type="date" defaultValue={order.shipDate ?? ''} className="h-10" />
-            </label>
-            <Button type="submit" variant="outline" className="h-10">{t('adminPages.save')}</Button>
-          </form>
-        )}
-        {canQc && (
-          <form
-            className="space-y-2"
-            onSubmit={(e) => {
-              const v = value(e, 'qc')
-              if (v) run({ action: 'request_qc', message: v }, t(`${p}.toasts.request_qc`))
-            }}
-          >
-            <label className="block space-y-1.5 text-xs text-muted-foreground">
-              {t(`${p}.qcRequest`)}
-              <Textarea name="qc" rows={3} required maxLength={500} placeholder={t(`${p}.qcPlaceholder`)} />
-            </label>
-            <Button type="submit" variant="outline" className="w-full">{t(`${p}.qcSend`)}</Button>
-          </form>
-        )}
+        {order.stage === 'mass' && <QuoteForm order={order} run={run} missing={missing.quoteCny} />}
+        {!['customs', 'delivery'].includes(order.stage) && <ShipDateForm order={order} run={run} missing={missing.shipDate} />}
+        {['inspection', 'check'].includes(order.stage) && !order.qcRequested && <QcForm run={run} />}
         {order.qcRequested && <p className="rounded-lg bg-warning-subtle px-3 py-2.5 text-[13px]">{t(`${p}.qcWaiting`)}</p>}
       </div>
     </Panel>
@@ -121,30 +135,31 @@ function Actions({ order, run }: { order: OrderDetail; run: (cmd: AdminCommand, 
 }
 
 /** 메인·서브 담당 변경 (assign) */
-function Managers({ order, run }: { order: OrderDetail; run: (cmd: AdminCommand, done: string) => Promise<unknown> }) {
+function Managers({ order, run }: { order: OrderDetail; run: Run }) {
   const { t } = useTranslation()
   const managers = useManagers().data ?? []
-  const [main, setMain] = useState<string | null>(order.managerId ?? null)
-  const [sub, setSub] = useState<string | null>(order.assistantId ?? null)
+  const { control, handleSubmit, formState: { errors, isDirty } } = useForm({
+    resolver: zodResolver(assignSchema),
+    defaultValues: { managerId: order.managerId ?? '', assistantId: order.assistantId ?? '' },
+  })
+  const main = useWatch({ control, name: 'managerId' })
   const people = managers.map((m) => ({ value: m.userId, label: m.name }))
-  const changed = main !== (order.managerId ?? null) || sub !== (order.assistantId ?? null)
   return (
     <Panel title={t(`${p}.managers`)} action={<span className="text-xs text-muted-foreground">{t(`${p}.managerHint`)}</span>}>
-      <div className="grid grid-cols-2 gap-2">
-        <label className="space-y-1.5 text-xs text-muted-foreground">
-          {t('adminPages.incoming.main')}
-          <Pick label={t('adminPages.incoming.main')} value={main} onChange={setMain} options={people} placeholder={t('adminPages.incoming.select')} />
-        </label>
-        <label className="space-y-1.5 text-xs text-muted-foreground">
-          {t('adminPages.incoming.sub')}
-          <Pick label={t('adminPages.incoming.sub')} value={sub} onChange={setSub} options={people.filter((x) => x.value !== main)} placeholder={t('adminPages.incoming.select')} />
-        </label>
-      </div>
-      {changed && main && (
-        <Button className="mt-3 w-full" onClick={() => run({ action: 'assign', managerId: main, assistantId: sub || null }, t(`${p}.toasts.assign`))}>
-          {t('adminPages.save')}
-        </Button>
-      )}
+      <form noValidate onSubmit={handleSubmit((f) => run({ action: 'assign', managerId: f.managerId, assistantId: f.assistantId || null }, t(`${p}.toasts.assign`)))}>
+        <div className="grid grid-cols-2 gap-2">
+          <label className="space-y-1.5 text-xs text-muted-foreground">
+            {t('adminPages.incoming.main')}
+            <FormPick control={control} name="managerId" label={t('adminPages.incoming.main')} options={people} placeholder={t('adminPages.incoming.select')} />
+            <FieldError error={errors.managerId?.message} />
+          </label>
+          <label className="space-y-1.5 text-xs text-muted-foreground">
+            {t('adminPages.incoming.sub')}
+            <FormPick control={control} name="assistantId" label={t('adminPages.incoming.sub')} options={people.filter((x) => x.value !== main)} placeholder={t('adminPages.incoming.select')} />
+          </label>
+        </div>
+        {isDirty && <Button type="submit" className="mt-3 w-full">{t('adminPages.save')}</Button>}
+      </form>
     </Panel>
   )
 }
@@ -157,6 +172,9 @@ export default function AdminOrderDetail() {
   const managers = useManagers().data ?? []
   const nameOf = (id: string | null | undefined) => managers.find((m) => m.userId === id)?.name
   const customerOf = useCustomerNames()
+  // 넘기기에서 빠졌다고 나온 칸. 저장해서 오더 버전이 바뀌면 사라진다
+  const [blocked, setBlocked] = useState<{ version: number; errors: Record<string, string> }>()
+  const advance = useAdvance((o, errors) => setBlocked({ version: o.version, errors }))
   const revert = useRevert()
   const rejectRestore = useRejectRestore()
 
@@ -176,10 +194,6 @@ export default function AdminOrderDetail() {
   const active = order.status === 'active'
   const last = order.step === order.steps.length - 1
   const next = last ? t('adminPages.orders.completeStep') : t(`adminPages.steps.${order.steps[order.step + 1]}`)
-  const advance = () => {
-    if (!confirm(t('adminPages.orders.advanceConfirm', { id: shortCode(order.orderCode), step: next }))) return
-    run({ action: last ? 'complete' : 'advance' }, t(`adminPages.orders.${last ? 'completed' : 'stepChanged'}`, { id: shortCode(order.orderCode), step: next }))
-  }
   const qty = order.purchase ? order.purchase.items.reduce((s, i) => s + i.quantity, 0) : totalQty(order)
   const amount = order.quoteCny ?? order.purchase?.total
   // 상세 응답에는 고객사명이 없어 고객 목록에서 찾는다
@@ -225,7 +239,7 @@ export default function AdminOrderDetail() {
                   {t(`${p}.prevStep`, { step: t(`adminPages.steps.${order.steps[order.step - 1]}`) })}
                 </Button>
               )}
-              {active && <Button onClick={advance}>{last ? t('adminPages.orders.completeStep') : t(`${p}.nextStep`, { step: next })}</Button>}
+              {active && <Button onClick={() => advance(order)}>{last ? t('adminPages.orders.completeStep') : t(`${p}.nextStep`, { step: next })}</Button>}
             </div>
           )}
         </div>
@@ -241,16 +255,7 @@ export default function AdminOrderDetail() {
             {order.files.length === 0 ? (
               <p className="py-6 text-center text-sm text-muted-foreground">{t(`${p}.noFiles`)}</p>
             ) : (
-              <ul className="divide-y divide-divider rounded-xl border">
-                {order.files.map((f) => (
-                  <li key={f.id} className="flex items-center gap-2 px-4 py-2.5 text-sm">
-                    <span className="min-w-0 flex-1 truncate">{f.name}</span>
-                    <Button variant="outline" size="sm" onClick={() => download(fileUrl(order.id, f.id, true))}>
-                      <Download /> {t('adminPages.download')}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
+              <Attachments orderId={order.id} files={order.files} />
             )}
           </Panel>
           <Panel title={t(`${p}.amount`)} action={<Link to="/admin/deposit" className="text-[13px] font-semibold text-primary hover:underline">{t(`${p}.depositLink`)} ›</Link>}>
@@ -262,7 +267,7 @@ export default function AdminOrderDetail() {
         </div>
 
         <div className="space-y-4">
-          {active && <Actions key={order.version} order={order} run={run} />}
+          {active && <Actions key={order.version} order={order} run={run} missing={blocked?.version === order.version ? blocked.errors : {}} />}
           <Managers key={`m${order.version}`} order={order} run={run} />
           <Panel title={t(`${p}.activity`)}>
             <ol className="space-y-4">

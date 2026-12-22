@@ -29,7 +29,7 @@ export function AccountCard({ account, reloginTo = '/login' }: { account: MyInfo
   }
 
   return (
-    <Card>
+    <Card id="my-info-account">
       <CardHeader>
         <CardTitle>{t('myInfo.account.title')}</CardTitle>
       </CardHeader>

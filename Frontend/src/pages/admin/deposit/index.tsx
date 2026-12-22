@@ -1,9 +1,13 @@
+import { zodResolver } from '@hookform/resolvers/zod'
 import { Download, Search } from 'lucide-react'
 import { useState } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { FilterChips } from '@/components/filter-chips'
+import { FormDate } from '@/components/form/date-input'
+import { Field } from '@/components/form/field'
 import { Pager } from '@/components/pager'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -13,9 +17,10 @@ import { cny, day, kstDate, signed } from '@/lib/format'
 import { useDebounced } from '@/lib/hooks'
 import { cn, uuid } from '@/lib/utils'
 import { useCustomerList } from '../customers/data'
+import { depositEntrySchema, type DepositEntryForm } from '../schema'
 import { panel, td, th } from '../styles'
-import { PageHead, Panel, Pick, Stat } from '../ui'
-import { AMOUNT_RE, PAGE_SIZE, useDepositActions, useDepositSummary, useLedger, useRequests, type DepositRequest, type LedgerRow } from './data'
+import { FormPick, PageHead, Panel, Pick, Stat } from '../ui'
+import { PAGE_SIZE, useDepositActions, useDepositSummary, useLedger, useRequests, type DepositRequest, type LedgerRow } from './data'
 
 const TABS = ['all', 'in', 'use', 'pending', 'rejected'] as const
 type Tab = (typeof TABS)[number]
@@ -27,63 +32,48 @@ function EntryForm() {
   const f = `${p}.form`
   const { submit } = useDepositActions()
   const customers = useCustomerList().filter((c) => c.active)
-  const [customerId, setCustomerId] = useState<string | null>(null)
-  const [text, setText] = useState('')
-  const [sign, setSign] = useState<1 | -1>(1)
-  const [amount, setAmount] = useState('')
-  const [orderCode, setOrderCode] = useState('')
-  const [date, setDate] = useState(kstDate)
+  const { register, control, setValue, getValues, reset, handleSubmit, formState: { errors, isSubmitting } } = useForm<DepositEntryForm>({
+    resolver: zodResolver(depositEntrySchema),
+    defaultValues: { accountId: '', sign: 1, amount: '', description: '', occurredOn: kstDate(), orderCode: '' },
+  })
+  const [customerId, sign, amount] = useWatch({ control, name: ['accountId', 'sign', 'amount'] })
   // 성공할 때까지 같은 값을 써서 다시 눌러도 두 번 들어가지 않게 한다
   const [key, setKey] = useState(uuid)
-  const [busy, setBusy] = useState(false)
   const customer = customers.find((c) => c.id === customerId)
-  const value = amount.replaceAll(',', '').trim()
-  const valid = !!customer && !!text.trim() && !!date && AMOUNT_RE.test(value) && Number(value) > 0
-  const signedValue = sign * Number(value || 0)
+  const signedValue = sign * Number(amount.replaceAll(',', '') || 0)
 
-  const reset = () => {
-    setCustomerId(null)
-    setText('')
-    setAmount('')
-    setOrderCode('')
-  }
-  const save = async () => {
-    if (!valid || !customer) return toast.error(t(`${f}.required`))
-    setBusy(true)
-    const ok = await submit(customer.id, {
-      amount: sign < 0 ? `-${value}` : value,
-      description: text.trim(),
-      occurredOn: date,
-      ...(orderCode.trim() ? { orderCode: orderCode.trim() } : {}),
+  const clear = () => reset({ ...getValues(), accountId: '', amount: '', description: '', orderCode: '' })
+  const save = handleSubmit(async (v) => {
+    const ok = await submit(v.accountId, {
+      amount: v.sign < 0 ? `-${v.amount}` : v.amount,
+      description: v.description,
+      occurredOn: v.occurredOn,
+      ...(v.orderCode ? { orderCode: v.orderCode } : {}),
       requestKey: key,
     })
-    setBusy(false)
     if (!ok) return
     toast.success(t(`${f}.submitted`))
-    reset()
+    clear()
     setKey(uuid())
-  }
+  })
 
   return (
     <Panel title={t(`${f}.title`)}>
       <p className="-mt-3 mb-4 text-xs text-muted-foreground">{t(`${f}.desc`)}</p>
-      <div className="grid items-end gap-3 lg:grid-cols-[1.3fr_2fr_1.3fr_1fr_1fr_auto]">
-        <label className="space-y-1.5 text-[13px] font-semibold">
-          {t(`${f}.customer`)}
-          <Pick
+      <div className="grid items-start gap-3 lg:grid-cols-[1.3fr_2fr_1.3fr_1fr_1fr_auto]">
+        <Field label={t(`${f}.customer`)} error={errors.accountId?.message}>
+          <FormPick
+            control={control}
+            name="accountId"
             label={t(`${f}.customer`)}
-            value={customerId}
-            onChange={setCustomerId}
             placeholder={t(`${p}.pickCustomer`)}
             options={customers.map((c) => ({ value: c.id, label: `${c.name} (${c.code})` }))}
           />
-        </label>
-        <label className="space-y-1.5 text-[13px] font-semibold">
-          {t(`${f}.text`)}
-          <Input className="h-10" maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder={t(`${f}.textPlaceholder`)} />
-        </label>
-        <div className="space-y-1.5 text-[13px] font-semibold">
-          {t(`${f}.amount`)}
+        </Field>
+        <Field label={t(`${f}.text`)} htmlFor="d-text" error={errors.description?.message}>
+          <Input id="d-text" className="h-10" maxLength={500} {...register('description')} aria-invalid={!!errors.description} placeholder={t(`${f}.textPlaceholder`)} />
+        </Field>
+        <Field label={t(`${f}.amount`)} htmlFor="d-amount" error={errors.amount?.message}>
           <div className="flex">
             {([1, -1] as const).map((s) => (
               <button
@@ -91,26 +81,24 @@ function EntryForm() {
                 type="button"
                 aria-pressed={sign === s}
                 aria-label={t(`${f}.${s > 0 ? 'plus' : 'minus'}`)}
-                onClick={() => setSign(s)}
+                onClick={() => setValue('sign', s)}
                 className={cn('h-10 w-9 border text-base font-bold first:rounded-l-lg', sign === s ? (s > 0 ? 'bg-primary-soft text-primary' : 'bg-danger-subtle text-destructive') : 'text-muted-foreground')}
               >
                 {s > 0 ? '+' : '−'}
               </button>
             ))}
-            <Input className="h-10 rounded-l-none text-right tabular-nums" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" aria-label={t(`${f}.amount`)} />
+            <Input id="d-amount" className="h-10 rounded-l-none text-right tabular-nums" inputMode="decimal" {...register('amount')} aria-invalid={!!errors.amount} placeholder="0.00" />
           </div>
-        </div>
-        <label className="space-y-1.5 text-[13px] font-semibold">
-          {t(`${f}.order`)}
-          <Input className="h-10" maxLength={100} value={orderCode} onChange={(e) => setOrderCode(e.target.value)} placeholder={t(`${f}.orderPlaceholder`)} />
-        </label>
-        <label className="space-y-1.5 text-[13px] font-semibold">
-          {t(`${f}.date`)}
-          <Input type="date" className="h-10" value={date} onChange={(e) => setDate(e.target.value)} />
-        </label>
-        <div className="flex gap-2">
-          <Button variant="outline" className="h-10" onClick={reset}>{t('adminPages.cancel')}</Button>
-          <Button className="h-10 px-5 font-bold" disabled={!valid || busy} onClick={save}>{t(`${f}.submit`)}</Button>
+        </Field>
+        <Field label={t(`${f}.order`)} htmlFor="d-order" error={errors.orderCode?.message}>
+          <Input id="d-order" className="h-10" maxLength={100} {...register('orderCode')} placeholder={t(`${f}.orderPlaceholder`)} />
+        </Field>
+        <Field label={t(`${f}.date`)} htmlFor="d-date" error={errors.occurredOn?.message}>
+          <FormDate id="d-date" control={control} name="occurredOn" label={t(`${f}.date`)} />
+        </Field>
+        <div className="flex gap-2 lg:pt-[22px]">
+          <Button variant="outline" className="h-10" onClick={clear}>{t('adminPages.cancel')}</Button>
+          <Button className="h-10 px-5 font-bold" disabled={isSubmitting} onClick={save}>{t(`${f}.submit`)}</Button>
         </div>
       </div>
       <div className="mt-3 flex flex-wrap justify-between gap-2 rounded-lg bg-muted/60 px-4 py-2.5 text-xs text-muted-foreground">

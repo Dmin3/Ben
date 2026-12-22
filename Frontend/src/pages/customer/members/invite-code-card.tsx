@@ -67,7 +67,7 @@ export function InviteCodeCard() {
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{t('members.invite.reissue')}</DialogTitle>
-            <DialogDescription>{t('members.invite.reissueConfirm')}</DialogDescription>
+            <DialogDescription className="whitespace-pre-line">{t('members.invite.reissueConfirm')}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <DialogClose render={<Button variant="outline" />}>{t('common.cancel')}</DialogClose>

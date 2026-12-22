@@ -4,7 +4,6 @@ import { getJson, must } from '@/lib/api'
 // 고객 예치금 API (BE docs/deposit-api.md). 금액은 CNY 십진수 문자열로 와서 화면에서 숫자로 바꾼다
 
 export type DepositAlert = { id: string; type: 'correction' | 'topup' | 'confirmed'; message: string; date: string; link: 'history' | 'invoice' | null }
-export type RemittanceAccount = { id: string; bank: string; swift: string; account: string; holder: string; address: string }
 export type DepositSummary = {
   balance: number
   totalCharged: number
@@ -29,17 +28,27 @@ export type TxFilter = { type: 'all' | 'in' | 'out'; period: '3m' | '6m' | '1y' 
 
 type ApiOverview = {
   summary: { balance: string; totalCharged: string; totalUsed: string; asOf: string | null; next: { label: string; date: string; amount: string } | null }
-  remittanceAccounts: RemittanceAccount[]
   invoices: { id: string; fileName: string; createdAt: string }[]
 }
 type ApiTx = Omit<Transaction, 'amount' | 'balance'> & { amount: string; balance: string }
+
+/** 고객이 TT로 보낼 BEN 수취 계좌 (화면에 이 순서로 보인다) */
+// ponytail: BE remittance_accounts에 회사 주소 칸이 없어 화면에 고정해 둔다. BE가 칸을 만들고 계좌를 등록하면 API 값으로 바꾼다
+export const REMITTANCE = {
+  holder: 'Linyi Hanmao International Trade Co., Ltd',
+  holderAddress: 'Room 505-2, Administrative Service Center, No.1 Renmin Road, Pingshang Town, Lingang Economic Development Zone, Linyi City, Shandong Province',
+  bank: 'China Construction Bank, Linyi Branch',
+  address: 'No.58-1, Yinqueshan Road, Linyi City, Shandong, China',
+  swift: 'PCBCCNBJSDL',
+  account: '37050182630100002700',
+}
 
 export const TX_PAGE_SIZE = 10
 
 /** PostgreSQL 시각 문자열(2026-12-05 23:01:02.12+00)을 Date가 읽는 ISO로 */
 const iso = (v: string) => v.replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00')
 
-/** 잔액·다음 차감 예정·송금 계좌·인보이스 */
+/** 잔액·다음 차감 예정·인보이스 */
 export const useDepositOverview = () =>
   useQuery({
     queryKey: ['deposit', 'overview'],
@@ -53,7 +62,7 @@ export const useDepositOverview = () =>
         asOf: s.asOf && iso(s.asOf),
         next: s.next && { ...s.next, amount: Number(s.next.amount) },
       }
-      return { summary, remittance: d.remittanceAccounts[0] ?? null, invoice: d.invoices[0] ?? null }
+      return { summary, invoice: d.invoices[0] ?? null }
     },
   })
 

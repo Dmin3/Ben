@@ -4,9 +4,11 @@ import { useApiDone } from '@/lib/hooks'
 
 // GET /api/my-info 응답 (BE src/lib/my-info.ts getMyInfo)
 export type MyAddress = { id: string; name: string; address: string; recipient: string; phone: string; isDefault: boolean }
+/** 사업자등록증 (BE 요청 중. 지금 BE는 항상 null을 준다) */
+export type Certificate = { name: string; contentType: string; sizeBytes: number; uploadedAt: string }
 export type MyInfo = {
   profile: { userId: string; name: string; email: string | null; companyName: string; customerNo: string; joinedAt: string; memberType: 'MAIN' | 'SUB'; role: string }
-  company: { name: string; nameEn: string | null; businessNo: string | null; ceoName: string | null; businessType: string | null; address: string | null; certificate: string | null }
+  company: { name: string; nameEn: string | null; businessNo: string | null; ceoName: string | null; businessType: string | null; address: string | null; certificate: Certificate | null }
   contact: { name: string; title: string; phone: string; email: string } | null
   addresses: MyAddress[]
   benManager: { name: string; email: string | null; title: string | null; phone: string | null; description: string | null } | null

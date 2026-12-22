@@ -16,7 +16,7 @@ export type NoticeFile = { id: string; name: string; contentType: string; sizeBy
 
 export type StaffRole = 'SUPER_ADMIN' | 'BEN_ADMIN'
 export type Staff = { id: string; name: string; email: string; systemRole: StaffRole; status: 'ACTIVE' | 'SUSPENDED' | string; lastLoginAt: string | null; title: string | null }
-export type ActivityArea = 'FACTORY' | 'NOTICE' | 'STAFF' | 'FINANCE' | 'AUTH' | 'DEPOSIT' | 'CUSTOMER'
+export type ActivityArea = 'FACTORY' | 'NOTICE' | 'STAFF' | 'FINANCE' | 'AUTH' | 'DEPOSIT' | 'CUSTOMER' | 'ORDER' | 'OEM'
 export type Activity = { id: string; actorUserId: string | null; area: ActivityArea; action: string; resourceId: string | null; accountId: string | null; reason: string | null; detail: Record<string, unknown>; createdAt: string }
 
 /** 공지 상태를 화면 표시로: 초안·예약·게시 중·종료·보관 */

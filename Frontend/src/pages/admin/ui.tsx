@@ -1,5 +1,6 @@
 import { ArrowLeft } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
+import { Controller, type Control, type FieldPath, type FieldValues } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Input } from '@/components/ui/input'
@@ -108,7 +109,7 @@ export function Stat({
 }
 
 /** 표 안 작은 단계 막대: 지난 단계 진하게, 현재 단계 밝게, 지연이면 현재 단계 빨강. step이 null이면 견적 중 */
-export function StepBar({ kind, step, delayed }: { kind: OrderKind; step: number | null; delayed?: boolean }) {
+export function StepBar({ kind, step, delayed, done }: { kind: OrderKind; step: number | null; delayed?: boolean; done?: boolean }) {
   const { t } = useTranslation()
   const steps = KIND_STEPS[kind]
   const now = step === null ? 'quote' : steps[step]
@@ -120,12 +121,12 @@ export function StepBar({ kind, step, delayed }: { kind: OrderKind; step: number
             key={s}
             className={cn(
               'h-1 flex-1 rounded-full',
-              step === null ? 'bg-border' : i < step ? 'bg-primary' : i === step ? (delayed ? 'bg-destructive' : 'bg-primary/50') : 'bg-border',
+              step === null ? 'bg-border' : i < step || done ? 'bg-primary' : i === step ? (delayed ? 'bg-destructive' : 'bg-primary/50') : 'bg-border',
             )}
           />
         ))}
       </div>
-      <div className="text-xs text-muted-foreground">{t('adminPages.stepNow', { step: t(`adminPages.steps.${now}`) })}</div>
+      <div className="text-xs text-muted-foreground">{done ? t('adminPages.status.completed') : t('adminPages.stepNow', { step: t(`adminPages.steps.${now}`) })}</div>
     </div>
   )
 }
@@ -198,7 +199,7 @@ export function UnitInput({ before, after, className, ...props }: ComponentProps
   return (
     <div className={cn('relative', className)}>
       {before && <span className={cn(unit, 'left-3')}>{before}</span>}
-      <Input {...props} className={cn('h-10', before && 'pl-7', after && 'pr-9')} />
+      <Input {...props} className={cn('h-10', before && (before.length > 1 ? 'pl-17' : 'pl-7'), after && 'pr-9')} />
       {after && <span className={cn(unit, 'right-3')}>{after}</span>}
     </div>
   )
@@ -213,6 +214,7 @@ export function Pick({
   label,
   className,
   disabled,
+  invalid,
 }: {
   value: string | null
   onChange: (v: string) => void
@@ -221,13 +223,16 @@ export function Pick({
   label: string
   className?: string
   disabled?: boolean
+  invalid?: boolean
 }) {
+  const { t } = useTranslation()
   return (
     <Select items={options} value={value} disabled={disabled} onValueChange={(v) => onChange((v as string) ?? '')}>
-      <SelectTrigger aria-label={label} className={cn('h-10 w-full bg-card', className)}>
+      <SelectTrigger aria-label={label} aria-invalid={invalid} className={cn('w-full bg-card data-[size=default]:h-10', className)}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
+        {options.length === 0 && <p className="px-2 py-1.5 text-sm text-muted-foreground">{t('adminPages.none')}</p>}
         {options.map((o) => (
           <SelectItem key={o.value} value={o.value}>
             {o.label}
@@ -235,6 +240,21 @@ export function Pick({
         ))}
       </SelectContent>
     </Select>
+  )
+}
+
+/** react-hook-form에 연결한 고르기 상자. 빈 문자열은 고르지 않은 상태 */
+export function FormPick<T extends FieldValues>({
+  control,
+  name,
+  ...props
+}: { control: Control<T>; name: FieldPath<T> } & Omit<ComponentProps<typeof Pick>, 'value' | 'onChange' | 'invalid'>) {
+  return (
+    <Controller
+      control={control}
+      name={name}
+      render={({ field, fieldState }) => <Pick {...props} value={field.value || null} onChange={field.onChange} invalid={!!fieldState.error} />}
+    />
   )
 }
 

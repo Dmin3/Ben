@@ -1,13 +1,19 @@
-import { useState } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useState, type ReactNode } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
+import { FieldError } from '@/components/form/field'
+import { ask } from '@/components/ui/ask'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { download } from '@/lib/download'
 import { cny, day, signed } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { managerSchema, type ManagerForm } from '../schema'
 import { panel, td, th } from '../styles'
-import { PageHead, Panel, Pick, Stat } from '../ui'
+import { FormPick, PageHead, Panel, Stat } from '../ui'
 import { useAdminUser } from '../me'
 import { DepositPanel } from './deposit-panel'
 import { useCustomer, useCustomerActions, useManagers, type CustomerDetail } from './data'
@@ -33,12 +39,17 @@ export default function AdminCustomerDetail() {
 
   const balance = Number(c.balance)
   const dash = (v: string | null | undefined) => v || '-'
-  const info: [string, string][] = [
+  const cert = c.company.certificate
+  const certView = cert ? (
+    <button type="button" onClick={() => download(`/api/admin/customers/${c.id}/certificate`)} className="text-left break-all underline underline-offset-2 hover:text-primary">{cert.name}</button>
+  ) : t(`${p}.certificateNone`)
+  const info: [string, ReactNode][] = [
     [t(`${p}.rows.customerNo`), dash(c.customerNo)],
     [t(`${p}.rows.code`), c.code],
     [t(`${p}.rows.ceo`), dash(c.company.ceoName)],
     [t(`${p}.rows.businessType`), dash(c.company.businessType)],
     [t(`${p}.rows.businessNo`), c.company.businessNumberLast4 ? `***-**-*${c.company.businessNumberLast4}` : '-'],
+    ...(cert === undefined ? [] : [[t(`${p}.rows.certificate`), certView] as [string, ReactNode]]),
     [t(`${p}.rows.address`), dash(c.company.address)],
     [t(`${p}.rows.owner`), [c.owner.name, c.owner.email, c.owner.phone].filter(Boolean).join(' · ')],
     [t(`${p}.rows.contact`), c.contact ? [c.contact.name, c.contact.title, c.contact.phone, c.contact.email].filter(Boolean).join(' · ') : '-'],
@@ -147,14 +158,29 @@ function ManagePanel({ c }: { c: CustomerDetail }) {
   const { data: managers = [] } = useManagers()
   const actions = useCustomerActions(c.id)
   const current = c.manager?.userId ?? NONE
-  const [manager, setManager] = useState(current)
-  const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
-  const ok = reason.trim().length > 0 && !busy
+  // 처음 배정할 때는 바꾸는 이유랄 게 없어 묻지 않는다. BE는 사유가 필수라 정해진 문구를 보낸다
+  const first = !c.manager
+  const { register, control, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<ManagerForm>({
+    resolver: zodResolver(managerSchema(first)),
+    defaultValues: { managerUserId: current, reason: '' },
+  })
+  const manager = useWatch({ control, name: 'managerUserId' })
 
-  const run = async (call: Promise<boolean>) => {
+  const saveManager = handleSubmit(async (f) => {
+    if (await actions.assignManager(f.managerUserId === NONE ? null : f.managerUserId, first ? t(`${p}.firstManager`) : f.reason)) reset({ ...f, reason: '' })
+  })
+  const changeStatus = async () => {
+    const answer = await ask({
+      title: t(c.active ? `${p}.suspendConfirm` : `${p}.resumeConfirm`, { name: c.name }),
+      desc: t(c.active ? `${p}.suspendDesc` : `${p}.resumeDesc`),
+      ok: t(c.active ? `${p}.suspend` : `${p}.resume`),
+      danger: c.active,
+      reason: { label: t(`${p}.statusReason`), required: true },
+    })
+    if (answer === null) return
     setBusy(true)
-    if (await call) setReason('')
+    await actions.changeStatus(!c.active, answer)
     setBusy(false)
   }
   const options = [
@@ -169,16 +195,19 @@ function ManagePanel({ c }: { c: CustomerDetail }) {
       <div className="space-y-3 text-sm">
         <label className="block space-y-1.5 font-semibold">
           <span>{t(`${p}.rows.manager`)}</span>
-          <Pick value={manager} onChange={setManager} options={options} label={t(`${p}.rows.manager`)} />
+          <FormPick control={control} name="managerUserId" options={options} label={t(`${p}.rows.manager`)} />
         </label>
-        <label className="block space-y-1.5 font-semibold">
-          <span>{t(`${p}.reason`)}</span>
-          <Textarea rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t(`${p}.reasonPlaceholder`)} />
-        </label>
+        {!first && (
+          <label className="block space-y-1.5 font-semibold">
+            <span>{t(`${p}.reason`)}</span>
+            <Textarea rows={2} maxLength={500} {...register('reason')} aria-invalid={!!errors.reason} placeholder={t(`${p}.reasonPlaceholder`)} />
+            <FieldError error={errors.reason?.message} />
+          </label>
+        )}
         <Button
           className="w-full"
-          disabled={!ok || manager === current}
-          onClick={() => run(actions.assignManager(manager === NONE ? null : manager, reason.trim()))}
+          disabled={isSubmitting || manager === current}
+          onClick={saveManager}
         >
           {t(`${p}.saveManager`)}
         </Button>
@@ -186,8 +215,8 @@ function ManagePanel({ c }: { c: CustomerDetail }) {
           <Button
             variant="outline"
             className={cn('w-full', c.active && 'border-destructive/40 text-destructive hover:text-destructive')}
-            disabled={!ok}
-            onClick={() => run(actions.changeStatus(!c.active, reason.trim()))}
+            disabled={busy}
+            onClick={changeStatus}
           >
             {t(c.active ? `${p}.suspend` : `${p}.resume`)}
           </Button>

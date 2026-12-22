@@ -1,12 +1,16 @@
+import { zodResolver } from '@hookform/resolvers/zod'
 import { useState, type ReactNode } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
+import { FieldError } from '@/components/form/field'
+import { ask } from '@/components/ui/ask'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { download } from '@/lib/download'
 import { cny, day, signed } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { capitalSchema } from '../schema'
 import { useStaff } from '../settings/data'
 import { panel } from '../styles'
 import { DarkBadge, PageHead, Panel } from '../ui'
@@ -28,9 +32,9 @@ import {
   type CapitalForm,
   type FinanceDoc,
 } from './data'
+import { NumberInput } from './number-input'
 
 const p = 'adminPages.capital'
-const toNum = (v: string) => Number(v.replace(/[^\d.-]/g, '')) || 0
 
 function Line({ label, sub, diff, children }: { label: string; sub?: string; diff: number | null; children: ReactNode }) {
   return (
@@ -49,14 +53,13 @@ function Line({ label, sub, diff, children }: { label: string; sub?: string; dif
 
 function Money({ value, onChange, readOnly, label }: { value: number; onChange?: (v: number) => void; readOnly?: boolean; label: string }) {
   const fixed = readOnly || !onChange
-  const [draft, setDraft] = useState<string | null>(null) // raw text while typing, so "5." or "-" survive
   return (
-    <Input
-      value={draft ?? `¥${cny(value)}`}
+    <NumberInput
+      value={value}
+      format={(v) => `¥${cny(v)}`}
+      onChange={onChange}
       readOnly={fixed}
       aria-label={label}
-      onChange={(e) => { setDraft(e.target.value); onChange?.(toNum(e.target.value)) }}
-      onBlur={() => setDraft(null)}
       className={cn('h-10 w-40 text-right font-bold tabular-nums', value < 0 && 'text-destructive', fixed && 'bg-muted')}
     />
   )
@@ -77,7 +80,11 @@ function Sheet({ month, doc, prev }: { month: string; doc?: FinanceDoc<CapitalDa
   const { save, confirm, reopen } = useFinanceActions('capital')
   const staff = useStaff().data ?? []
   const before = prev ? decodeCapital(prev.data) : null
-  const [f, setF] = useState<CapitalForm>(() => (doc ? decodeCapital(doc.data) : (before ?? emptyCapital())))
+  const { control, setValue, getValues, handleSubmit, formState: { errors, isSubmitted } } = useForm<CapitalForm>({
+    resolver: zodResolver(capitalSchema),
+    defaultValues: doc ? decodeCapital(doc.data) : (before ?? emptyCapital()),
+  })
+  const f = useWatch({ control }) as CapitalForm
   const [busy, setBusy] = useState(false)
   const readOnly = doc?.status === 'CONFIRMED'
   const { capital, cash, diff } = capitalTotals(f)
@@ -88,26 +95,36 @@ function Sheet({ month, doc, prev }: { month: string; doc?: FinanceDoc<CapitalDa
     t(KRW_HOLDINGS.includes(key as never) ? `${p}.holdings.${key as 'taeramKrw'}` : BANKS.includes(key as never) ? `${p}.bankItems.${key as 'taeramBank'}` : `${p}.items.${key as 'purchaseMargin'}`)
   const nameOf = (id: string | null) => staff.find((s) => s.id === id)?.name ?? '-'
   const vs = (now: number, old: number | undefined) => (before && old !== undefined ? now - old : null)
-  const setIn = <S extends 'capital' | 'krw' | 'banks'>(section: S, key: keyof CapitalForm[S]) => (v: number) => setF((x) => ({ ...x, [section]: { ...x[section], [key]: v } }))
+  const setIn = <S extends 'capital' | 'krw' | 'banks'>(section: S, key: keyof CapitalForm[S] & string) => (v: number) => setValue(`${section}.${key}` as 'capital.purchaseMargin', v)
 
-  // 저장 → (확정이면) 확정. BE는 저장할 때마다 revision을 올린다
+  // 저장 → (확정이면) 확정. 임시저장은 환율 없이도 된다. BE는 저장할 때마다 revision을 올린다
   const store = async (andConfirm: boolean) => {
-    if (andConfirm && !f.rate) return toast.error(t(`${p}.rateRequired`))
     let reason = ''
     if (andConfirm) {
-      reason = prompt(t(`${p}.confirmPrompt`, { month: m }), t(`${p}.confirmReason`))?.trim() ?? ''
-      if (!reason) return
+      const answer = await ask({
+        title: t(`${p}.confirmPrompt`, { month: m }),
+        desc: t(`${p}.confirmDesc`),
+        ok: t(`${p}.confirmMonth`, { month: m }),
+        reason: { label: t(`${p}.confirmReasonLabel`), required: true, initial: t(`${p}.confirmReason`) },
+      })
+      if (answer === null) return
+      reason = answer
     }
     setBusy(true)
-    const saved = await save(month, doc?.revision ?? 0, encodeCapital(f, label))
+    const saved = await save(month, doc?.revision ?? 0, encodeCapital(getValues(), label))
     if (saved && saved !== true && andConfirm) {
       if (await confirm(month, saved.revision, reason)) toast.success(t(`${p}.confirmedToast`))
     } else if (saved) toast.success(t('adminPages.draftSaved'))
     setBusy(false)
   }
   const unlock = async () => {
-    const reason = prompt(t(`${p}.reopenPrompt`, { month: m }))?.trim()
-    if (!reason || !doc) return
+    const reason = await ask({
+      title: t(`${p}.reopenPrompt`, { month: m }),
+      desc: t(`${p}.reopenDesc`),
+      ok: t(`${p}.reopen`),
+      reason: { label: t(`${p}.reopenReasonLabel`), required: true },
+    })
+    if (reason === null || !doc) return
     if (await reopen(month, doc.revision, reason)) toast.success(t(`${p}.reopened`))
   }
 
@@ -128,8 +145,9 @@ function Sheet({ month, doc, prev }: { month: string; doc?: FinanceDoc<CapitalDa
             <span className="text-sm">
               {t(`${p}.rate`)} <span className="text-xs text-muted-foreground">{t(`${p}.rateHint`)}</span>
             </span>
-            <Input type="number" step="any" value={f.rate || ''} readOnly={readOnly} onChange={(e) => setF((x) => ({ ...x, rate: toNum(e.target.value) }))} aria-label={t(`${p}.rate`)} className="h-10 w-28 text-right font-bold tabular-nums" />
+            <NumberInput value={f.rate} readOnly={readOnly} onChange={(v) => setValue('rate', v, { shouldValidate: isSubmitted })} aria-invalid={!!errors.rate} aria-label={t(`${p}.rate`)} className="h-10 w-28 text-right font-bold tabular-nums" />
           </div>
+          <FieldError error={errors.rate?.message} className="-mt-1.5 mb-3 text-right" />
           <div className="flex justify-between rounded-lg bg-muted/60 px-3 py-2 text-xs font-semibold text-muted-foreground">
             <span>{t(`${p}.krw`)}</span>
             <span>{t(`${p}.krwHint`)}</span>
@@ -137,11 +155,12 @@ function Sheet({ month, doc, prev }: { month: string; doc?: FinanceDoc<CapitalDa
           {KRW_HOLDINGS.map((key) => (
             <Line key={key} label={label(key)} diff={vs(krwToCny(f.krw[key], f.rate), before ? krwToCny(before.krw[key], before.rate) : undefined)}>
               <div className="flex flex-col items-end gap-1">
-                <Input
-                  value={`₩${f.krw[key].toLocaleString('ko-KR')}`}
+                <NumberInput
+                  value={f.krw[key]}
+                  format={(v) => `₩${v.toLocaleString('ko-KR')}`}
                   readOnly={readOnly}
                   aria-label={`${label(key)} ₩`}
-                  onChange={(e) => setIn('krw', key)(Math.round(toNum(e.target.value)))}
+                  onChange={(v) => setIn('krw', key)(Math.round(v))}
                   className={cn('h-9 w-40 text-right tabular-nums', f.krw[key] < 0 && 'text-destructive', readOnly && 'bg-muted')}
                 />
                 <Money label={`${label(key)} ¥`} value={krwToCny(f.krw[key], f.rate)} />
@@ -206,7 +225,7 @@ function Sheet({ month, doc, prev }: { month: string; doc?: FinanceDoc<CapitalDa
         ) : (
           <>
             <Button variant="outline" className="h-11" disabled={busy} onClick={() => store(false)}>{t('adminPages.saveDraft')}</Button>
-            <Button className="h-11 bg-foreground px-5 font-bold text-background hover:bg-foreground/90" disabled={busy} onClick={() => store(true)}>
+            <Button className="h-11 bg-foreground px-5 font-bold text-background hover:bg-foreground/90" disabled={busy} onClick={handleSubmit(() => store(true), () => toast.error(t('adminPages.validation.rate')))}>
               {t(`${p}.confirmMonth`, { month: m })}
             </Button>
           </>

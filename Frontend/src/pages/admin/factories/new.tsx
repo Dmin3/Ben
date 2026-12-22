@@ -1,31 +1,34 @@
+import { zodResolver } from '@hookform/resolvers/zod'
 import { Check } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
+import { Field } from '@/components/form/field'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { useManagers } from '../customers/data'
-import { PageHead, Panel, Pick } from '../ui'
+import { factorySchema, type FactoryForm as FactoryFormValues } from '../schema'
+import { FormPick, PageHead, Panel } from '../ui'
 import { toInput, useAdminFactory, useFactoryActions, type FactoryInput } from './data'
 
 const CATEGORIES = ['의류', '니트', '가방·잡화', '홈웨어', '원단·부자재']
 const NONE = '__none__'
-const EMPTY: FactoryInput = {
+const EMPTY: FactoryFormValues = {
   code: '',
   name: '',
-  legalName: null,
+  legalName: '',
   countryCode: 'CN',
   region: '',
   address: '',
   primaryCategory: '',
   grade: 'GOOD',
   status: 'ACTIVE',
-  tags: [],
-  managerUserId: null,
+  tags: '',
+  managerUserId: NONE,
   items: '',
   capacity: '',
   moq: '',
@@ -37,20 +40,10 @@ const EMPTY: FactoryInput = {
   wechat: '',
   phone: '',
   email: '',
+  memo: '',
 }
-type TextKey = { [K in keyof FactoryInput]: FactoryInput[K] extends string ? K : never }[keyof FactoryInput]
-
-function F({ label, required, children, className }: { label: string; required?: boolean; children: ReactNode; className?: string }) {
-  return (
-    <label className={cn('block space-y-1.5', className)}>
-      <span className="text-[13px] font-semibold">
-        {label}
-        {required && <span className="text-destructive"> *</span>}
-      </span>
-      {children}
-    </label>
-  )
-}
+const toForm = (i: FactoryInput): FactoryFormValues => ({ ...i, legalName: i.legalName ?? '', tags: i.tags.join(', '), managerUserId: i.managerUserId ?? NONE, memo: '' })
+type TextKey = Exclude<keyof FactoryFormValues, 'grade' | 'status' | 'countryCode' | 'managerUserId'>
 
 /** 공장 등록·수정 폼. initial이 있으면 수정 (PUT은 전체 저장이라 받은 값을 모두 다시 보낸다) */
 export default function FactoryForm({ id, initial }: { id?: string; initial?: FactoryInput }) {
@@ -59,39 +52,41 @@ export default function FactoryForm({ id, initial }: { id?: string; initial?: Fa
   const p = 'adminPages.factories.form'
   const { save, addNote } = useFactoryActions(id)
   const { data: managers = [] } = useManagers()
-  const [form, setForm] = useState<FactoryInput>(initial ?? EMPTY)
-  const [tags, setTags] = useState((initial?.tags ?? []).join(', '))
-  const [memo, setMemo] = useState('')
-  const [busy, setBusy] = useState(false)
-  const set = (k: TextKey) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }))
-  const input = (k: TextKey, placeholder?: string, max = 500) => <Input className="h-11" maxLength={max} value={form[k]} onChange={set(k)} placeholder={placeholder} />
+  const { register, control, setValue, handleSubmit, formState: { errors, isSubmitting, isSubmitted } } = useForm<FactoryFormValues>({
+    resolver: zodResolver(factorySchema),
+    defaultValues: initial ? toForm(initial) : EMPTY,
+  })
+  const form = useWatch({ control }) as FactoryFormValues
+  /** 라벨 + 글 입력칸 + 에러 */
+  const text = (k: TextKey, { placeholder, max = 500, required, className, type }: { placeholder?: string; max?: number; required?: boolean; className?: string; type?: string } = {}) => (
+    <Field label={t(`${p}.${k as 'name'}`)} htmlFor={`f-${k}`} required={required} error={errors[k]?.message} className={className}>
+      <Input id={`f-${k}`} className="h-11" type={type} maxLength={max} {...register(k)} aria-invalid={!!errors[k]} placeholder={placeholder} />
+    </Field>
+  )
 
-  const codeOk = /^[a-zA-Z0-9_-]+$/.test(form.code.trim())
-  const emailOk = !form.email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())
+  // 옆 점검표도 같은 규칙(factorySchema)으로 본다
+  const ok = (...keys: (keyof FactoryFormValues)[]) => keys.every((k) => factorySchema.shape[k].safeParse(form[k]).success)
   const checks = {
-    basic: !!(codeOk && form.name.trim() && form.region.trim() && form.primaryCategory.trim()),
+    basic: ok('code', 'name', 'region', 'primaryCategory'),
     terms: !!(form.capacity || form.moq || form.lead),
-    contact: !!form.contactName.trim() && emailOk,
+    contact: !!form.contactName.trim() && ok('email'),
   }
 
-  const submit = async () => {
-    if (!checks.basic || !emailOk) return toast.error(t(`${p}.required`))
-    setBusy(true)
-    const body: FactoryInput = {
-      ...form,
-      code: form.code.trim(),
-      name: form.name.trim(),
-      legalName: form.legalName?.trim() || null,
-      email: form.email.trim(),
-      tags: [...new Set(tags.split(',').map((s) => s.trim()).filter(Boolean))].slice(0, 30),
-    }
-    const savedId = await save(body)
-    if (savedId && !id && memo.trim()) await addNote(savedId, memo.trim())
-    setBusy(false)
-    if (!savedId) return
-    toast.success(t(id ? `${p}.updated` : `${p}.submitted`))
-    navigate(`/admin/factories/${savedId}`)
-  }
+  const submit = handleSubmit(
+    async ({ memo, ...f }) => {
+      const savedId = await save({
+        ...f,
+        legalName: f.legalName || null,
+        managerUserId: f.managerUserId === NONE ? null : f.managerUserId,
+        tags: [...new Set(f.tags.split(',').map((s) => s.trim()).filter(Boolean))].slice(0, 30),
+      })
+      if (savedId && !id && memo) await addNote(savedId, memo)
+      if (!savedId) return
+      toast.success(t(id ? `${p}.updated` : `${p}.submitted`))
+      navigate(`/admin/factories/${savedId}`)
+    },
+    () => toast.error(t('adminPages.validation.check')), // 폼이 길어 빨간 칸이 화면 밖일 수 있다
+  )
 
   return (
     <div>
@@ -105,24 +100,22 @@ export default function FactoryForm({ id, initial }: { id?: string; initial?: Fa
           <Panel title={t(`${p}.basic`)}>
             <p className="-mt-3 mb-4 text-xs text-muted-foreground">{t(`${p}.basicDesc`)}</p>
             <div className="grid gap-4 sm:grid-cols-2">
-              <F label={t(`${p}.name`)} required>{input('name', '화메이 니트', 160)}</F>
-              <F label={t(`${p}.legalName`)}>
-                <Input className="h-11" maxLength={500} value={form.legalName ?? ''} onChange={(e) => setForm((f) => ({ ...f, legalName: e.target.value }))} placeholder="杭州华美针织有限公司" />
-              </F>
-              <F label={t(`${p}.code`)} required>
-                <Input className="h-11" maxLength={50} value={form.code} onChange={set('code')} placeholder="HZ-HUAMEI" aria-invalid={!!form.code && !codeOk} />
-                <span className="text-xs font-normal text-muted-foreground">{t(`${p}.codeHint`)}</span>
-              </F>
-              <F label={t(`${p}.region`)} required>{input('region', '저장성 · 항저우')}</F>
-              <F label={t(`${p}.address`)} className="sm:col-span-2">{input('address')}</F>
-              <F label={t(`${p}.category`)} required className="sm:col-span-2">
+              {text('name', { placeholder: '화메이 니트', max: 160, required: true })}
+              {text('legalName', { placeholder: '杭州华美针织有限公司' })}
+              <div>
+                {text('code', { placeholder: 'HZ-HUAMEI', max: 50, required: true })}
+                <p className="mt-1.5 text-xs text-muted-foreground">{t(`${p}.codeHint`)}</p>
+              </div>
+              {text('region', { placeholder: '저장성 · 항저우', required: true })}
+              {text('address', { className: 'sm:col-span-2' })}
+              <Field label={t(`${p}.category`)} required className="sm:col-span-2" error={errors.primaryCategory?.message}>
                 <div className="flex flex-wrap gap-2">
                   {CATEGORIES.map((c) => (
                     <button
                       key={c}
                       type="button"
                       aria-pressed={form.primaryCategory === c}
-                      onClick={() => setForm((f) => ({ ...f, primaryCategory: c }))}
+                      onClick={() => setValue('primaryCategory', c, { shouldValidate: isSubmitted })}
                       className={cn('rounded-lg border px-3 py-2 text-[13px]', form.primaryCategory === c ? 'border-primary bg-primary-soft font-semibold text-primary' : 'hover:bg-muted')}
                     >
                       {c}
@@ -134,46 +127,46 @@ export default function FactoryForm({ id, initial }: { id?: string; initial?: Fa
                     placeholder={t(`${p}.customCategory`)}
                     aria-label={t(`${p}.customCategory`)}
                     value={CATEGORIES.includes(form.primaryCategory) ? '' : form.primaryCategory}
-                    onChange={set('primaryCategory')}
+                    onChange={(e) => setValue('primaryCategory', e.target.value, { shouldValidate: isSubmitted })}
+                    aria-invalid={!!errors.primaryCategory}
                   />
                 </div>
-              </F>
-              <F label={t(`${p}.grade`)}>
-                <Pick label={t(`${p}.grade`)} value={form.grade} onChange={(v) => setForm((f) => ({ ...f, grade: v as FactoryInput['grade'] }))} options={(['EXCELLENT', 'GOOD'] as const).map((g) => ({ value: g, label: t(`adminPages.factories.grades.${g}`) }))} />
-              </F>
+              </Field>
+              <Field label={t(`${p}.grade`)}>
+                <FormPick control={control} name="grade" label={t(`${p}.grade`)} options={(['EXCELLENT', 'GOOD'] as const).map((g) => ({ value: g, label: t(`adminPages.factories.grades.${g}`) }))} />
+              </Field>
               {id && (
-                <F label={t(`${p}.status`)}>
-                  <Pick label={t(`${p}.status`)} value={form.status} onChange={(v) => setForm((f) => ({ ...f, status: v as FactoryInput['status'] }))} options={(['ACTIVE', 'INACTIVE'] as const).map((s) => ({ value: s, label: t(`adminPages.factories.statusTabs.${s}`) }))} />
-                </F>
+                <Field label={t(`${p}.status`)}>
+                  <FormPick control={control} name="status" label={t(`${p}.status`)} options={(['ACTIVE', 'INACTIVE'] as const).map((s) => ({ value: s, label: t(`adminPages.factories.statusTabs.${s}`) }))} />
+                </Field>
               )}
-              <F label={t(`${p}.tags`)} className="sm:col-span-2">
-                <Input className="h-11" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="니트, 가디건, 니트 원피스" />
-              </F>
-              <F label={t(`${p}.items`)} className="sm:col-span-2">{input('items', '니트, 가디건, 니트 원피스')}</F>
+              {text('tags', { placeholder: '니트, 가디건, 니트 원피스', className: 'sm:col-span-2' })}
+              {text('items', { placeholder: '니트, 가디건, 니트 원피스', className: 'sm:col-span-2' })}
             </div>
           </Panel>
 
           <Panel title={t(`${p}.terms`)}>
             <p className="-mt-3 mb-4 text-xs text-muted-foreground">{t(`${p}.termsDesc`)}</p>
             <div className="grid gap-4 sm:grid-cols-2">
-              <F label={t(`${p}.capacity`)}>{input('capacity', '20,000 pcs')}</F>
-              <F label={t(`${p}.moq`)}>{input('moq', '200 pcs / 컬러')}</F>
-              <F label={t(`${p}.lead`)} className="sm:col-span-2">{input('lead', '35일')}</F>
-              <F label={t(`${p}.sample`)} className="sm:col-span-2"><Textarea rows={2} maxLength={500} value={form.sample} onChange={set('sample')} /></F>
-              <F label={t(`${p}.payment`)} className="sm:col-span-2"><Textarea rows={2} maxLength={500} value={form.payment} onChange={set('payment')} /></F>
+              {text('capacity', { placeholder: '20,000 pcs' })}
+              {text('moq', { placeholder: '200 pcs / 컬러' })}
+              {text('lead', { placeholder: '35일', className: 'sm:col-span-2' })}
+              {(['sample', 'payment'] as const).map((k) => (
+                <Field key={k} label={t(`${p}.${k}`)} htmlFor={`f-${k}`} className="sm:col-span-2" error={errors[k]?.message}>
+                  <Textarea id={`f-${k}`} rows={2} maxLength={500} {...register(k)} />
+                </Field>
+              ))}
             </div>
           </Panel>
 
           <Panel title={<>{t(`${p}.contact`)} <Badge variant="neutral">{t('adminPages.internal')}</Badge></>}>
             <p className="-mt-3 mb-4 text-xs text-muted-foreground">{t(`${p}.contactDesc`)}</p>
             <div className="grid gap-4 sm:grid-cols-2">
-              <F label={t(`${p}.contactName`)}>{input('contactName')}</F>
-              <F label={t(`${p}.contactTitle`)}>{input('contactTitle')}</F>
-              <F label={t(`${p}.wechat`)}>{input('wechat')}</F>
-              <F label={t(`${p}.phone`)}>{input('phone', '+86 ')}</F>
-              <F label={t(`${p}.email`)} className="sm:col-span-2">
-                <Input className="h-11" type="email" maxLength={254} value={form.email} onChange={set('email')} placeholder="sales@example.cn" aria-invalid={!emailOk} />
-              </F>
+              {text('contactName')}
+              {text('contactTitle')}
+              {text('wechat')}
+              {text('phone', { placeholder: '+86 ' })}
+              {text('email', { placeholder: 'sales@example.cn', max: 254, type: 'email', className: 'sm:col-span-2' })}
             </div>
           </Panel>
           {!id && <p className="text-xs text-muted-foreground">{t(`${p}.filesLater`)}</p>}
@@ -181,16 +174,16 @@ export default function FactoryForm({ id, initial }: { id?: string; initial?: Fa
 
         <div className="space-y-4 lg:sticky lg:top-20">
           <Panel title={t('adminPages.factories.benManager')}>
-            <Pick
+            <FormPick
+              control={control}
+              name="managerUserId"
               label={t('adminPages.factories.benManager')}
-              value={form.managerUserId ?? NONE}
-              onChange={(v) => setForm((f) => ({ ...f, managerUserId: v === NONE ? null : v }))}
-              options={[{ value: NONE, label: t('adminPages.customers.none') }, ...managers.map((m) => ({ value: m.userId, label: m.title ? `${m.name} · ${m.title}` : m.name }))]}
+              options={[{ value: NONE, label: t('adminPages.customers.noManager') }, ...managers.map((m) => ({ value: m.userId, label: m.title ? `${m.name} · ${m.title}` : m.name }))]}
             />
             {!id && (
-              <F label={t(`${p}.memo`)} className="mt-4">
-                <Textarea rows={3} maxLength={5000} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder={t(`${p}.memoPlaceholder`)} />
-              </F>
+              <Field label={t(`${p}.memo`)} htmlFor="f-memo" className="mt-4" error={errors.memo?.message}>
+                <Textarea id="f-memo" rows={3} maxLength={5000} {...register('memo')} placeholder={t(`${p}.memoPlaceholder`)} />
+              </Field>
             )}
           </Panel>
           <Panel title={t(`${p}.check`)}>
@@ -204,7 +197,7 @@ export default function FactoryForm({ id, initial }: { id?: string; initial?: Fa
                 </li>
               ))}
             </ul>
-            <Button className="mt-4 h-11 w-full font-bold" disabled={busy || !checks.basic || !emailOk} onClick={submit}>{t(id ? `${p}.save` : `${p}.submit`)}</Button>
+            <Button className="mt-4 h-11 w-full font-bold" disabled={isSubmitting} onClick={submit}>{t(id ? `${p}.save` : `${p}.submit`)}</Button>
           </Panel>
         </div>
       </div>

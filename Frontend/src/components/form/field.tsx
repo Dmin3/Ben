@@ -4,6 +4,12 @@ import type { ReactNode } from 'react'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 
+/** 칸 아래 빨간 에러 문구. error는 번역 키 (zod 스키마의 메시지) */
+export function FieldError({ error, className }: { error?: string; className?: string }) {
+  const { t } = useTranslation()
+  return error ? <p role="alert" className={cn('text-xs font-normal text-destructive', className)}>{t(error as ParseKeys)}</p> : null
+}
+
 /** 라벨 + 입력 + 에러 메시지. error는 번역 키 (zod 스키마의 메시지) */
 export function Field({
   label,
@@ -22,7 +28,6 @@ export function Field({
   className?: string
   children: ReactNode
 }) {
-  const { t } = useTranslation()
   return (
     <div className={cn('space-y-1.5', className)}>
       <Label htmlFor={htmlFor} className="gap-1 text-[13px] font-semibold">
@@ -31,7 +36,7 @@ export function Field({
         {required && <span className="text-destructive">*</span>}
       </Label>
       {children}
-      {error && <p className="text-xs text-destructive">{t(error as ParseKeys)}</p>}
+      <FieldError error={error} />
     </div>
   )
 }

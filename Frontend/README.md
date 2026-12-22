@@ -73,10 +73,20 @@ npx shadcn@latest add dialog select
 
 shadcn은 Base UI 기반이다. 인터넷 예제 대부분은 Radix 기준이라 `asChild` 대신 `render` 속성을 써야 한다.
 
+## 입력 검사 규칙
+
+모든 입력 폼은 `react-hook-form` + `zod` 한 가지 방식으로 검사한다.
+
+1. 규칙은 화면 파일이 아니라 `schema.ts`에 둔다. 관리자는 `src/pages/admin/schema.ts` 한 파일, 고객은 화면 폴더마다 `schema.ts`, 함께 쓰는 규칙은 `src/lib/validators.ts`.
+2. 에러 메시지는 번역 키로 적는다. 공통은 `validation.*`, 관리자는 `adminPages.validation.*`.
+3. 화면은 `useForm({ resolver: zodResolver(스키마) })`로 연결하고, 에러는 `Field` 또는 `FieldError`로 칸 아래에 보여 준다. 관리자 고르기 상자는 `FormPick`, 날짜 칸은 `FormDate`를 쓴다.
+4. 값이 비었다고 저장 버튼을 막지 않는다. 누르면 무엇이 빠졌는지 칸 아래에 알려 준다. 버튼은 저장 중이거나 바뀐 내용이 없을 때만 막는다.
+5. 확인 창은 `ask()`를 쓴다. 사유는 `reason`으로 받는다.
+6. 오더를 다음 단계로 넘기는 조건은 사람이 체크하게 하지 않고, 오더에 저장된 값을 `STAGE_RULES`(단계별 zod 스키마)로 검사한다.
+
 ## 나중에 추가할 것
 
 - fetch wrapper (401 시 토큰 갱신 후 재시도)
 - 라우트 구조: 고객 `/`, 관리자 `/admin/*`
-- react-hook-form + zod (입력 폼)
 - AG Grid (대량 데이터 표)
 - vite-plugin-pwa (PWA)

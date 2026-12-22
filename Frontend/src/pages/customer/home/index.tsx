@@ -3,6 +3,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { useMe } from '@/lib/me'
+import { useFirstMenuTour } from '../tour'
 import { BulkUploadDialog } from './bulk-upload-dialog'
 import { useDashboard } from './data'
 import { DepositCard } from './deposit-card'
@@ -17,6 +18,7 @@ export default function CustomerHome() {
   const [bulkOpen, setBulkOpen] = useState(false)
   const { data } = useDashboard()
   const todos = data?.todos ?? []
+  useFirstMenuTour()
 
   return (
     <div className="space-y-4">
@@ -28,10 +30,10 @@ export default function CustomerHome() {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" className="h-9 px-4 font-semibold" onClick={() => setBulkOpen(true)}>
+          <Button variant="outline" className="h-12 px-5 font-semibold" onClick={() => setBulkOpen(true)}>
             {t('home.excelUpload')}
           </Button>
-          <Button nativeButton={false} render={<Link to="/orders/new" />} className="h-9 px-4 font-semibold">
+          <Button nativeButton={false} render={<Link to="/orders/new" />} className="h-12 px-7 text-base font-bold shadow-md">
             {t('home.newOrder')}
           </Button>
         </div>

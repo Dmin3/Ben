@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { Field } from '@/components/form/field'
+import { PhoneInput } from '@/components/form/phone-input'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -166,7 +167,7 @@ function AddressEditForm({
           <Input id="a-recipient" {...register('recipient')} aria-invalid={!!errors.recipient} />
         </Field>
         <Field label={t('myInfo.address.phone')} htmlFor="a-phone" required error={errors.phone?.message}>
-          <Input id="a-phone" type="tel" inputMode="tel" placeholder="010-0000-0000" {...register('phone')} aria-invalid={!!errors.phone} />
+          <PhoneInput id="a-phone" autoComplete="off" {...register('phone')} aria-invalid={!!errors.phone} />
         </Field>
       </div>
     </DialogForm>

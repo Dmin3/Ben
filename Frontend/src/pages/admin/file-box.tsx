@@ -2,6 +2,7 @@ import { FileText, Trash2 } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { ask } from '@/components/ui/ask'
 import { Button } from '@/components/ui/button'
 import { download } from '@/lib/download'
 import { fileSize } from '@/pages/customer/factories/data'
@@ -64,7 +65,10 @@ export function FileBox({
                 type="button"
                 aria-label={t(`${p}.deleteFile`, { name: file.name })}
                 disabled={busy}
-                onClick={() => window.confirm(t(`${p}.deleteConfirm`, { name: file.name })) && run(() => remove(file.id), t(`${p}.deleted`))}
+                onClick={async () => {
+                  const ok = await ask({ title: t(`${p}.deleteConfirm`, { name: file.name }), desc: t(`${p}.deleteDesc`), ok: t('common.delete'), danger: true })
+                  if (ok !== null) run(() => remove(file.id), t(`${p}.deleted`))
+                }}
                 className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-destructive"
               >
                 <Trash2 className="size-4" />

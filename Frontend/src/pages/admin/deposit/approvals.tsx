@@ -1,11 +1,15 @@
+import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
+import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { FieldError } from '@/components/form/field'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { cny, day, signed } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { reasonSchema, type ReasonForm } from '../schema'
 import { panel } from '../styles'
 import { PageHead, Panel } from '../ui'
 import { useDepositActions, useRequests } from './data'
@@ -22,7 +26,7 @@ export default function DepositApprovals() {
   const { approve, reject } = useDepositActions()
   const [checked, setChecked] = useState<string[]>([])
   const [currentId, setCurrentId] = useState<string>()
-  const [reason, setReason] = useState('')
+  const { register, handleSubmit, reset, formState: { errors } } = useForm<ReasonForm>({ resolver: zodResolver(reasonSchema), defaultValues: { reason: '' } })
   const [busy, setBusy] = useState(false)
   const current = pending.find((e) => e.id === currentId) ?? pending[0]
   const live = checked.filter((id) => pending.some((e) => e.id === id))
@@ -36,16 +40,15 @@ export default function DepositApprovals() {
     setChecked((l) => l.filter((id) => !ids.includes(id)))
     toast.success(t(`${p}.approvedToast`, { count: ids.length }))
   }
-  const doReject = async () => {
+  const doReject = handleSubmit(async ({ reason }) => {
     if (!current) return
-    if (!reason.trim()) return toast.error(t(`${p}.reasonRequired`))
     setBusy(true)
-    const ok = await reject([current.id], reason.trim())
+    const ok = await reject([current.id], reason)
     setBusy(false)
     if (!ok) return
-    setReason('')
+    reset()
     toast.success(t(`${p}.rejectedToast`))
-  }
+  })
 
   return (
     <>
@@ -86,7 +89,10 @@ export default function DepositApprovals() {
                       onChange={(ev) => setChecked((l) => (ev.target.checked ? [...l, e.id] : l.filter((x) => x !== e.id)))}
                       className="size-4 accent-primary"
                     />
-                    <button type="button" onClick={() => setCurrentId(e.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                    <button type="button" onClick={() => {
+                      setCurrentId(e.id)
+                      reset() // 적던 반려 사유가 다른 고객에게 가지 않게 비운다
+                    }} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center gap-2">
                           <Badge variant={amount > 0 ? 'info' : 'danger'}>{t(`adminPages.deposit.types.${amount > 0 ? 'in' : 'use'}`)}</Badge>
@@ -140,7 +146,8 @@ export default function DepositApprovals() {
                 <span>
                   {t(`${p}.reason`)} <span className="font-normal text-muted-foreground">{t(`${p}.reasonHint`)}</span>
                 </span>
-                <Textarea rows={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t(`${p}.reasonPlaceholder`)} />
+                <Textarea rows={3} maxLength={500} {...register('reason')} aria-invalid={!!errors.reason} placeholder={t(`${p}.reasonPlaceholder`)} />
+                <FieldError error={errors.reason?.message} />
               </label>
               <div className="mt-4 grid grid-cols-[1fr_1.5fr] gap-2">
                 <Button variant="outline" className="h-12 border-destructive/40 text-destructive hover:text-destructive" disabled={busy} onClick={doReject}>{t(`${p}.reject`)}</Button>

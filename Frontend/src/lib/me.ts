@@ -3,6 +3,7 @@ import { getJson } from '@/lib/api'
 
 // GET /api/auth/me (BE src/app/api/auth/me/route.ts)
 export type AuthMe = {
+  userId: string
   name: string
   accountName: string
   memberType: 'MAIN' | 'SUB'

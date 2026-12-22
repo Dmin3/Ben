@@ -24,7 +24,8 @@ export type CustomerRow = {
 }
 
 export type CustomerDetail = CustomerRow & {
-  company: { nameEn: string | null; ceoName: string | null; businessType: string | null; address: string | null; businessNumberLast4: string | null }
+  // certificate: BE 요청 중. BE가 이 칸을 주기 시작하면 상세에 사업자등록증 줄이 나타난다
+  company: { nameEn: string | null; ceoName: string | null; businessType: string | null; address: string | null; businessNumberLast4: string | null; certificate?: { name: string } | null }
   contact: { name: string; title: string; phone: string; email: string } | null
   addresses: { id: string; name: string; address: string; recipient: string; phone: string; isDefault: boolean }[]
   members: { id: string; userId: string; name: string; email: string; type: 'MAIN' | 'SUB'; role: string; status: string; authMethod: string }[]

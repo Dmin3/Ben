@@ -1,23 +1,26 @@
-import { Download } from 'lucide-react'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { useState, type ReactNode } from 'react'
+import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 import { FilterChips } from '@/components/filter-chips'
+import { FieldError } from '@/components/form/field'
 import { KindBadge } from '@/components/order/kind-badge'
 import type { KindTab } from '@/components/order/kind-tabs'
 import { ORDER_KINDS } from '@/components/order/steps'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { download } from '@/lib/download'
 import { day, num } from '@/lib/format'
-import { fileUrl, shortCode, totalQty, useOrder, useOrderActions, useOrders, type ApiOrder, type OrderDetail } from '@/lib/orders'
+import { shortCode, totalQty, useOrder, useOrderActions, useOrders, type ApiOrder, type OrderDetail } from '@/lib/orders'
 import { cn } from '@/lib/utils'
 import { RequestTab } from '@/pages/customer/orders/tabs'
 import { useManagers } from '../customers/data'
 import { useFactoryChoices } from '../factories/data'
+import { confirmSchema, type ConfirmForm } from '../schema'
 import { panel } from '../styles'
-import { PageHead, Pick, StatusChips } from '../ui'
+import { FormPick, PageHead, StatusChips } from '../ui'
+import { Attachments } from './attachments'
 
 type Tab = 'waiting' | 'info_requested'
 const p = 'adminPages.incoming'
@@ -32,78 +35,86 @@ function Section({ title, children, className }: { title: ReactNode; children: R
   )
 }
 
-/** 메인·서브 담당, (생산) 공장, 고객 메시지 + 승인·보완 요청·반려 */
+/** 메인·서브 담당, (생산) 공장, 고객 메시지 + 승인·추가 정보 요청·반려. 고객 답변을 기다리는 중에는 반려만 할 수 있다 (BE 규칙) */
 function ConfirmBox({ order, onDone }: { order: OrderDetail; onDone: () => void }) {
   const { t } = useTranslation()
   const { command } = useOrderActions()
   const managers = useManagers().data ?? []
   const factories = useFactoryChoices()
-  const [main, setMain] = useState<string | null>(order.managerId ?? null)
-  const [sub, setSub] = useState<string | null>(order.assistantId ?? null)
-  const [factory, setFactory] = useState<string>(order.factoryId ?? 'ben')
-  const [message, setMessage] = useState('')
-  const [busy, setBusy] = useState(false)
+  const { register, control, setValue, handleSubmit, formState: { errors, isSubmitting } } = useForm<ConfirmForm>({
+    resolver: zodResolver(confirmSchema),
+    defaultValues: { action: 'approve', managerId: order.managerId ?? '', assistantId: order.assistantId ?? '', factoryId: order.factoryId ?? 'ben', message: '' },
+  })
+  const main = useWatch({ control, name: 'managerId' })
+  const waiting = order.status === 'needs_info'
   const people = managers.map((m) => ({ value: m.userId, label: m.name }))
   const factoryOptions = [{ value: 'ben', label: t(`${p}.ben`) }, ...factories.map((f) => ({ value: f.id, label: f.name }))]
 
-  const run = async (action: 'approve' | 'request_info' | 'reject') => {
-    if (action === 'approve' && !main) return toast.error(t(`${p}.mainRequired`))
-    if (action !== 'approve' && !message.trim()) return toast.error(t(`${p}.messageRequired`))
-    setBusy(true)
+  const submit = handleSubmit(async (f) => {
     const ok = await command(
       order,
-      action === 'approve'
+      f.action === 'approve'
         ? {
-            action,
-            managerId: main!,
-            assistantId: sub || undefined,
-            factoryId: order.kind === 'production' && factory !== 'ben' ? factory : undefined,
+            action: f.action,
+            managerId: f.managerId,
+            assistantId: f.assistantId || undefined,
+            factoryId: order.kind === 'production' && f.factoryId !== 'ben' ? f.factoryId : undefined,
           }
-        : { action, message: message.trim() },
+        : { action: f.action, message: f.message },
     )
-    setBusy(false)
     if (!ok) return
-    toast.success(t(`${p}.toasts.${action}`))
+    toast.success(t(`${p}.toasts.${f.action}`))
     onDone()
+  })
+  const run = (action: ConfirmForm['action']) => {
+    setValue('action', action)
+    submit()
   }
 
   return (
     <Section title={t(`${p}.confirm`)} className="bg-muted/30">
-      <div className="grid gap-3 sm:grid-cols-3">
+      {waiting && <p className="rounded-lg bg-warning-subtle px-3 py-2.5 text-[13px]">{t(`${p}.waitingReply`)}</p>}
+      <div className={cn('grid gap-3 sm:grid-cols-3', waiting && 'hidden')}>
         <label className="space-y-1.5 text-xs text-muted-foreground">
           {t(`${p}.main`)}
-          <Pick label={t(`${p}.main`)} value={main} onChange={setMain} options={people} placeholder={t(`${p}.select`)} />
+          <FormPick control={control} name="managerId" label={t(`${p}.main`)} options={people} placeholder={t(`${p}.select`)} />
+          <FieldError error={errors.managerId?.message} />
         </label>
         <label className="space-y-1.5 text-xs text-muted-foreground">
           {t(`${p}.sub`)}
-          <Pick label={t(`${p}.sub`)} value={sub} onChange={setSub} options={people.filter((x) => x.value !== main)} placeholder={t(`${p}.select`)} />
+          <FormPick control={control} name="assistantId" label={t(`${p}.sub`)} options={people.filter((x) => x.value !== main)} placeholder={t(`${p}.select`)} />
         </label>
         {order.kind === 'production' && (
           <label className="space-y-1.5 text-xs text-muted-foreground">
             {t(`${p}.assignFactory`)}
-            <Pick label={t(`${p}.assignFactory`)} value={factory} onChange={setFactory} options={factoryOptions} />
+            <FormPick control={control} name="factoryId" label={t(`${p}.assignFactory`)} options={factoryOptions} />
           </label>
         )}
       </div>
       <label className="block space-y-1.5 text-xs text-muted-foreground">
         {t(`${p}.message`)}
-        <Textarea rows={3} maxLength={500} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={t(`${p}.messagePlaceholder`)} />
+        <Textarea rows={3} maxLength={500} {...register('message')} aria-invalid={!!errors.message} placeholder={t(`${p}.messagePlaceholder`)} />
+        <FieldError error={errors.message?.message} />
       </label>
       <div className="flex flex-wrap gap-2 pt-1">
-        <Button
-          variant="outline"
-          disabled={busy}
-          className="h-11 border-warning/50 bg-warning-subtle text-warning hover:bg-warning-soft"
-          onClick={() => run('request_info')}
-        >
-          {t(`${p}.requestInfo`)}
-        </Button>
-        <Button variant="outline" disabled={busy} className="h-11" onClick={() => run('reject')}>
+        {!waiting && (
+          <Button
+            variant="outline"
+            disabled={isSubmitting}
+            className="h-11 border-warning/50 bg-warning-subtle text-warning hover:bg-warning-soft"
+            onClick={() => run('request_info')}
+          >
+            {t(`${p}.requestInfo`)}
+          </Button>
+        )}
+        <Button variant="outline" disabled={isSubmitting} className="h-11" onClick={() => run('reject')}>
           {t(`${p}.reject`)}
         </Button>
-        <Button disabled={busy} className="ml-auto h-11 px-5 font-bold" onClick={() => run('approve')}>
-          {t(`${p}.complete`)}
-        </Button>
+        {!waiting && (
+          <Button disabled={isSubmitting} className="ml-auto h-11 px-5 font-bold" onClick={() => run('approve')}>
+            {t(`${p}.complete`)}
+          </Button>
+        )}
       </div>
     </Section>
   )
@@ -112,7 +123,7 @@ function ConfirmBox({ order, onDone }: { order: OrderDetail; onDone: () => void 
 function Detail({ order, onDone }: { order: ApiOrder; onDone: () => void }) {
   const { t } = useTranslation()
   const { data: d } = useOrder(order.id, true)
-  // 보완 요청·고객 답변처럼 글이 있는 기록만
+  // 추가 정보 요청·고객 답변처럼 글이 있는 기록만
   const talk = d?.history.filter((e) => e.message) ?? []
 
   return (
@@ -144,18 +155,7 @@ function Detail({ order, onDone }: { order: ApiOrder; onDone: () => void }) {
           </Section>
           {d.files.length > 0 && (
             <Section title={t(`${p}.fields.attach`)}>
-              <div className="flex flex-wrap gap-2">
-                {d.files.map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => download(fileUrl(d.id, f.id, true))}
-                    className="flex items-center gap-1 rounded-md bg-primary-soft px-2.5 py-1 text-xs font-semibold text-primary hover:underline"
-                  >
-                    <Download className="size-3.5" /> {f.name}
-                  </button>
-                ))}
-              </div>
+              <Attachments orderId={d.id} files={d.files} />
             </Section>
           )}
           {talk.length > 0 && (

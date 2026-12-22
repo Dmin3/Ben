@@ -128,7 +128,7 @@ const isKrw = (part: SalesPart) => SALES_PARTS.find((p) => p.key === part)!.curr
 
 export const emptySales = (rate = 0): SalesForm => ({ rate, cbm: 0, rows: Object.fromEntries(SALES_PARTS.map((p) => [p.key, { sales: 0, profit: 0 }])) as Record<SalesPart, SalesRow> })
 /** 파트 통화 값을 원화로 */
-export const toKrw = (part: SalesPart, v: number, rate: number) => (isKrw(part) ? v : v * rate)
+export const toKrw = (part: SalesPart, v: number, rate: number) => (isKrw(part) ? v : v * rate || 0) // || 0: 환율이 비었을 때 -0 방지
 
 export function encodeSales(f: SalesForm, label: (key: SalesPart) => string): SalesData {
   return {
