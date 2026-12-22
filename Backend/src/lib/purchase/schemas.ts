@@ -5,6 +5,8 @@ const sizes = z.array(label).min(1).max(50).refine(v => new Set(v).size === v.le
 const colors = z.array(z.object({ name: label, hex: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional() }).strict())
   .min(1).max(50).refine(v => new Set(v.map(c => c.name)).size === v.length, "Duplicate colors");
 const productShape = z.object({
+  visibility: z.enum(["ALL","SELECTED"]).optional(),
+  accountIds: z.array(z.uuid().transform(id=>id.toLowerCase())).min(1).optional(),
   accountId:z.uuid().nullable().optional(), category:label.nullable().optional(), productName:label.nullable().optional(),
   source:z.enum(["market","1688","taobao"]).optional(), productUrl:z.httpUrl().max(2000).nullable().optional(),
   saleUnit:label.optional(), boxQuantity:z.number().int().positive().max(1000000).nullable().optional(),

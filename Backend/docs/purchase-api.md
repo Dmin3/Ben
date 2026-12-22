@@ -5,7 +5,7 @@
 
 - 프론트 코드는 변경하지 않는다. 기본 경로 `/api/purchase`, 운영자 경로 `/api/admin/purchase`.
 - JWT Bearer 또는 기존 로그인 쿠키. 운영자는 SUPER_ADMIN/ADMIN, 고객은 MAIN/SUB. 고객만 장바구니와 주문 생성 가능.
-- accountId 미지정 또는 null이면 공용, 지정 시 해당 화주 전용. 판매 중지 또는 soldOut=true인 상품은 담기와 주문을 차단한다.
+- 기존 accountId는 신규 공개 설정 없이 등록할 때 생략·null이면 공용, UUID면 단일 고객사 전용. PATCH에서 공개 설정을 모두 생략하면 기존 범위를 유지한다. 판매 중지 또는 soldOut=true인 상품은 담기와 주문을 차단한다.
 - 추가 필드 category, productName, source(market/1688/taobao), productUrl, saleUnit, boxQuantity, soldOut, shopMemo(운영자 전용), optionGroups. 시장은 market·shopNumber, 온라인은 HTTP(S) productUrl 필수. 기존 market·shopNumber에 저장된 온라인 값은 유지되므로 수정 시 새 필드를 명시한다.
 - saleUnit=box이면 boxQuantity 필수. unitPrice와 수량, MOQ는 판매 단위 기준이며 박스 입수는 참고값이다. 예시 optionGroups=[{"name":"재질","values":["면","린넨"]}]. sizes × colors × 추가 옵션 조합은 총 500개 이내. 추가 옵션을 변경하려면 전체 배열을 PATCH한다. variants[].options로 선택 조합을 확인한다.
 - 기존 주문 응답의 status=PLACED는 결제 접수 상태다. workflow.stage, step, steps, progress, status, version으로 진행 상황을 조회한다. 단계 변경은 orders-api.md 참고.
@@ -89,3 +89,12 @@ npm test
 ## 서버 페이지네이션
 
 GET /api/purchase/products 및 /api/admin/purchase/products에 newOnly=true(최근 7일), sort=recent|priceLow|priceHigh 적용 후 page·pageSize로 조회한다.
+
+## 관리자 상품 공개 대상
+
+POST /api/admin/purchase/products 및 PATCH /api/admin/purchase/products/{id}에서 아래 중 하나를 전달한다.
+
+- 전체 공개는 `{"visibility":"ALL"}`
+- 지정 공개는 `{"visibility":"SELECTED","accountIds":["고객사 UUID 1","고객사 UUID 2"]}`. 배열만 보내도 지정 공개로 처리한다.
+- 기존 accountId와 동시 지정, 비어 있는 지정 대상, 존재하지 않는 고객사는 400. 변경 시 전체 대상 목록을 교체한다.
+- 관리자 응답은 visibility, accountIds를 제공한다. 고객 응답에는 다른 고객사 ID가 포함되지 않는다. 공개 해제 후 검색·목록·상세·이미지·장바구니·신규 결제에서 제외한다. 기존 결제 내역은 보존한다.

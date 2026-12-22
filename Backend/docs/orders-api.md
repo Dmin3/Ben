@@ -82,3 +82,21 @@ URL은 기존 `POST /api/admin/orders/{id}/actions`를 사용한다. ADMIN/SUPER
 - all 전체, delayed 한국 날짜 기준 납기 경과 진행 건, ship_today 오늘 출고 예정 진행 건(통관·배송 제외), needs_check 보완 요청 또는 QC 확인 요청(고객은 지연 포함), waiting 미견적 양산 또는 물류 입고 대기, quote_pending 미견적 양산, inbound_pending 입고 단계.
 - normal은 확인 요청·지연·미견적·배송 단계를 제외한 진행 건이다. in_progress는 여기서 입고도 제외한다. shipping은 출고·통관·배송 진행 건이며 관리자 목록에서는 확인 요청·지연을 제외한다.
 - GET /api/oem/products 및 /api/admin/oem/products에서 factoryId, origin=manual|first, q(상품명·조회 가능한 공장명·오더번호), sort=created|recent|runs|priceLow|priceHigh 지원. recent는 완료 주문 최종 수정일(없으면 상품 생성일), runs는 완료 횟수 내림차순.
+
+## 승인 전후 요청 내용 수정
+
+| 경로 | 권한 및 상태 |
+|---|---|
+| PATCH /api/orders/{id} | 자사 MAIN·SUB, pending 또는 needs_info |
+| PATCH /api/admin/orders/{id} | ADMIN·SUPER_ADMIN, active. 출고·통관·배송 진행 중 포함 |
+| DELETE /api/orders/{id}/files/{fileId}?version=3 | 자사 MAIN·SUB, pending 또는 needs_info |
+
+관리자 화면을 열거나 담당자를 지정해도 수정 권한은 바뀌지 않는다. approve 성공이 기준이다. 보완 중에는 고객이 수정 후 최신 version으로 별도 reply를 보낸다. 완료·반려 및 결제된 사입은 제외한다.
+
+두 PATCH 모두 GET 상세의 version과 변경할 항목만 전달한다.
+
+```json
+{"version":8,"productName":"진기 점퍼","details":{"category":"의류·상의","process":"reorder","dueDate":"2027-01-31","shipping":"sea","destination":"부산","supplier":"도매몰","internalCode":"SAM-572","memo":null,"quantities":[{"color":"블루","size":"XL","qty":50}]}}
+```
+
+위 예시는 물류다. 생산은 supplier를 보내지 않는다. 기존 접수와 동일한 유형별 검증을 사용하고 선택 항목은 null로 제거한다. quantities는 배열 전체를 교체한다. 주문번호·유형·제작상품 연결·담당자·견적·단계는 변경할 수 없다. 첨부 삭제와 수정 성공 시 200으로 `{"id":"주문 UUID","version":9}`를 반환한다. 다음 작업 전에 상세를 갱신한다. 409 STALE_ORDER는 새로 조회 후 확인, ORDER_LOCKED는 현재 수정 불가. 타사 주문은 404. 이력은 customer_edit, admin_edit, delete_attachment로 기록한다.

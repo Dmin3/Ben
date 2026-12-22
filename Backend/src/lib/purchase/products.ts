@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { isNull, and, asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { accounts, purchaseImportFiles, purchaseProducts as products, purchaseVariants as variants, purchaseImages as images } from "@/db/schema";
+import { additionalRecipients as recipients, accounts, purchaseImportFiles, purchaseProducts as products, purchaseVariants as variants, purchaseImages as images } from "@/db/schema";
 import { AppError } from "@/lib/http";
 import type { ListQuery, ProductInput, ProductPatch } from "./schemas";
 
@@ -13,7 +13,27 @@ export async function lockProduct(tx: Tx, id: string) {
 }
 
 export function audience(accountId?:string){
-  return accountId?or(isNull(products.accountId),eq(products.accountId,accountId)):isNull(products.accountId);
+  return accountId ? or(isNull(products.accountId), eq(products.accountId, accountId),
+    inArray(products.id, getDb().select({id: recipients.productId}).from(recipients)
+      .where(eq(recipients.accountId, accountId)))) : isNull(products.accountId);
+}
+
+async function targets(tx: Tx, input: ProductInput | ProductPatch) {
+  const { accountId, accountIds, visibility } = input;
+  if (accountIds && !accountIds.length) throw new AppError(400,"INVALID_AUDIENCE","공개 고객사를 선택하세요.");
+  if (!visibility && !accountIds) return accountId === undefined ? undefined : accountId ? [accountId] : [];
+  if (accountId !== undefined || (visibility === "ALL" ? !!accountIds : !accountIds?.length))
+    throw new AppError(400, "INVALID_AUDIENCE", "공개 대상 설정을 확인해 주세요.");
+  const ids = [...new Set(accountIds)];
+  if (ids.length) {
+    const found = await tx.select({id:accounts.id}).from(accounts).where(inArray(accounts.id,ids));
+    if (found.length !== ids.length) throw new AppError(400,"INVALID_AUDIENCE","고객사를 확인해 주세요.");
+  }
+  return ids;
+}
+async function saveTargets(tx: Tx, productId: string, ids: string[]) {
+  await tx.delete(recipients).where(eq(recipients.productId,productId));
+  if (ids.length > 1) await tx.insert(recipients).values(ids.slice(1).map(accountId=>({productId,accountId})));
 }
 async function checkProduct(tx:Tx,input:Partial<typeof products.$inferInsert>){
   if(input.accountId){
@@ -45,9 +65,14 @@ export async function createProducts(actor: string, inputs: ProductInput[], arch
     const result = [];
     for (const input of inputs) {
       const { sizes, colors, ...fields } = input;
+      const ids = await targets(tx,input);
+      delete fields.visibility;
+      delete fields.accountIds;
+      fields.accountId = ids?.[0] ?? null;
       await checkProduct(tx,fields);
       const [product] = await tx.insert(products).values({ ...fields,market:fields.market??fields.source??"market",shopNumber:fields.shopNumber??"",createdBy: actor }).returning();
       await replaceVariants(tx, product.id, sizes, colors,fields.optionGroups);
+      if (ids?.length) await saveTargets(tx,product.id,ids);
       result.push(product);
     }
     if (archive) await tx.insert(purchaseImportFiles).values({
@@ -61,6 +86,13 @@ export async function updateProduct(id: string, input: ProductPatch) {
   await getDb().transaction(async tx => {
     const current=await lockProduct(tx, id);
     const { sizes, colors, imageIds, ...fields } = input;
+    const ids = await targets(tx,input);
+    delete fields.visibility;
+    delete fields.accountIds;
+    if (ids) {
+      fields.accountId = ids[0] ?? null;
+      await saveTargets(tx,id,ids);
+    }
     await checkProduct(tx,{...current,...fields});
     await tx.update(products).set({ ...fields, updatedAt: new Date() }).where(eq(products.id, id));
     if (sizes || colors || fields.optionGroups) {
@@ -83,12 +115,17 @@ export async function updateProduct(id: string, input: ProductPatch) {
 async function decorate(rows: (typeof products.$inferSelect)[],admin:boolean) {
   if (!rows.length) return [];
   const ids = rows.map(p => p.id);
-  const [options, photos] = await Promise.all([
+  const [extra, options, photos] = await Promise.all([
+    admin ? getDb().select().from(recipients).where(inArray(recipients.productId,ids)) : [],
     getDb().select().from(variants).where(and(inArray(variants.productId, ids), eq(variants.active, true))).orderBy(asc(variants.color), asc(variants.size)),
     getDb().select({ id: images.id, productId: images.productId, position: images.position }).from(images)
       .where(inArray(images.productId, ids)).orderBy(asc(images.position), asc(images.id)),
   ]);
-  return rows.map(p => ({ ...p, shopMemo:admin?p.shopMemo:undefined, currency: "CNY", variants: options.filter(v => v.productId === p.id),
+  return rows.map(p => ({ ...p,
+    accountId: admin ? p.accountId : undefined,
+    visibility: admin ? (p.accountId ? "SELECTED" : "ALL") : undefined,
+    accountIds: admin ? (p.accountId ? [p.accountId,...extra.filter(e=>e.productId===p.id).map(e=>e.accountId)] : []) : undefined,
+    shopMemo:admin?p.shopMemo:undefined, currency: "CNY", variants: options.filter(v => v.productId === p.id),
     images: photos.filter(i => i.productId === p.id).map(i => ({ ...i, url: `/api/purchase/images/${i.id}` })) }));
 }
 

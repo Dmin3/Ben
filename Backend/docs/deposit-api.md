@@ -48,3 +48,9 @@ remittance_accounts는 운영팀이 bank, swift, account, holder, address, activ
 ## 서버 페이지네이션
 
 GET /api/deposit/alerts는 현재 회사의 items, total(전체 알림 수), page, pageSize를 반환한다.
+
+## TT 송금 안내
+
+GET /api/deposit의 remittanceAccounts에서 holder는 수취인, holderAddress는 수취인 주소, bank는 은행명, address는 은행 주소, swift와 account는 각각 SWIFT와 계좌번호다. 기존 수취인 주소 미등록이면 null이다. 활성 계좌만 응답한다.
+
+확인된 여섯 문자열 필드를 JSON으로 표준 입력에 전달해 `node --env-file=.env.local scripts/register-tt.mjs`를 실행한다. 원격 DB는 CONFIRM_TT_DATABASE에 해당 호스트명을 명시해야 한다. 같은 swift·account가 있으면 누락된 수취인 주소만 보완한다. 기존 값 충돌 시 중단한다. DB 마이그레이션은 송금 정보를 등록하지 않는다.

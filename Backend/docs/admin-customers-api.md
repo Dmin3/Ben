@@ -44,3 +44,9 @@
 ## 서버 페이지네이션
 
 GET /api/admin/customers?negativeBalance=true는 실제 반영된 예치금 합계가 0 미만인 고객사만 집계하고 페이지로 반환한다. false 또는 생략 시 전체 잔액 범위를 조회한다.
+
+## 사업자등록증
+
+- 고객사 메인만 PUT /api/my-info/company/certificate에 multipart/form-data의 file 1개를 보낸다. PDF, JPEG, PNG, WebP 최대 10MiB. 등록·교체 성공 시 name, contentType, sizeBytes, uploadedAt을 반환한다.
+- GET /api/my-info와 GET /api/admin/customers/{accountId}의 company.certificate는 위 메타데이터 또는 null이다.
+- 메인은 GET /api/my-info/company/certificate, 운영자는 GET /api/admin/customers/{accountId}/certificate로 파일을 다운로드한다. 서브의 업로드·다운로드는 403, 미등록은 404. 본문에 저장 키를 포함하지 않는다.

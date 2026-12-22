@@ -162,6 +162,13 @@
       "when": 1797934018090,
       "tag": "0022_list_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797934715072,
+      "tag": "0023_customer_features",
+      "breakpoints": true
     }
   ]
 }
