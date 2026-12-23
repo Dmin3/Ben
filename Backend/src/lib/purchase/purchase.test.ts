@@ -182,8 +182,9 @@ describe.skipIf(process.env.BEN_PURCHASE_DB_TEST !== "1")("purchase database int
     await getDb().update(accounts).set({customerNo:n2}).where(eq(accounts.id,other.accountId));
     const book=new ExcelJS.Workbook();
     await book.xlsx.load(new Uint8Array(await importTemplate()).buffer);
-    const row=book.worksheets[0].addRow(["","",randomUUID(),"13","F","blue",1,"","",n1+"|"+n2,
-      "outer","coat","1688","https://example.org/item","box",12,"소재=면|린넨;핏=기본|오버"]);
+    const row=book.worksheets[0].getRow(7);
+    row.values=["","",randomUUID(),"13","F","blue",1,"","",n1+"|"+n2,
+      "apparel","coat","1688","https://example.org/item","box",12,"소재=면|린넨;핏=기본|오버"];
     const parse=async()=>parseWorkbook(new File([new Uint8Array(await book.xlsx.writeBuffer())],"new.xlsx"));
     const inputs=await parse();
     expect(inputs[0].accountIds).toEqual([main.accountId,other.accountId]);
@@ -219,7 +220,7 @@ describe.skipIf(process.env.BEN_PURCHASE_DB_TEST !== "1")("purchase database int
     expect(downloaded.status).toBe(200);
     const template=new ExcelJS.Workbook();
     await template.xlsx.load(await downloaded.arrayBuffer());
-    expect(template.worksheets[0].getCell("J1").text).toBe("customerNos");
+    expect(template.worksheets[0].getCell("J6").text).toBe("customerNos");
     const book = new ExcelJS.Workbook();
     const sheet = book.addWorksheet("items");
     sheet.addRow(["market","shopNumber","productNumber","unitPrice","sizes","colors","moq","leadTime","memo"]);
@@ -276,7 +277,9 @@ describe.skipIf(process.env.BEN_PURCHASE_DB_TEST !== "1")("purchase database int
     expect(order).toMatchObject({purchaseItemCount:1,productNumbers:[payload.productNumber]});
     expect(order.orderCode).toMatch(/^BEN-[0-9]{4}-[0-9]{4,}$/);
     const summary=(await (await request("/api/orders?kind=purchase",st)).json()).items[0];
-    expect(summary).toMatchObject({orderCode:order.orderCode,purchaseItemCount:1,productNumbers:[payload.productNumber]});
+    expect(summary).toMatchObject({productNameCode:"PURCHASE_ORDER",orderCode:order.orderCode,purchaseItemCount:1,productNumbers:[payload.productNumber]});
+    const history=await (await request("/api/deposit/transactions?period=all",st)).json()
+    expect(history.items).toContainEqual(expect.objectContaining({orderId:order.orderCode,descriptionCode:"PURCHASE_ORDER"}))
     const action="/api/admin/orders/"+order.id+"/actions";
     for(const [version,cmd] of ["reject","restore"].entries()){
       const result=await request(action,at,"POST",{version,action:cmd,message:"test"});

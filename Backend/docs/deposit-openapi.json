@@ -413,7 +413,7 @@
     },
     "/api/deposit/transactions/export": {
       "get": {
-        "summary": "필터 전체 CSV 다운로드 (10000건 제한)",
+        "summary": "필터 전체 XLSX 다운로드 (10000건 제한)",
         "security": [
           {
             "bearerAuth": []
@@ -424,11 +424,12 @@
         ],
         "responses": {
           "200": {
-            "description": "UTF-8 BOM CSV",
+            "description": "한국어 헤더, 숫자 금액, Content-Disposition 파일명",
             "content": {
-              "text/csv": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
                 "schema": {
-                  "type": "string"
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }

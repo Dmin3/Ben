@@ -1,4 +1,4 @@
-import { csvCell } from "@/lib/deposits/csv";
+import { workbook } from "./workbook";
 import { and, count, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -75,12 +75,11 @@ export async function transition(actor: AuthContext, kind: string, month: string
         return { ...row, totals: totals(kind, row.data) };
     });
 }
-export async function exportCsv(kind: string, month: string) {
-    const d = await detail(kind, month);
-    const lines = kind === "CAPITAL" ? (() => {
-        const data = capitalData.parse(d.data);
-        return [...data.capital.map(x => ["capital", x.label, x.amount]), ...data.holdings.map(x => ["holdings", x.label, x.amount])];
-    })() : salesData.parse(d.data).lines.map(x => [x.label, x.sales, x.profit]);
-    const header = kind === "CAPITAL" ? ["section", "label", "amount_CNY"] : ["label", "sales_CNY", "profit_CNY"];
-    return new Response("\uFEFF" + [header, ...lines].map(r => r.map(csvCell).join(",")).join("\r\n"), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${kind}-${month}.csv"`, "Cache-Control": "private, no-store" } });
+export async function exportExcel(kind:string,month:string){
+ const d=await detail(kind,month);
+ if(kind==="CAPITAL"){
+ const data=capitalData.parse(d.data)
+ return workbook("자본금 정산 "+month,["구분","항목","금액 (CNY)"],[...data.capital.map(x=>["자본금",x.label,x.amount]),...data.holdings.map(x=>["보유금",x.label,x.amount])],[3])
+ }
+ return workbook("매출 "+month,["항목","매출 (CNY)","이익 (CNY)"],salesData.parse(d.data).lines.map(x=>[x.label,x.sales,x.profit]),[2,3])
 }

@@ -5,30 +5,9 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { accounts, users } from "@/db/schema";
 
-const legacy = ["market","shopNumber","productNumber","unitPrice","sizes","colors","moq","leadTime","memo"];
-const extended = [...legacy,"customerNos","category","productName","source","productUrl","saleUnit","boxQuantity","optionGroups"];
+import {extended,legacy,title,headerRow} from "./template";
+export {importTemplate} from "./template";
 const split = (text:string) => text.split("|").map(v=>v.trim());
-
-export async function importTemplate() {
-  const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet("사입 품목", { views:[{state:"frozen",ySplit:1}] });
-  sheet.addRow(extended);
-  const notes = ["시장", "가게번호", "품번", "위안화 단가", "S|M|L", "검정|흰색", "최소 수량", "납기", "메모",
-    "고객번호를 | 로 구분. 전체 공개는 ALL", "카테고리", "상품명", "market / 1688 / taobao",
-    "온라인 상품 URL", "pcs / ea / pair / set / box", "박스당 수량", "소재=면|린넨;핏=기본|오버"];
-  extended.forEach((_,i)=>{
-    const cell=sheet.getCell(1,i+1);
-    cell.note=notes[i];
-    cell.font={bold:true,color:{argb:"FFFFFFFF"}};
-    cell.fill={type:"pattern",pattern:"solid",fgColor:{argb:"FF184B94"}};
-    sheet.getColumn(i+1).width=i===9 || i===16 ? 34 : 20;
-    if ([1,2,9].includes(i)) sheet.getColumn(i+1).numFmt="@";
-  });
-  const help=workbook.addWorksheet("작성 안내");
-  help.columns=[{width:24},{width:55}];
-  extended.forEach((key,i)=>help.addRow([key,notes[i]]));
-  return new Uint8Array(await workbook.xlsx.writeBuffer());
-}
 
 function fail(n:number,message:string):never {
   throw new AppError(400,"INVALID_IMPORT_ROW",n+"행: "+message);
@@ -55,26 +34,34 @@ export async function parseWorkbook(file: File): Promise<ProductInput[]> {
   try { await workbook.xlsx.load(await file.arrayBuffer()); }
   catch { throw new AppError(400, "INVALID_WORKBOOK", "엑셀 파일을 읽을 수 없습니다."); }
   const sheet = workbook.worksheets[0];
-  if (!sheet || sheet.rowCount < 2 || sheet.rowCount > 101)
+  const header = sheet?.getCell("A1").text === title ? headerRow : 1;
+  if (!sheet || sheet.rowCount < header+1 || sheet.rowCount > header+100)
     throw new AppError(400, "IMPORT_LIMIT", "첫 시트에 헤더와 최대 100개 상품을 입력해 주세요.");
-  const modern=sheet.columnCount > legacy.length;
+  const modern=header===headerRow || sheet.columnCount > legacy.length;
   const headers=modern ? extended : legacy;
-  if (sheet.columnCount !== headers.length || headers.some((h,i)=>sheet.getRow(1).getCell(i+1).text.trim()!==h))
+  if (sheet.columnCount !== headers.length || headers.some((h,i)=>sheet.getRow(header).getCell(i+1).text.trim()!==h))
     throw new AppError(400,"INVALID_HEADERS",headers.join(", "));
   const rows: ProductInput[] = [];
   const targets: {n:number; row:ProductInput; numbers:string[]}[] = [];
   const requested = new Set<string>();
-  for (let n = 2; n <= sheet.rowCount; n++) {
+  for (let n = header+1; n <= sheet.rowCount; n++) {
     const row = sheet.getRow(n);
     if (!row.hasValues) continue;
     const values = headers.map((_, i) => {
       const cell = row.getCell(i + 1);
       if (cell.type === ExcelJS.ValueType.Formula)
         throw new AppError(400, "INVALID_CELL", n + "행: 수식 대신 값을 입력해 주세요.");
+      if (cell.type === ExcelJS.ValueType.Hyperlink && headers[i]==="productUrl") return cell.hyperlink.trim();
       return cell.text.trim();
     });
+    if(values.every(v=>!v))continue;
     const [market,shopNumber,productNumber,unitPrice,sizes,colors,moq,leadTime,memo,
       customerNos,category,productName,source,productUrl,saleUnit,boxQuantity,groups] = values;
+    if(modern && !customerNos)fail(n,"J열에 고객번호 또는 전체 공개인 경우 ALL을 입력해 주세요.");
+    if(!source||source==="market"){
+      if(!market)fail(n,"A열에 시장명을 입력해 주세요.");
+      if(!shopNumber)fail(n,"B열에 가게번호를 입력해 주세요.");
+    }else if(!productUrl)fail(n,"N열에 온라인 상품 링크를 입력해 주세요.");
     const numbers = modern && customerNos !== "ALL" ? split(customerNos) : [];
     if (numbers.some(v=>!v || v==="ALL") || new Set(numbers).size!==numbers.length)
       fail(n,"고객번호 또는 ALL을 정확히 입력해 주세요.");

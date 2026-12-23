@@ -36,12 +36,13 @@ export async function listTransactions(accountId: string, query: z.infer<typeof 
   const rows = await getDb().execute(sql`
     WITH history AS (
       SELECT id, occurred_on AS date, description, order_code AS "orderId", amount,
+        CASE WHEN description='사입 상품 주문' AND EXISTS (select 1 from purchase_orders p where p.order_code=deposit_transactions.order_code and p.account_id=deposit_transactions.account_id) THEN 'PURCHASE_ORDER' END AS "descriptionCode",
         CASE WHEN amount > 0 THEN 'in' ELSE 'out' END AS type,
         sum(amount) OVER (ORDER BY occurred_on, created_at, id)::text AS balance,
         reversal_of AS "reversalOf", created_at
       FROM deposit_transactions WHERE account_id = ${accountId}
     )
-    SELECT id, date, description, "orderId", amount::text, type, balance, "reversalOf",
+    SELECT id, date, description, "descriptionCode", "orderId", amount::text, type, balance, "reversalOf",
       count(*) OVER()::int AS total
     FROM history WHERE
       (${query.type} = 'all' OR type = ${query.type})

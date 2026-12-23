@@ -29,6 +29,20 @@ tags:
     description: 고객사별 거래 공장 조회와 메모 관리
 
 paths:
+  /api/order-submissions:
+    $ref: './orders-openapi.json#/paths/~1api~1order-submissions'
+  /api/order-submissions/{id}/files/{fileId}:
+    $ref: './orders-openapi.json#/paths/~1api~1order-submissions~1{id}~1files~1{fileId}'
+  /api/admin/order-submissions:
+    $ref: './orders-openapi.json#/paths/~1api~1admin~1order-submissions'
+  /api/admin/order-submissions/{id}/files/{fileId}:
+    $ref: './orders-openapi.json#/paths/~1api~1admin~1order-submissions~1{id}~1files~1{fileId}'
+  /api/admin/order-submissions/{id}/complete:
+    $ref: './orders-openapi.json#/paths/~1api~1admin~1order-submissions~1{id}~1complete'
+  /api/admin/deposit/transactions/export:
+    $ref: './operations-openapi.json#/paths/~1api~1admin~1deposit~1transactions~1export'
+  /api/admin/deposit/requests/export:
+    $ref: './operations-openapi.json#/paths/~1api~1admin~1deposit~1requests~1export'
   /api/orders:
     $ref: './orders-openapi.json#/paths/~1api~1orders'
   /api/orders/{id}:

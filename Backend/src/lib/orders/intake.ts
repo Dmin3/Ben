@@ -52,6 +52,7 @@ export function present(row: Order, details: Record<string, unknown>, admin = fa
     kind,
     orderCode,
     productName,
+    productNameCode: kind==="purchase" && productName==="사입 주문" ? "PURCHASE_ORDER" : null,
     details,
     status,
     stage,

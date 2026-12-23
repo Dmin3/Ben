@@ -106,3 +106,12 @@ URL은 기존 `POST /api/admin/orders/{id}/actions`를 사용한다. ADMIN/SUPER
 - GET /api/admin/orders?sort=customer&page=1&pageSize=20 및 GET /api/admin/oem/products?sort=customer 지원. 고객사명 오름차순, 동일 이름은 계정 ID, 같은 고객사에서는 생성일과 ID 내림차순으로 정렬한다. 건수 기준 페이지를 유지하므로 한 고객사가 두 페이지에 걸칠 수 있다. 오더별 보기와 최신 한 건 조회는 기존 생략 또는 sort=created를 사용한다.
 - GET /api/oem/products 및 관리자 목록의 categoryCounts는 category만 제외한 동일 조건(고객사·공개·검색어·공장·등록 경로)의 카테고리별 개수다. total은 선택한 카테고리를 포함한다. 예를 들어 category=상의일 때 total=2, categoryCounts={"상의":2,"하의":5}. 결과에 없는 키는 0으로 표시한다.
 - 제작상품 images[].thumbnailUrl 또는 기존 사진 URL에 ?size=thumb 사용. 최대 360px WebP이며 원본 URL은 유지한다. 권한을 재검사한 뒤 ETag 일치 시 304, 변환할 수 없으면 422를 반환한다.
+
+## 고객 자체 양식 접수 (#36)
+고객 홈에서 파일과 메모를 전달하면 신규오더확인에서 운영자가 확인하고 수기로 오더를 만든다. 접수 자체는 주문·예치금 거래를 생성하지 않는다. 접수와 주문 집계는 분리된다.
+- MAIN/SUB POST /api/order-submissions (multipart/form-data). files를 1~10회 반복, 합계 10 MiB 이하. xlsx, xls, csv, pdf, jpg/jpeg, png, webp. memo는 선택, 2,000자 이하. 201을 받은 뒤 접수 성공을 표시한다. 형식 오류는 400, 요청 크기 초과는 413도 가능하다.
+- 고객 GET /api/order-submissions는 같은 회사 접수만 조회. ADMIN/SUPER_ADMIN GET /api/admin/order-submissions는 모든 회사 조회. page, pageSize, q(메모·고객사명), status=PENDING 또는 COMPLETED, 관리자용 accountId. 목록은 items, total, page, pageSize를 반환한다.
+- 접수 응답 필드 id, accountId, createdBy, createdAt, memo, status, handledBy, handledAt, files[]. 각 파일은 id, submissionId, name, contentType, sizeBytes. 목록에 customerName, createdByName 추가.
+- 고객 GET /api/order-submissions/{id}/files/{fileId}, 운영자 GET /api/admin/order-submissions/{id}/files/{fileId}로 다운로드한다. 타사 또는 다른 접수의 파일은 404.
+- 운영자 POST /api/admin/order-submissions/{id}/complete로 처리 완료한다. 재호출해도 최초 처리자와 시각이 유지된다.
+- 주문 목록과 상세의 productNameCode가 PURCHASE_ORDER이면 번역된 사입 주문 기본 제목을 표시한다. null이면 productName을 유지한다.

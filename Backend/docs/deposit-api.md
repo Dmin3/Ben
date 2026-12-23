@@ -6,7 +6,7 @@
 ## 고객
 - GET /api/deposit: { summary: { balance, totalCharged, totalUsed, asOf, currency, next }, alerts, remittanceAccounts, invoices, capabilities }
 - GET /api/deposit/transactions?type=all&period=3m&page=1&pageSize=10: { items, total, page, pageSize }
-- GET /api/deposit/transactions/export: 같은 필터의 전체 CSV, 최대 10000건, UTF-8 BOM.
+- GET /api/deposit/transactions/export: 동일 조건의 전체 XLSX, 최대 10000건. 기간 생략 시 전체 기간. 금액과 잔액은 숫자 셀. 거래 목록의 descriptionCode=PURCHASE_ORDER이면 사입 상품 주문 번역을 사용하며 그 외에는 description 원문을 표시한다.
 - GET /api/deposit/alerts?page=1&pageSize=10: { items, page, pageSize }
 - GET /api/deposit/invoices/{id}/download: 본인 고객사 PDF만 첨부파일로 응답. 없거나 타사 파일은 404.
 

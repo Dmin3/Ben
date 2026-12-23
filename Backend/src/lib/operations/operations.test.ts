@@ -1,3 +1,5 @@
+import ExcelJS from "exceljs";
+import {orderSubmissions,submissionFiles} from "@/db/schema";
 import { randomUUID, createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { eq, inArray } from "drizzle-orm";
@@ -39,6 +41,13 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
         expect(r.status, JSON.stringify(b)).toBe(200);
         return b;
     }
+    async function excel(res: Response){
+        expect(res.status).toBe(200)
+        expect(res.headers.get("content-disposition")).toContain(".xlsx")
+        const book=new ExcelJS.Workbook()
+        await book.xlsx.load(await res.arrayBuffer())
+        return book.worksheets[0]
+    }
     beforeEach(async () => {
         process.loadEnvFile(".env.local");
         async function actor(role: "USER" | "BEN_ADMIN" | "SUPER_ADMIN", accountId?: string): Promise<Actor> {
@@ -64,6 +73,34 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
         other = await actor("USER");
         sub = await actor("USER", owner.accountId);
     });
+    it("accepts customer files, scopes the inbox and records operator completion",async()=>{
+        const form=new FormData()
+        form.append("files",new Blob(["%PDF-test"],{type:"application/pdf"}),"테스트.pdf")
+        form.append("files",new Blob(["style,qty\\nshirt,3"]),"items.csv")
+        form.set("memo","sample")
+        const path="/api/order-submissions"
+        const adminPath="/api/admin/order-submissions"
+        const res=await call(path,sub,"POST",form)
+        expect(res.status).toBe(201)
+        const row=await res.json()
+        try{
+            expect(row.files).toHaveLength(2)
+            expect(row.files[0]).not.toHaveProperty("objectKey")
+            expect((await json(path,owner)).items[0].id).toBe(row.id)
+            expect((await json(path+"?accountId="+owner.accountId,other)).items).toHaveLength(0)
+            expect((await json(adminPath+"?status=PENDING&accountId="+owner.accountId,admin)).total).toBe(1)
+            const file="/"+row.id+"/files/"+row.files.find((f:{name:string})=>f.name.endsWith(".pdf")).id
+            expect((await call(path+file,other)).status).toBe(404)
+            expect(await (await call(adminPath+file,admin)).text()).toBe("%PDF-test")
+            const close=adminPath+"/"+row.id+"/complete"
+            expect((await call(close,owner,"POST")).status).toBe(403)
+            expect((await json(close,admin,"POST")).status).toBe("COMPLETED")
+            expect((await json(close,root,"POST")).handledBy).toBe(admin.userId)
+        }finally{
+            for(const f of await db().select().from(submissionFiles).where(eq(submissionFiles.submissionId,row.id)))await cleanupObject(f.objectKey)
+            await db().delete(orderSubmissions).where(eq(orderSubmissions.id,row.id))
+        }
+    })
     it("keeps signup proof on conflict and rollback, then admits one concurrent retry", async () => {
         const redis = await ensureRedisConnected();
         const phone = "010" + String(Math.floor(Math.random() * 100000000)).padStart(8, "0");
@@ -509,6 +546,12 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
         const reversal2 = await rev2.json();
         expect(rev2.status, JSON.stringify(reversal2)).toBe(202);
         await json(approve, root, "POST", { ids: [reversal2.id] });
+        const exportQuery="?page=2&pageSize=1&accountId="+owner.accountId
+        const txExport="/api/admin/deposit/transactions/export"+exportQuery
+        expect((await call(txExport,sub)).status).toBe(403)
+        expect((await excel(await call(txExport,admin))).rowCount).toBe(3)
+        expect((await excel(await call("/api/admin/deposit/requests/export"+exportQuery+"&status=REJECTED",admin))).rowCount).toBe(2)
+        expect((await excel(await call("/api/deposit/transactions/export",sub))).rowCount).toBe(3)
         const debit = await call(path, root, "POST", { ...input, amount: "-200.00", requestKey: randomUUID() });
         const debitRequest = await debit.json();
         expect(debitRequest.status).toBe("PENDING");
@@ -659,7 +702,9 @@ describe.skipIf(process.env.BEN_OPERATIONS_HTTP_TEST !== "1")("operations real H
         expect((await json(path, root)).revision).toBe(4);
         const csv = await call(path + "/export", root);
         expect(csv.status).toBe(200);
-        expect(await csv.text()).toContain("amount_CNY");
+        const sheet=await excel(csv)
+        expect(sheet.getCell("C1").text).toContain("CNY")
+        expect(sheet.getCell("C2").value).toBe(100.1)
     }, 30000);
     it("creates operators, rejects self-lockout, and revokes disabled operator sessions", async () => {
         const email = `ops-test-${randomUUID()}@example.invalid`;

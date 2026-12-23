@@ -139,7 +139,7 @@ async function trading(today: string) {
       group by m order by m`),
     db.execute(sql`with used as (${used}), ranked as (
       select account_id,sum(amount) total from used where occurred_on>=${today}::date-29
-      group by account_id order by total desc,account_id limit 5)
+      group by account_id order by total desc,account_id limit 20)
       select a.id,a.name,r.total::text amount,
         (select count(*)::int from work_orders w where w.account_id=a.id and w.status<>'rejected'
           and (w.created_at at time zone 'Asia/Seoul')::date between ${today}::date-29 and ${today}::date) orders
@@ -188,12 +188,12 @@ export async function adminHome() {
       from work_orders w join accounts a on a.id=w.account_id where w.status='pending' order by w.created_at desc,w.id limit 1`),
     db.execute(sql`select account_id id,a.name,sum(d.amount)::text balance,max(d.created_at) as "at",count(*) over()::int n
       from deposit_transactions d join accounts a on a.id=d.account_id group by account_id,a.name having sum(d.amount)<0
-      order by max(d.created_at) desc,account_id limit 10`),
+      order by max(d.created_at) desc,account_id limit 20`),
     db.execute(sql`select w.id,w.order_code as "orderCode",w.product_name title,a.name meta,w.updated_at as "at",
       case when w.status='pending' then 'new' when w.status='needs_info' or w.qc_requested then 'missing' else 'delay' end as type
       from work_orders w join accounts a on a.id=w.account_id join order_detail_payloads d on d.order_id=w.id where w.status in ('pending','needs_info')
       or (w.status='active' and (w.qc_requested or d.due_date<${today}))
-      order by w.updated_at desc,w.id limit 10`),
+      order by w.updated_at desc,w.id limit 20`),
     trading(today),
   ]);
   const stepCounts = emptySteps();
@@ -223,7 +223,7 @@ export async function adminHome() {
     delayed: metric("late"),
     shipToday: metric("shipping"),
     shortage: shortages[0]?.n ?? 0,
-    issues: allIssues.sort((a, b) => Date.parse(String(b.at)) - Date.parse(String(a.at))).slice(0, 10),
+    issues: allIssues.sort((a, b) => Date.parse(String(b.at)) - Date.parse(String(a.at))).slice(0, 20),
     ...amounts,
   };
 }

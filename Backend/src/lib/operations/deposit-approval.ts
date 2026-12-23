@@ -49,9 +49,10 @@ export async function submitDeposit(actor: AuthContext, accountId: string, input
         return request;
     });
 }
-export async function listDepositRequests(q: z.infer<typeof requestQuery>) {
+export async function listDepositRequests(q: z.infer<typeof requestQuery>, exporting=false) {
     const where = and(q.status ? eq(depositRequests.status, q.status) : undefined, q.accountId ? eq(depositRequests.accountId, q.accountId) : undefined, q.createdBy ? eq(depositRequests.createdBy, q.createdBy) : undefined, q.type === "all" ? undefined : q.type === "in" ? sql `${depositRequests.amount}>0` : sql `${depositRequests.amount}<0`, q.from ? sql `${depositRequests.occurredOn}>=${q.from}` : undefined, q.to ? sql `${depositRequests.occurredOn}<=${q.to}` : undefined, q.q ? or(ilike(depositRequests.description, like(q.q)), ilike(accounts.name, like(q.q))) : undefined);
-    const [items, total] = await Promise.all([getDb().select({ ...getTableColumns(depositRequests), customerName: accounts.name, createdByName: users.name }).from(depositRequests).innerJoin(accounts, eq(accounts.id, depositRequests.accountId)).innerJoin(users, eq(users.id, depositRequests.createdBy)).where(where).orderBy(desc(depositRequests.createdAt), desc(depositRequests.id)).limit(q.pageSize).offset(offset(q)), getDb().select({ total: count() }).from(depositRequests).innerJoin(accounts, eq(accounts.id, depositRequests.accountId)).where(where)]);
+    const [items, total] = await Promise.all([getDb().select({ ...getTableColumns(depositRequests), customerName: accounts.name, createdByName: users.name }).from(depositRequests).innerJoin(accounts, eq(accounts.id, depositRequests.accountId)).innerJoin(users, eq(users.id, depositRequests.createdBy)).where(where).orderBy(desc(depositRequests.createdAt), desc(depositRequests.id)).limit(exporting?-1:q.pageSize).offset(exporting?0:offset(q)), getDb().select({ total: count() }).from(depositRequests).innerJoin(accounts, eq(accounts.id, depositRequests.accountId)).where(where)]);
+    if(exporting)return {items,total:total[0].total};
     // Preview is informational; approval always uses the current ledger inside its transaction.
     const enriched = await Promise.all(items.map(async (item) => {
         const [b] = await getDb().select({ balance: sql<string> `coalesce(sum(${depositTransactions.amount}),0)::text` }).from(depositTransactions).where(eq(depositTransactions.accountId, item.accountId));
