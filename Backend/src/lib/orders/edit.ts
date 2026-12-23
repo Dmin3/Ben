@@ -60,7 +60,7 @@ export function editOrder(actor: AuthContext, id: string, patch: z.output<typeof
 export async function removeAttachment(actor: AuthContext,id:string,fileId:string,version:number) {
   const {key,result} = await getDb().transaction(async tx => {
     const row = await lockEditable(tx,actor,id,version,false);
-    const [file] = await tx.delete(orderFiles).where(and(eq(orderFiles.orderId,id),eq(orderFiles.id,fileId))).returning();
+    const [file] = await tx.delete(orderFiles).where(and(eq(orderFiles.orderId,id),eq(orderFiles.id,fileId),eq(orderFiles.uploadedBy,"CUSTOMER"))).returning();
     if (!file) throw new AppError(404,"FILE_NOT_FOUND","첨부파일이 없습니다.");
     return {key:file.objectKey,result:await record(tx,row,actor,"delete_attachment")};
   });

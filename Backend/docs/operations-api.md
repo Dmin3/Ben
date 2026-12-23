@@ -161,3 +161,5 @@ GET /api/admin/activities?area=ORDER&pageSize=20 응답의 nextCursor를 URL 인
 관리자 예치금 내역은 GET /api/admin/deposit/transactions/export, 요청은 GET /api/admin/deposit/requests/export로 받는다.
 ADMIN/SUPER_ADMIN 전용. 각 목록과 동일한 조건을 적용하며 page, pageSize는 무시한다. 기간 생략은 전체 기간, 요청 상태 미지정은 모든 상태다. 대기와 반려는 각각 status=PENDING, status=REJECTED로 지정한다. XLSX 파일명은 Content-Disposition의 filename*를 사용한다.
 거래 목록의 descriptionCode가 PURCHASE_ORDER인 경우 사입 상품 주문으로 번역하고 null이면 원문을 쓴다.
+
+재무 data.rate(1 CNY당 KRW, 양수), capital[] 및 holdings[].krw(정수), 매출 data.cbm(0 이상), lines[].salesKrw/profitKrw(정수)를 선택 입력. CBM은 customs 행에 출력. CNY 필드는 계속 필수이며 합계 기준. 기존 label은 유지하므로 기존 양식 조회 시 별도 필드가 없으면 기존 파싱 사용.

@@ -112,3 +112,5 @@ market,shopNumber,productNumber,unitPrice,sizes,colors,moq,leadTime,memo,custome
 - source는 market(기본), 1688, taobao. 시장은 market·shopNumber, 온라인은 productUrl이 필수다. 상품명은 productName, 카테고리는 category다.
 - saleUnit은 pcs(기본), ea, pair, set, box 중 하나다. box는 boxQuantity 양의 정수가 필수다. optionGroups 예시: 소재=면|린넨;핏=기본|오버. sizes, colors도 |로 나눈다. 기존 2MiB, 첫 시트 100개, 수식 금지, 조합 500개 제한을 적용한다.
 - GET /api/purchase/images/{imageId}?size=thumb 또는 상품 조회 images[].thumbnailUrl은 최대 360px WebP다. 원본은 url을 사용한다. 권한 확인 후 If-None-Match 일치 시 304, 변환 실패는 422다.
+
+사입 주문 목록·상세에 totalQuantity(옵션 수량 합계), dueDate(YYYY-MM-DD 또는 null) 추가. 납기 입력은 orders-api.md의 관리 API 참조.

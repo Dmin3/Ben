@@ -74,7 +74,7 @@ export async function listOrders(query: ListQuery, accountId?: string) {
   const where = accountId ? eq(orders.accountId, accountId) : undefined;
   const [items, totals] = await Promise.all([
     getDb().select({ id: orders.id, orderCode: orders.orderCode, accountId: orders.accountId, createdBy: orders.createdBy,
-      total: orders.total, shippingMethod: orders.shippingMethod, status: orders.status, createdAt: orders.createdAt }).from(orders)
+      dueDate: orders.dueDate, total: orders.total, shippingMethod: orders.shippingMethod, status: orders.status, createdAt: orders.createdAt }).from(orders)
       .where(where).orderBy(desc(orders.createdAt), desc(orders.id)).limit(query.pageSize).offset((query.page - 1) * query.pageSize),
     getDb().select({ total: count() }).from(orders).where(where),
   ]);

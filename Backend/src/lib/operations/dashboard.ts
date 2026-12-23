@@ -105,6 +105,7 @@ export async function customerHome(accountId: string, balance: string) {
       });
     return {
       ...row,
+      productNameCode: row.kind==="purchase" && row.name==="사입 주문" ? "PURCHASE_ORDER" : null,
       ...pct,
       workflowStatus,
       status,

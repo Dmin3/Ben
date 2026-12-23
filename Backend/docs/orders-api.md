@@ -115,3 +115,12 @@ URL은 기존 `POST /api/admin/orders/{id}/actions`를 사용한다. ADMIN/SUPER
 - 고객 GET /api/order-submissions/{id}/files/{fileId}, 운영자 GET /api/admin/order-submissions/{id}/files/{fileId}로 다운로드한다. 타사 또는 다른 접수의 파일은 404.
 - 운영자 POST /api/admin/order-submissions/{id}/complete로 처리 완료한다. 재호출해도 최초 처리자와 시각이 유지된다.
 - 주문 목록과 상세의 productNameCode가 PURCHASE_ORDER이면 번역된 사입 주문 기본 제목을 표시한다. null이면 productName을 유지한다.
+
+## 관리자 자료와 진행 관리 (#39)
+- POST /api/admin/orders/{id}/files (active, multipart) file 1개(PDF/PNG/JPEG/WebP, 10MiB), category SAMPLE / QC(사입 검품 포함) / CUSTOMS_INVOICE / CLOSING. 교체 시 같은 종류 최신 파일의 replacesId 지정. 종류별 최신 100개. 신규와 교체본은 비공개, 이전 버전은 관리자 다운로드만 가능. 201 응답 id, name, type, category, revision, visible.
+- PATCH 같은 경로 {"category":"QC","visible":true}로 현재 버전을 종류별 일괄 공개. false로 숨김. 공개 뒤 추가한 자료는 다시 공개해야 함. 목록 publicFileKinds, 상세 files[].uploadedBy(CUSTOMER/ADMIN), category(고객은 REQUEST), revision/current/visible. 고객 첨부는 visible과 관계없이 소속 고객과 운영자가 조회. 기존 다운로드 경로 유지.
+- 관리자 상세 management.revision(초기 0)을 PATCH /api/admin/orders/{id}/management 의 expectedRevision에 사용. 동시 수정 409면 재조회. 아래 필드는 필요한 것만 전송하고 배열과 amounts는 전체 교체. 성공 시 새 revision 반환. 사입 납기는 주문의 dueDate로 조회.
+```json
+{"expectedRevision":0,"memo":"내부 메모","checklist":[{"label":"포장 확인","checked":true}],"amounts":{"sampleFee":"10","deposit":"30","balance":"60"},"issue":{"action":"open","text":"포장 확인 필요"},"dueDate":"2027-02-01"}
+```
+- 해결은 issue에 {"action":"resolve","id":"이슈 UUID","resolution":"완료 사유"} 사용. dueDate는 사입만 가능하며 null로 해제. 금액은 CNY 기록 전용이며 결제·예치금·진행 단계에 영향 없음. 고객 응답에 management 미포함. 고객 홈 productNameCode 추가.

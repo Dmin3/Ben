@@ -155,8 +155,20 @@ export const orderFiles = pgTable("order_files", {
   orderId: uuid("order_id")
     .notNull()
     .references(() => workOrders.id, { onDelete: "cascade" }),
+  uploadedBy: text("uploaded_by").notNull().default("CUSTOMER"),
+  category: text("category").notNull().default("REQUEST"),
+  visible: boolean("visible").notNull().default(false),
+  current: boolean("current").notNull().default(true),
+  replacesId: uuid("replaces_id"),
+  revision: integer("revision").notNull().default(1),
   objectKey: text("object_key").notNull(),
   name: text("name").notNull(),
   type: text("type").notNull(),
   createdAt: created(),
 }, t => [index("order_file_order_idx").on(t.orderId, t.createdAt)]);
+
+export const orderManagement = pgTable("order_management", {
+  orderId: uuid("order_id").primaryKey().references(() => workOrders.id, {onDelete:"cascade"}),
+  revision: integer("revision").notNull(),
+  data: jsonb("data").notNull(),
+});

@@ -1,4 +1,4 @@
-import { boolean, check, index, integer, jsonb, numeric, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { date, boolean, check, index, integer, jsonb, numeric, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { accounts, users } from "./schema";
 
@@ -75,6 +75,7 @@ export const purchaseCartItems = pgTable("purchase_cart_items", {
 }, t => [uniqueIndex("purchase_cart_variant").on(t.cartId, t.variantId), check("purchase_quantity_positive", sql`${t.quantity} > 0 AND ${t.quantity} <= 100000`)]);
 
 export const purchaseOrders = pgTable("purchase_orders", {
+  dueDate: date("due_date"),
   id: uuid("id").primaryKey().defaultRandom(),
   orderCode: text("order_code").notNull().unique(),
   accountId: uuid("account_id").notNull().references(() => accounts.id),
