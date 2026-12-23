@@ -7,9 +7,9 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { day, num } from '@/lib/format'
+import { day } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { exportUrl, TX_PAGE_SIZE as PAGE_SIZE, useTransactions, type TxFilter } from './data'
+import { exportUrl, TX_PAGE_SIZE as PAGE_SIZE, useCny, useTransactions, type TxFilter } from './data'
 
 const PERIODS = ['3m', '6m', '1y', 'all'] as const
 type Period = (typeof PERIODS)[number]
@@ -28,7 +28,7 @@ export function HistoryCard() {
   const pageRows = data?.items ?? []
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const current = Math.min(page, pages)
-  const cny = (n: number) => t('units.cny', { amount: num(n) })
+  const cny = useCny()
   const signed = (n: number) => (n > 0 ? `+${cny(n)}` : `-${cny(-n)}`)
 
   const periodItems = PERIODS.map((p) => ({ value: p, label: t(`deposit.periods.${p}`) }))

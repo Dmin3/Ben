@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
-import { Download, Ellipsis, Search, X } from 'lucide-react'
+import { Download, Ellipsis, X } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -33,7 +33,7 @@ import {
 import { useCustomerList } from '../customers/data'
 import { itemSchema, type ItemForm as Form } from '../schema'
 import { panel } from '../styles'
-import { FormPick, PageHead, UnitInput } from '../ui'
+import { FormPick, PageHead, SearchBox, UnitInput } from '../ui'
 
 const p = 'adminPages.sourcing'
 const PAGE_SIZE = 5
@@ -543,10 +543,7 @@ export default function SourcingItems() {
             <Badge variant="success">{t(`${p}.public`)}</Badge>
           </div>
           <div className="mb-3 flex flex-wrap gap-2">
-            <div className="relative min-w-40 flex-1">
-              <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} placeholder={t(`${p}.searchPlaceholder`)} aria-label={t('adminPages.search')} className="h-10 pl-9" />
-            </div>
+            <SearchBox className="min-w-40 flex-1" value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} placeholder={t(`${p}.searchPlaceholder`)} />
             {(['all', ...MARKETS] as const).map((m) => {
               const value = m === 'all' ? 'all' : MARKET_NAMES[m]
               return (

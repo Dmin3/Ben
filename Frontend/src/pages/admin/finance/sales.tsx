@@ -8,7 +8,7 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } f
 import { num, won } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { panel, td, th } from '../styles'
-import { PageHead, Panel, Stat } from '../ui'
+import { ChartLegend, PageHead, Panel, Stat } from '../ui'
 import { SALES_PARTS, decodeSales, nextMonth, salesTotalKrw, thisMonth, toKrw, useFinanceList, type SalesData } from './data'
 
 const p = 'adminPages.sales'
@@ -92,16 +92,7 @@ export default function MonthlySales() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Panel
           title={t(`${p}.chart`)}
-          action={
-            <div className="flex gap-3 text-xs text-muted-foreground">
-              {(['sales', 'profit'] as const).map((k) => (
-                <span key={k} className="flex items-center gap-1.5">
-                  <span className="size-2.5 rounded-sm" style={{ background: config[k].color }} />
-                  {config[k].label}
-                </span>
-              ))}
-            </div>
-          }
+          action={<ChartLegend config={config} />}
         >
           <ChartContainer config={config} className="aspect-auto h-72 w-full">
             <BarChart data={chart} barGap={4}>

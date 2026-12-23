@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { getJson, must, postJson, putJson } from '@/lib/api'
+import { won } from '@/lib/format'
 import { useApiDone } from '@/lib/hooks'
 
 // 재무 (BE docs/operations-api.md "재무", 최고관리자 전용). 월마다 문서 하나, 금액은 전부 CNY 문자열
@@ -58,7 +59,7 @@ export const nextMonth = (month: string) => {
 export const thisMonth = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }).slice(0, 7)
 
 const money = (n: number) => (Math.round(n * 100) / 100).toFixed(2)
-const won = (n: number) => `₩${Math.round(n).toLocaleString('ko-KR')}`
+/** label에 적힌 won() 값(₩1,234)을 숫자로. won()의 모양을 바꾸면 여기와 decode의 정규식도 같이 바꾼다 */
 const parseWon = (s: string) => Number(s.replace(/[₩,]/g, ''))
 /** label 끝의 " · 환율 200" */
 const rateIn = (label: string) => Number(label.match(/환율 ([\d.]+)/)?.[1] ?? 0)

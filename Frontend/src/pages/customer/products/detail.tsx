@@ -1,6 +1,6 @@
-import { ArrowLeft, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 import { OrderStatusBadge } from '@/components/order/order-status-badge'
 import { PhotoGallery } from '@/components/photo-gallery'
 import { Button } from '@/components/ui/button'
@@ -9,20 +9,11 @@ import { day } from '@/lib/format'
 import { HISTORY_BADGE, lastMadeText, photoUrl, specsOf, useOemProduct } from '@/lib/oem'
 import { shortCode } from '@/lib/orders'
 import { cn } from '@/lib/utils'
+import { BackLink } from '../back-link'
+import { box } from '../styles'
 import { useReorder } from './reorder'
 
-const box = 'rounded-2xl bg-card ring-1 ring-border'
 const COLS = 'grid grid-cols-[minmax(0,1fr)_96px_110px_96px] items-center gap-4'
-
-function BackLink() {
-  const { t } = useTranslation()
-  return (
-    <Link to="/products" className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-      <ArrowLeft className="size-4" />
-      {t('productDetail.backToList')}
-    </Link>
-  )
-}
 
 /** 제작 제품 상세: 기본 사양 + 제작 이력(오더 상세로 이동) + 리오더 */
 export default function ProductDetail() {
@@ -34,7 +25,7 @@ export default function ProductDetail() {
   if (!p) {
     return (
       <div className="space-y-5">
-        <BackLink />
+        <BackLink to="/products" label={t('productDetail.backToList')} />
         {!isPending && <p className={cn(box, 'py-16 text-center text-sm text-muted-foreground')}>{t('productDetail.notFound')}</p>}
       </div>
     )
@@ -52,7 +43,7 @@ export default function ProductDetail() {
   return (
     <div className="space-y-5">
       <h1 className="text-[22px] font-bold">{t('nav.products')}</h1>
-      <BackLink />
+      <BackLink to="/products" label={t('productDetail.backToList')} />
 
       <section className={cn(box, 'flex flex-col gap-5 p-5 sm:flex-row lg:p-6')}>
         <div className="shrink-0 sm:w-56">

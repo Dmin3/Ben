@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ArrowLeft, Clock, Pencil, RefreshCw } from 'lucide-react'
+import { ArrowLeft, Pencil, RefreshCw } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -7,6 +7,7 @@ import { toast } from 'sonner'
 import { FieldError } from '@/components/form/field'
 import { OrderProgress } from '@/components/order/order-progress'
 import { OrderStatusBadge } from '@/components/order/order-status-badge'
+import { ReviewingNotice } from '@/components/order/reviewing-notice'
 import { KIND_BADGE } from '@/components/order/steps'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -16,13 +17,12 @@ import { useOemProduct } from '@/lib/oem'
 import { badgeOf, canEdit, factoryLabel, isDelayed, shortCode, totalQty, useOrder, useOrderActions, type OrderDetail } from '@/lib/orders'
 import { cn } from '@/lib/utils'
 import type { ReorderState } from '../products/reorder'
+import { box } from '../styles'
 import { replySchema } from './schema'
 import { FilesTab, PaymentTab, ProgressTab, RequestTab } from './tabs'
 
 const ORDER_TABS = ['progress', 'request', 'files', 'payment'] as const
 type Tab = (typeof ORDER_TABS)[number]
-
-const box = 'rounded-2xl bg-card ring-1 ring-border'
 
 /** 들어온 화면(업무·제품·공장 등)으로 돌아간다. 주소로 바로 들어왔으면 업무 목록 */
 function BackLink() {
@@ -79,15 +79,7 @@ function StageCard({ order }: { order: OrderDetail }) {
   if (order.status === 'pending' || order.status === 'needs_info') {
     return (
       <section className={cn(box, 'space-y-3 p-5')}>
-        <div className="flex items-center gap-3.5 rounded-xl bg-accent px-4 py-4">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-card text-primary">
-            <Clock className="size-5" />
-          </span>
-          <div className="min-w-0">
-            <div className="text-sm font-bold">{t('tasks.reviewing.title')}</div>
-            <div className="mt-0.5 text-xs text-muted-foreground">{t('tasks.reviewing.description')}</div>
-          </div>
-        </div>
+        <ReviewingNotice />
         {order.status === 'needs_info' && <ReplyBox order={order} title={t('orderDetail.needsInfoTitle')} message={lastMessage('request_info')} />}
       </section>
     )

@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { postJson } from '@/lib/api'
 import { AuthShell, ErrorAlert } from '../auth-shell'
-import { PhoneVerify, type VerifiedPhone } from '../phone-verify'
+import { usePhoneStep } from '../phone-step'
 import { BackToSignup, CompanyFields, PersonFields, SectionTitle } from './form-parts'
 import { mainSignupSchema, tempAccountCode, type MainSignupValues } from './schema'
 
@@ -14,8 +14,7 @@ import { mainSignupSchema, tempAccountCode, type MainSignupValues } from './sche
 export default function MainSignup() {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const [phone, setPhone] = useState<VerifiedPhone | null>(null)
-  const [phoneError, setPhoneError] = useState<string>()
+  const phone = usePhoneStep('MAIN_SIGNUP')
   const [error, setError] = useState<string | null>(null)
   const form = useForm<MainSignupValues>({
     resolver: zodResolver(mainSignupSchema),
@@ -24,7 +23,7 @@ export default function MainSignup() {
 
   const onSubmit = async (v: MainSignupValues) => {
     setError(null)
-    if (!phone) return setPhoneError('validation.phoneVerify')
+    if (!phone.check()) return
     const res = await postJson('/api/auth/main/register', {
       name: v.name,
       email: v.email,
@@ -32,8 +31,7 @@ export default function MainSignup() {
       accountName: v.accountName,
       businessRegistrationNumber: v.businessNo,
       accountCode: tempAccountCode(),
-      phone: phone.phone,
-      phoneVerificationToken: phone.token,
+      ...phone.body,
     })
     if (res.ok) navigate('/', { replace: true })
     else setError(res.code)
@@ -45,19 +43,12 @@ export default function MainSignup() {
       <FormProvider {...form}>
         <form
           noValidate
-          onSubmit={form.handleSubmit(onSubmit, () => !phone && setPhoneError('validation.phoneVerify'))}
+          onSubmit={form.handleSubmit(onSubmit, phone.check)}
           className="space-y-8"
         >
           <section className="space-y-4">
             <SectionTitle>{t('signup.personSection')}</SectionTitle>
-            <PhoneVerify
-              purpose="MAIN_SIGNUP"
-              error={phoneError}
-              onChange={(v) => {
-                setPhone(v)
-                setPhoneError(undefined)
-              }}
-            />
+            {phone.view}
             <PersonFields />
           </section>
           <section className="space-y-4">

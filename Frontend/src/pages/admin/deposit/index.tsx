@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Download, Search } from 'lucide-react'
+import { Download } from 'lucide-react'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -19,7 +19,7 @@ import { cn, uuid } from '@/lib/utils'
 import { useCustomerList } from '../customers/data'
 import { depositEntrySchema, type DepositEntryForm } from '../schema'
 import { panel, td, th } from '../styles'
-import { FormPick, PageHead, Panel, Pick, Stat } from '../ui'
+import { FormPick, PageHead, Panel, Pick, SearchBox, Stat } from '../ui'
 import { allLedger, allRequests, PAGE_SIZE, useDepositActions, useDepositSummary, useLedger, useRequests, type DepositRequest, type LedgerRow } from './data'
 
 const TABS = ['all', 'in', 'use', 'pending', 'rejected'] as const
@@ -200,13 +200,7 @@ export default function AdminDeposit() {
 
       <section className={cn(panel, 'overflow-hidden')}>
         <div className="flex flex-wrap items-center gap-2 p-4">
-          <div className="relative w-full sm:w-72">
-            <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={query} onChange={(e) => {
-                setQuery(e.target.value)
-                setPage(1)
-              }} placeholder={t(`${p}.searchPlaceholder`)} aria-label={t('adminPages.search')} className="h-10 pl-9" />
-          </div>
+          <SearchBox value={query} onChange={(e) => { setQuery(e.target.value); setPage(1) }} placeholder={t(`${p}.searchPlaceholder`)} />
           <Pick
             className="w-44"
             label={t(`${p}.allCustomers`)}

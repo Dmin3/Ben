@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { Initial } from '@/components/initial'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -10,20 +11,6 @@ import { day } from '@/lib/format'
 import { useMyInfo } from '../my-info/data'
 import { useDecideRequest, useMembers, useMembershipRequests, type Member, type MembershipRequest } from './data'
 import { InviteCodeCard } from './invite-code-card'
-
-function Initial({ name, muted }: { name: string; muted?: boolean }) {
-  return (
-    <span
-      className={
-        muted
-          ? 'flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-bold text-muted-foreground'
-          : 'flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-bold text-accent-foreground'
-      }
-    >
-      {name[0]}
-    </span>
-  )
-}
 
 function RequestsCard() {
   const { t } = useTranslation()
@@ -53,7 +40,7 @@ function RequestsCard() {
         )}
         {requests.map((r) => (
           <div key={r.id} className="flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3">
-            <Initial name={r.name} />
+            <Initial name={r.name} className="size-9 bg-primary-soft text-sm text-accent-foreground" />
             <div className="min-w-0 flex-1">
               <div className="text-sm font-bold">{r.name}</div>
               <div className="truncate text-[13px] text-muted-foreground">
@@ -126,7 +113,7 @@ function MembersCard() {
             const disabled = m.status === 'DISABLED'
             return (
               <li key={m.id} className="flex items-center gap-3 py-3">
-                <Initial name={m.name} muted={disabled} />
+                <Initial name={m.name} className={disabled ? 'size-9 bg-muted text-sm text-muted-foreground' : 'size-9 bg-primary-soft text-sm text-accent-foreground'} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className={disabled ? 'text-sm font-bold text-muted-foreground' : 'text-sm font-bold'}>

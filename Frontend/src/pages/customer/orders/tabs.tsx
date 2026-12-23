@@ -12,8 +12,7 @@ import { factoryLabel, fileUrl, useOrderActions, type OrderDetail } from '@/lib/
 import { cn } from '@/lib/utils'
 import { categoryLabel } from '@/lib/categories'
 import { optionLabel } from '@/lib/options'
-
-const box = 'rounded-2xl bg-card ring-1 ring-border'
+import { box } from '../styles'
 
 function Empty({ children }: { children: ReactNode }) {
   return <p className={cn(box, 'py-16 text-center text-sm text-muted-foreground')}>{children}</p>

@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronLeft, ChevronRight, Search } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -9,7 +9,6 @@ import { KindBadge } from '@/components/order/kind-badge'
 import { KIND_STEPS, ORDER_KINDS, type OrderKind } from '@/components/order/steps'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { day, num } from '@/lib/format'
 import { useDebounced, usePage } from '@/lib/hooks'
 import { badgeOf, factoryLabel, ORDER_PAGE_SIZE, shortCode, totalQty, useOrderCounts, useOrders, type ApiOrder, type OrderFilter, type OrderQuery } from '@/lib/orders'
@@ -17,7 +16,7 @@ import { cn } from '@/lib/utils'
 import { useCustomerList, useManagers } from '../customers/data'
 import { useAdminDashboard } from '../dashboard'
 import { panel, td, th } from '../styles'
-import { PageHead, Pick, StatusChips, StepBar } from '../ui'
+import { PageHead, Pick, SearchBox, StatusChips, StepBar } from '../ui'
 import { canRevert, useAdvance, useRejectRestore, useRevert } from './revert'
 
 // 완료·반려된 오더는 각자의 칩에서만 보인다. 나머지 칩은 진행 중 오더를 서버가 거른다
@@ -239,10 +238,7 @@ export default function OrderBoard({ kind }: { kind?: OrderKind }) {
       <section className={cn(panel, 'overflow-hidden')}>
         <div className="space-y-3 p-4">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-full sm:w-72">
-              <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} placeholder={t(`${p}.searchPlaceholder`)} aria-label={t('adminPages.search')} className="h-10 pl-9" />
-            </div>
+            <SearchBox value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} placeholder={t(`${p}.searchPlaceholder`)} />
             <Pick
               className="w-36"
               label={t(`${p}.allCustomers`)}

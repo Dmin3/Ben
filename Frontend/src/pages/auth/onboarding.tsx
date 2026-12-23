@@ -9,8 +9,8 @@ import { Button } from '@/components/ui/button'
 import { getJson, postJson } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { AuthShell, ErrorAlert } from './auth-shell'
-import { PhoneVerify, type VerifiedPhone } from './phone-verify'
-import { CompanyFields, FormInput, NameInput, PendingNotice } from './signup/form-parts'
+import { usePhoneStep } from './phone-step'
+import { CompanyFields, InvitationCodeInput, NameInput, PendingNotice } from './signup/form-parts'
 import {
   createCompanySchema,
   joinCompanySchema,
@@ -30,28 +30,6 @@ type OnboardingMe = {
 
 const ME_KEY = ['onboarding', 'me']
 
-/** 휴대폰 번호를 아직 못 받았으면 SMS 인증을 붙인다. 받았으면 아무것도 그리지 않는다 */
-function usePhoneStep(needed: boolean) {
-  const [phone, setPhone] = useState<VerifiedPhone | null>(null)
-  const [error, setError] = useState<string>()
-  const ok = !needed || !!phone
-  const view = needed && (
-    <PhoneVerify
-      purpose="SSO_SIGNUP"
-      error={error}
-      onChange={(v) => {
-        setPhone(v)
-        setError(undefined)
-      }}
-    />
-  )
-  const check = () => {
-    if (!ok) setError('validation.phoneVerify')
-    return ok
-  }
-  const body = phone ? { phone: phone.phone, phoneVerificationToken: phone.token } : {}
-  return { view, check, body }
-}
 type PhoneStep = ReturnType<typeof usePhoneStep>
 
 function CreateCompany({ phone }: { phone: PhoneStep }) {
@@ -117,14 +95,7 @@ function JoinCompany({ phone }: { phone: PhoneStep }) {
     <FormProvider {...form}>
       <form noValidate onSubmit={form.handleSubmit(onSubmit, phone.check)} className="space-y-4">
         <NameInput />
-        <FormInput
-          name="invitationCode"
-          label={t('signup.accountCode')}
-          autoCapitalize="characters"
-          spellCheck={false}
-          placeholder="ABCD1234EFGH"
-          hint={t('signup.joinCodeHint')}
-        />
+        <InvitationCodeInput />
         <ErrorAlert code={error} />
         <Button type="submit" className="h-12 w-full rounded-lg text-[15px] font-bold" disabled={form.formState.isSubmitting}>
           {t('signup.submitSub')}
@@ -147,7 +118,7 @@ export default function Onboarding() {
     retry: false,
   })
   // 간편 로그인 공급자가 휴대폰 번호를 안 줬으면 SMS 인증을 한 번 받는다 (회사 만들기/합류 공통)
-  const phone = usePhoneStep(!!res?.ok && !res.data.phone)
+  const phone = usePhoneStep('SSO_SIGNUP', !!res?.ok && !res.data.phone)
 
   if (!res) return <AuthShell title={t('signup.onboardingTitle')} compact>{null}</AuthShell>
   // 가입 쿠키가 없거나 30분이 지났으면 간편 로그인부터 다시

@@ -12,9 +12,8 @@ import { badgeOf, ORDER_PAGE_SIZE, shortCode, totalQty, useOrders } from '@/lib/
 import { download } from '@/lib/download'
 import { cn } from '@/lib/utils'
 import { ProductCard } from '../../products/product-card'
+import { box } from '../../styles'
 import { fileSize, useFactoryFiles, useFactoryIssues, type FactoryDetail as Factory } from '../data'
-
-const box = 'rounded-2xl bg-card ring-1 ring-border'
 
 function Empty() {
   const { t } = useTranslation()

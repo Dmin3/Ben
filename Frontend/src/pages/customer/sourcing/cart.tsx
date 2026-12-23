@@ -13,9 +13,8 @@ import { num, yuan } from '@/lib/format'
 import { optionLabel } from '@/lib/options'
 import { cn, uuid } from '@/lib/utils'
 import { getJson, postJson } from '@/lib/api'
+import { box } from '../styles'
 import { CART_KEY, cents, fromCents, marketLabel, optionText, useCart, useCartActions, useSourcingError, useSourcingItemsOf, variantOf, type CartEntry, type CartLine, type SourcingItem } from './data'
-
-const box = 'rounded-2xl bg-card ring-1 ring-border'
 
 function Check({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-label={label} className="size-5 shrink-0 accent-primary" />

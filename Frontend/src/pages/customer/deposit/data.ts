@@ -1,9 +1,16 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
 import { getJson, must } from '@/lib/api'
-import { yuan } from '@/lib/format'
+import { num, yuan } from '@/lib/format'
 
 // 고객 예치금 API (BE docs/deposit-api.md). 금액은 CNY 십진수 문자열로 와서 화면에서 숫자로 바꾼다
+
+/** 1,234 위안 (고른 언어로) */
+export const useCny = () => {
+  const { t } = useTranslation()
+  return (n: number) => t('units.cny', { amount: num(n) })
+}
 
 /** 승인 안내의 잔액 방향(CREDIT 증가, DEBIT 감소)과 양수 금액. 예전 안내와 직접 보낸 안내는 둘 다 null */
 export type AlertAmount = { direction: 'CREDIT' | 'DEBIT' | null; amount: string | null }
