@@ -52,7 +52,9 @@ export async function GET(request: NextRequest, context: Context) {
   } catch (error) {
     const appError = error instanceof AppError ? error : null;
     frontend.searchParams.set("success", "0");
-    frontend.searchParams.set("error", appError?.code ?? "OAUTH_FAILED");
+    // The login screen translates EMAIL_EXISTS for both local and social signup.
+    const code = appError?.code ?? "OAUTH_FAILED";
+    frontend.searchParams.set("error", code === "OAUTH_EMAIL_ALREADY_REGISTERED" ? "EMAIL_EXISTS" : code);
     return NextResponse.redirect(frontend);
   }
 }

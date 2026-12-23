@@ -11,10 +11,13 @@ vi.mock("@/lib/env", () => ({
   }),
 }));
 
-it("requests reauthentication only for Kakao login and preserves other prompts", async () => {
+it("requests provider-specific reauthentication for Kakao and Naver login only", async () => {
   for (const action of ["LOGIN", "MAIN_LOGIN", "SUB_LOGIN", "MAIN_SIGNUP", "LINK", "INVITE"] as const) {
     const url = await createOAuthAuthorizationUrl({ provider: "kakao", action });
     expect(url.searchParams.get("prompt")).toBe(action.endsWith("LOGIN") ? "login" : null);
+    expect(url.searchParams.has("auth_type")).toBe(false);
+    const naver = await createOAuthAuthorizationUrl({ provider: "naver", action });
+    expect(naver.searchParams.get("auth_type")).toBe(action.endsWith("LOGIN") ? "reauthenticate" : null);
   }
   for (const provider of ["google", "naver"] as const) {
     const url = await createOAuthAuthorizationUrl({ provider, action: "LOGIN" });
