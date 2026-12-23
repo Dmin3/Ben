@@ -60,7 +60,7 @@ function Money({ value, onChange, readOnly, label }: { value: number; onChange?:
       onChange={onChange}
       readOnly={fixed}
       aria-label={label}
-      className={cn('h-10 w-40 text-right font-bold tabular-nums', value < 0 && 'text-destructive', fixed && 'bg-muted')}
+      className={cn('h-10 w-40 text-right font-bold tabular-nums', value < 0 && 'text-destructive', fixed && 'bg-muted dark:bg-input/80')}
     />
   )
 }
@@ -161,7 +161,7 @@ function Sheet({ month, doc, prev }: { month: string; doc?: FinanceDoc<CapitalDa
                   readOnly={readOnly}
                   aria-label={`${label(key)} ₩`}
                   onChange={(v) => setIn('krw', key)(Math.round(v))}
-                  className={cn('h-9 w-40 text-right tabular-nums', f.krw[key] < 0 && 'text-destructive', readOnly && 'bg-muted')}
+                  className={cn('h-9 w-40 text-right tabular-nums', f.krw[key] < 0 && 'text-destructive', readOnly && 'bg-muted dark:bg-input/80')}
                 />
                 <Money label={`${label(key)} ¥`} value={krwToCny(f.krw[key], f.rate)} />
               </div>

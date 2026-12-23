@@ -11,7 +11,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { getJson, postJson } from '@/lib/api'
 import { isAdminRole, type AuthMe } from '@/lib/me'
-import { cn } from '@/lib/utils'
 import { AuthShell, ErrorAlert } from '../auth-shell'
 import { SocialButtons } from './social-buttons'
 
@@ -44,7 +43,7 @@ function LoginForm({ mode, onError }: { mode: Mode; onError: (code: string | nul
     onError(null)
     const res = await postJson('/api/auth/main/login', v)
     if (!res.ok) return onError(res.code)
-    // 고객·관리자 모두 같은 로그인 API. 로그인한 계정이 고른 탭과 맞는지 확인한다
+    // 고객·관리자 모두 같은 로그인 API. 로그인한 계정이 이 화면과 맞는지 확인한다
     const me = await getJson<AuthMe>('/api/auth/me')
     if (!me.ok) return onError(me.code)
     const admin = isAdminRole(me.data.accountRole)
@@ -120,40 +119,19 @@ function LoginForm({ mode, onError }: { mode: Mode; onError: (code: string | nul
   )
 }
 
-export default function Login() {
+/** 고객 로그인(/login)과 관리자 로그인(/admin/login)은 주소가 다른 별도 화면. 서로 링크하지 않는다 */
+export default function Login({ mode = 'customer' }: { mode?: Mode }) {
   const { t } = useTranslation()
-  const [params, setParams] = useSearchParams()
-  // ?as=admin: 관리자 로그인 탭 (관리자 화면에서 로그인이 풀리면 이 탭으로 온다)
-  const mode: Mode = params.get('as') === 'admin' ? 'admin' : 'customer'
+  const [params] = useSearchParams()
   // 간편 로그인 실패 시 /auth/callback 이 ?error=코드 로 보내준다
   const [error, setError] = useState(params.get('error'))
 
   return (
-    <AuthShell title={t('auth.title')}>
+    <AuthShell title={t(mode === 'admin' ? 'auth.adminTitle' : 'auth.title')} compact={mode === 'admin'}>
       <div className="mb-5 empty:hidden">
         <ErrorAlert code={error} />
       </div>
-      <div role="tablist" aria-label={t('auth.title')} className="mb-6 grid grid-cols-2 rounded-xl bg-muted p-1">
-        {(['customer', 'admin'] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            role="tab"
-            aria-selected={mode === m}
-            onClick={() => {
-              setError(null)
-              setParams(m === 'admin' ? { as: 'admin' } : {}, { replace: true })
-            }}
-            className={cn(
-              'h-10 rounded-lg text-sm font-semibold transition-colors',
-              mode === m ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
-            )}
-          >
-            {t(`auth.tabs.${m}`)}
-          </button>
-        ))}
-      </div>
-      <LoginForm key={mode} mode={mode} onError={setError} />
+      <LoginForm mode={mode} onError={setError} />
     </AuthShell>
   )
 }

@@ -130,7 +130,7 @@ export default function AdminFactoryDetail() {
       <Link to="/admin/factories" className="text-[13px] text-muted-foreground hover:text-foreground">← {t(`${p}.back`)}</Link>
 
       <section className={cn(panel, 'flex flex-wrap items-center gap-4 p-6')}>
-        <span className="flex size-16 items-center justify-center rounded-2xl bg-primary-soft text-2xl font-bold text-primary">{f.name[0]}</span>
+        <span className="flex size-16 items-center justify-center rounded-2xl bg-primary-soft text-2xl font-bold text-accent-foreground">{f.name[0]}</span>
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-extrabold">{f.name}</h1>

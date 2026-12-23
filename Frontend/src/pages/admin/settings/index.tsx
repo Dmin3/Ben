@@ -57,11 +57,11 @@ function Activity() {
     >
       <p className="-mt-3 mb-4 text-xs text-muted-foreground">{t(`${p}.activity.desc`)}</p>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px]">
+        <table className="w-full sm:min-w-[640px]">
           <thead>
             <tr className="bg-muted/40">
               {(['at', 'who', 'menu', 'text'] as const).map((c) => (
-                <th key={c} className={th}>{t(`${p}.activity.cols.${c}`)}</th>
+                <th key={c} className={cn(th, c === 'menu' && 'hidden sm:table-cell')}>{t(`${p}.activity.cols.${c}`)}</th>
               ))}
             </tr>
           </thead>
@@ -75,10 +75,11 @@ function Activity() {
             )}
             {rows.map((a) => (
               <tr key={a.id} className="border-b border-divider">
-                <td className={cn(td, 'text-muted-foreground tabular-nums')}>{new Date(a.createdAt).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })}</td>
+                <td className={cn(td, 'w-24 text-muted-foreground tabular-nums whitespace-normal sm:w-auto sm:whitespace-nowrap')}>{new Date(a.createdAt).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' })}</td>
                 <td className={cn(td, 'font-bold')}>{name(a.actorUserId)}</td>
-                <td className={td}><Badge variant="neutral">{t(`${p}.activity.areas.${a.area}`)}</Badge></td>
+                <td className={cn(td, 'hidden sm:table-cell')}><Badge variant="neutral">{t(`${p}.activity.areas.${a.area}`)}</Badge></td>
                 <td className={cn(td, 'whitespace-normal')}>
+                  <Badge variant="neutral" className="mr-1.5 sm:hidden">{t(`${p}.activity.areas.${a.area}`)}</Badge>
                   {t(`${p}.activity.actions.${a.action}`, { defaultValue: a.action })}
                   {a.reason && <span className="ml-1.5 text-xs text-muted-foreground">({a.reason})</span>}
                 </td>
@@ -110,7 +111,7 @@ export default function AdminSettings({ section }: { section: Section }) {
             <NavLink
               key={l.key}
               to={l.to}
-              className={({ isActive }) => cn('shrink-0 rounded-lg px-3 py-2.5 text-sm', isActive ? 'bg-primary-soft font-semibold text-primary' : 'hover:bg-muted')}
+              className={({ isActive }) => cn('shrink-0 rounded-lg px-3 py-2.5 text-sm', isActive ? 'bg-primary-soft font-semibold text-accent-foreground' : 'hover:bg-muted')}
             >
               {t(`${p}.menu.${l.key}`)}
             </NavLink>

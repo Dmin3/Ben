@@ -5,7 +5,7 @@ import { KindBadge } from '@/components/order/kind-badge'
 import { OrderProgress } from '@/components/order/order-progress'
 import { OrderStatusBadge } from '@/components/order/order-status-badge'
 import { day, num } from '@/lib/format'
-import { badgeOf, isDelayed, shortCode, totalQty, type ApiOrder } from '@/lib/orders'
+import { badgeOf, factoryLabel, isDelayed, shortCode, totalQty, type ApiOrder } from '@/lib/orders'
 import { cn } from '@/lib/utils'
 import { TaskActions } from './task-actions'
 
@@ -48,14 +48,14 @@ export function TaskCard({ order: o }: { order: ApiOrder }) {
           </div>
 
           <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <KindBadge kind={o.kind} />
-              <Link to={`/orders/${o.id}`} title={o.orderCode} className="text-[15px] font-bold hover:text-primary hover:underline">
+              <Link to={`/orders/${o.id}`} title={o.orderCode} className="text-[15px] font-bold whitespace-nowrap hover:text-primary hover:underline">
                 {shortCode(o.orderCode)}
               </Link>
               <OrderStatusBadge status={badgeOf(o)} />
             </div>
-            <MetaLine items={[o.details.supplier ?? o.details.factory, o.productName, qty ? t('units.pcs', { qty: num(qty) }) : undefined]} />
+            <MetaLine items={[factoryLabel(o.details.supplier ?? o.details.factory), o.productName, qty ? t('units.pcs', { qty: num(qty) }) : undefined]} />
             <div className="text-[13px] text-muted-foreground">
               {o.details.dueDate && t(reviewing ? 'tasks.requestedArrival' : 'tasks.due', { date: day(o.details.dueDate) })}
             </div>

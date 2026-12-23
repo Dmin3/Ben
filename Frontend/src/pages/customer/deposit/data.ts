@@ -1,9 +1,16 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import type { TFunction } from 'i18next'
 import { getJson, must } from '@/lib/api'
+import { yuan } from '@/lib/format'
 
 // 고객 예치금 API (BE docs/deposit-api.md). 금액은 CNY 십진수 문자열로 와서 화면에서 숫자로 바꾼다
 
-export type DepositAlert = { id: string; type: 'correction' | 'topup' | 'confirmed'; message: string; date: string; link: 'history' | 'invoice' | null }
+/** 승인 안내의 잔액 방향(CREDIT 증가, DEBIT 감소)과 양수 금액. 예전 안내와 직접 보낸 안내는 둘 다 null */
+export type AlertAmount = { direction: 'CREDIT' | 'DEBIT' | null; amount: string | null }
+export type DepositAlert = AlertAmount & { id: string; type: 'correction' | 'topup' | 'confirmed'; message: string; date: string; link: 'history' | 'invoice' | null }
+/** 방향을 알면 고른 언어로 문장을 만들고, 모르면 서버 문장을 그대로 쓴다 */
+export const alertText = (a: AlertAmount & { message: string }, t: TFunction) =>
+  a.direction && a.amount ? t(`deposit.alertText.${a.direction}`, { amount: yuan(Number(a.amount)) }) : a.message
 export type DepositSummary = {
   balance: number
   totalCharged: number

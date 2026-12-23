@@ -121,7 +121,7 @@ function Composer({ initial, onClose }: { initial?: NoticeDetail; onClose: (save
                   type="button"
                   aria-pressed={f.audience === v}
                   onClick={() => setValue('audience', v, { shouldValidate: isSubmitted })}
-                  className={cn('rounded-lg border px-3 py-2 text-[13px]', f.audience === v ? 'border-primary bg-primary-soft font-semibold text-primary' : 'font-normal hover:bg-muted')}
+                  className={cn('rounded-lg border px-3 py-2 text-[13px]', f.audience === v ? 'border-primary bg-primary-soft font-semibold text-accent-foreground' : 'font-normal hover:bg-muted')}
                 >
                   {t(`${p}.targets.${v}`)}
                 </button>

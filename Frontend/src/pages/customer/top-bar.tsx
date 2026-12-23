@@ -7,6 +7,7 @@ import { NavLink, useNavigate } from 'react-router'
 import { getJson, must, postJson } from '@/lib/api'
 import { day } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { alertText, type AlertAmount } from './deposit/data'
 import { NOTIFY_KEY } from './notices/data'
 
 // 고객 상단 바 (시안: 화면 제목 · 장바구니 · 검색 · 알림 · 프로필)
@@ -15,7 +16,7 @@ const iconButton = 'relative rounded-full p-1.5 text-muted-foreground hover:bg-m
 const popup = 'w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10'
 
 type Source = 'NOTICE' | 'DEPOSIT'
-type Note = { id: string; source: Source; text: string; at: string; read: boolean; to: string }
+type Note = AlertAmount & { id: string; source: Source; message: string; at: string; read: boolean; to: string }
 
 // BE GET /api/notifications: 공지와 예치금 알림을 따로 준다 (안 읽은 개수는 없음)
 // ponytail: 두 목록의 최근 20건씩을 합쳐 최신순 20건만. 전체는 공지·예치금 화면에서 본다. 1분마다 다시 읽고, 실시간이 필요하면 SSE로 바꾼다
@@ -26,12 +27,12 @@ const useNotifications = () =>
       const d = await must(
         getJson<{
           notices: { id: string; title: string; startsAt: string; read: boolean }[]
-          alerts: { id: string; message: string; createdAt: string; read: boolean }[]
+          alerts: (AlertAmount & { id: string; message: string; createdAt: string; read: boolean })[]
         }>('/api/notifications?pageSize=20'),
       )
       const list: Note[] = [
-        ...d.notices.map((n) => ({ id: n.id, source: 'NOTICE' as const, text: n.title, at: n.startsAt, read: n.read, to: `/notices?id=${n.id}` })),
-        ...d.alerts.map((a) => ({ id: a.id, source: 'DEPOSIT' as const, text: a.message, at: a.createdAt, read: a.read, to: '/deposit' })),
+        ...d.notices.map((n) => ({ id: n.id, source: 'NOTICE' as const, message: n.title, direction: null, amount: null, at: n.startsAt, read: n.read, to: `/notices?id=${n.id}` })),
+        ...d.alerts.map((a) => ({ id: a.id, source: 'DEPOSIT' as const, message: a.message, direction: a.direction, amount: a.amount, at: a.createdAt, read: a.read, to: '/deposit' })),
       ]
       return list.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 20)
     },
@@ -75,7 +76,7 @@ export function NotificationBell() {
                       <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', n.read ? 'bg-transparent' : 'bg-primary')} />
                       <span className="min-w-0 flex-1">
                         <span className="block text-xs font-semibold text-muted-foreground">{t(`topBar.sources.${n.source}`)}</span>
-                        <span className="block text-[13px] break-words">{n.text}</span>
+                        <span className="block text-[13px] break-words">{alertText(n, t)}</span>
                       </span>
                       <span className="text-[11px] text-subtle-foreground tabular-nums">{day(n.at)}</span>
                     </button>
@@ -154,7 +155,7 @@ export function TopBar({ title, cartCount, userName }: { title: string; cartCoun
         <CartLink count={cartCount} />
         <SearchButton />
         <NotificationBell />
-        <NavLink to="/me" aria-label={t('topBar.profile')} className="ml-2 flex size-10 items-center justify-center rounded-full bg-primary-soft text-sm font-bold text-primary">
+        <NavLink to="/me" aria-label={t('topBar.profile')} className="ml-2 flex size-10 items-center justify-center rounded-full bg-primary-soft text-sm font-bold text-accent-foreground">
           {userName[0]}
         </NavLink>
       </div>

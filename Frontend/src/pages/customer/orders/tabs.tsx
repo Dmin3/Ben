@@ -8,9 +8,10 @@ import { ask } from '@/components/ui/ask'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { download } from '@/lib/download'
 import { day, num, yuan } from '@/lib/format'
-import { fileUrl, useOrderActions, type OrderDetail } from '@/lib/orders'
+import { factoryLabel, fileUrl, useOrderActions, type OrderDetail } from '@/lib/orders'
 import { cn } from '@/lib/utils'
 import { categoryLabel } from '@/lib/categories'
+import { optionLabel } from '@/lib/options'
 
 const box = 'rounded-2xl bg-card ring-1 ring-border'
 
@@ -61,7 +62,7 @@ export function RequestTab({ order }: { order: OrderDetail }) {
     [t('newOrder.fields.dueDate'), d.dueDate && day(d.dueDate)],
     [t('newOrder.fields.shipping'), shipping && t(`newOrder.shippingMethods.${shipping.toLowerCase() as 'sea' | 'air' | 'express' | 'recommend'}`)],
     [t('newOrder.fields.destination'), d.destination],
-    [t(order.kind === 'logistics' ? 'orderDetail.fields.supplier' : 'newOrder.fields.factory'), d.supplier ?? d.factory],
+    [t(order.kind === 'logistics' ? 'orderDetail.fields.supplier' : 'newOrder.fields.factory'), factoryLabel(d.supplier ?? d.factory)],
     [t('orderDetail.fields.trackingNumber'), d.trackingNumber],
     [t('orderDetail.fields.boxes'), d.boxes],
     [t('orderDetail.fields.cbm'), d.cbm],
@@ -105,8 +106,8 @@ export function RequestTab({ order }: { order: OrderDetail }) {
               {lines.map((q) => (
                 <tr key={q.key} className="border-b border-divider">
                   {order.purchase && <td className="py-2.5">{q.name}</td>}
-                  <td className="py-2.5">{q.color}</td>
-                  <td className="py-2.5">{q.size}</td>
+                  <td className="py-2.5">{optionLabel(q.color)}</td>
+                  <td className="py-2.5">{optionLabel(q.size)}</td>
                   <td className="py-2.5 text-right tabular-nums">{num(q.qty)}</td>
                 </tr>
               ))}

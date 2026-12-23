@@ -35,7 +35,7 @@ export default function AdminSearch() {
       ) : isPending ? (
         <p className="py-16 text-center text-sm text-muted-foreground">{t('adminPages.deposit.loading')}</p>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           {groups.map((g) => (
             <Panel key={g.key} title={`${t(`adminPages.searchPage.groups.${g.key}`)} ${g.items.length}`}>
               {g.items.length === 0 ? (

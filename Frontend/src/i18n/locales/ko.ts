@@ -2,6 +2,10 @@ import adminPages from './admin-ko'
 // 한국어 (기준 언어). en.ts, zh.ts는 이 파일과 같은 키 구조를 가져야 한다 (타입으로 검사됨)
 const ko = {
   common: {
+    categories: { 'apparel-outer': '의류 · 아우터', 'apparel-top': '의류 · 상의', 'apparel-bottom': '의류 · 하의', bag: '가방', goods: '잡화', etc: '기타' },
+    options: { 블랙: '블랙', 화이트: '화이트', 아이보리: '아이보리', 그레이: '그레이', 베이지: '베이지', 브라운: '브라운', 네이비: '네이비', 블루: '블루', 그린: '그린', 카키: '카키', 옐로우: '옐로우', 오렌지: '오렌지', 레드: '레드', 핑크: '핑크', 퍼플: '퍼플', 미니: '미니', 스몰: '스몰', 미디엄: '미디엄', 라지: '라지', 소: '소', 중: '중', 대: '대' },
+    file: { download: '다운로드', noPreview: '미리보기를 열 수 없어요. 다운로드해서 확인해 주세요.', pdfCut: '앞 {{count}}쪽까지만 보여요. 나머지는 다운로드해서 확인해 주세요.' },
+    address: { search: '눌러서 주소 검색', detail: '상세 주소 (동·호수, 층)', manual: '주소를 입력해 주세요', failed: '주소 검색을 불러오지 못했어요. 직접 입력해 주세요.' },
     prev: '이전',
     next: '다음',
     save: '저장',
@@ -392,7 +396,7 @@ const ko = {
       VALIDATION_ERROR: '입력한 내용을 다시 확인해 주세요.',
       INVALID_WORKBOOK: '2MB 이하 .xlsx 파일만 올릴 수 있어요.',
       IMPORT_LIMIT: '첫 시트에 제목 줄과 상품 100개까지만 넣어 주세요.',
-      INVALID_HEADERS: '첫 줄 제목이 양식과 달라요. 엑셀 버튼에 마우스를 올려 양식을 확인해 주세요.',
+      INVALID_HEADERS: '첫 줄 제목이 양식과 달라요. "양식 받기"로 받은 파일을 써 주세요.',
       INVALID_CELL: '수식 대신 값을 넣어 주세요.',
       INVALID_IMPORT_ROW: '엑셀에 잘못된 줄이 있어 하나도 등록하지 않았어요. 값을 확인해 주세요.',
       EMPTY_IMPORT: '등록할 상품이 없어요.',
@@ -590,7 +594,6 @@ const ko = {
       name: '배송지명',
       namePlaceholder: '예: 본사 물류창고',
       address: '주소',
-      addressPlaceholder: '도로명 주소와 상세 주소',
       recipientLabel: '받는 분',
       phone: '연락처',
       added: '배송지가 추가되었어요',
@@ -603,7 +606,7 @@ const ko = {
       loginId: '아이디',
       password: '비밀번호',
       changePassword: '비밀번호 변경',
-      passwordDescription: '영문과 숫자를 포함해 8자 이상으로 정해주세요.',
+      passwordDescription: '영문과 숫자를 포함해 10자 이상으로 정해주세요.',
       current: '현재 비밀번호',
       next: '새 비밀번호',
       confirm: '새 비밀번호 확인',
@@ -683,7 +686,8 @@ const ko = {
     ttGuide: 'TT 송금 방법 보기',
     alertsTitle: '예치금 알림',
     alertsDescription: 'BEN에서 보낸 예치금 관련 안내예요',
-    alertTypes: { correction: '정정 안내', topup: '추가 송금 요청', confirmed: '승인 완료' },
+    alertTypes: { correction: '정정 안내', topup: '추가 송금 요청', confirmed: '승인 완료', CREDIT: '입금 완료', DEBIT: '차감 완료' },
+    alertText: { CREDIT: '예치금 {{amount}} 입금이 승인됐어요.', DEBIT: '예치금 {{amount}} 차감이 승인됐어요.' },
     alertLinks: { history: '입출금 내역 보기', invoice: '송금 인보이스 다운로드' },
     noAlerts: '받은 알림이 없어요.',
     loading: '불러오는 중이에요.',
@@ -716,7 +720,7 @@ const ko = {
     },
   },
   auth: {
-    tabs: { customer: '고객 로그인', admin: '관리자 로그인' },
+    adminTitle: '관리자 로그인',
     title: '로그인',
     email: '이메일',
     emailPlaceholder: 'example@company.co.kr',
@@ -889,3 +893,6 @@ const ko = {
 
 export default ko
 export type Messages = typeof ko
+/** 영어처럼 1개일 때 말이 바뀌는 언어는 같은 자리에 `키_one`을 더 둘 수 있다 */
+type WithOne<T> = { [K in keyof T]: T[K] extends string ? string : WithOne<T[K]> } & { [K in keyof T & string as `${K}_one`]?: string }
+export type PluralMessages = WithOne<Messages>

@@ -3,12 +3,12 @@ import { useState, type ReactNode } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
+import { FilePreview } from '@/components/file-preview'
 import { FieldError } from '@/components/form/field'
 import { ask } from '@/components/ui/ask'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { download } from '@/lib/download'
 import { cny, day, signed } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { managerSchema, type ManagerForm } from '../schema'
@@ -41,7 +41,9 @@ export default function AdminCustomerDetail() {
   const dash = (v: string | null | undefined) => v || '-'
   const cert = c.company.certificate
   const certView = cert ? (
-    <button type="button" onClick={() => download(`/api/admin/customers/${c.id}/certificate`)} className="text-left break-all underline underline-offset-2 hover:text-primary">{cert.name}</button>
+    <div className="w-32">
+      <FilePreview key={cert.uploadedAt} name={cert.name} type={cert.contentType} url={`/api/admin/customers/${c.id}/certificate?v=${encodeURIComponent(cert.uploadedAt)}`} />
+    </div>
   ) : t(`${p}.certificateNone`)
   const info: [string, ReactNode][] = [
     [t(`${p}.rows.customerNo`), dash(c.customerNo)],

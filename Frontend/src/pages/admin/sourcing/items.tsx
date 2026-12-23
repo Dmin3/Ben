@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useQueryClient } from '@tanstack/react-query'
-import { Ellipsis, Search, X } from 'lucide-react'
+import { Download, Ellipsis, Search, X } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -8,11 +8,13 @@ import { toast } from 'sonner'
 import { FieldError } from '@/components/form/field'
 import { PhotoGrid } from '@/components/photo-grid'
 import { Swatch } from '@/components/swatch'
+import { Thumb } from '@/components/thumb'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select'
 import { deleteJson, patchJson, postJson, type ApiResult } from '@/lib/api'
+import { download } from '@/lib/download'
 import { yuan } from '@/lib/format'
 import { COLORS, SIZES } from '@/lib/options'
 import { useDebounced, usePage } from '@/lib/hooks'
@@ -42,6 +44,8 @@ const UNITS = ['ea', 'pcs', 'pair', 'set', 'box'] as const
 /** 판매중 / 품절(보이지만 담기 막힘) / 판매 중지(숨김) */
 const STATUSES = ['on', 'soldOut', 'off'] as const
 const MAX_GROUPS = 8
+/** GET: 빈 양식, POST: 일괄 등록 */
+const EXCEL_URL = '/api/admin/purchase/products/import'
 const sizesOf = (category: string | null) => SIZES[category as keyof typeof SIZES] ?? []
 // 예전에는 BE에 구매처 칸이 없어 1688·타오바오를 시장 이름에, 링크를 가게번호에 넣었다. 그렇게 저장된 품목도 바르게 읽는다
 const legacySource = (i: SourcingItem): PurchaseSource => (i.source !== 'market' ? i.source : i.market === '1688' ? '1688' : i.market === '타오바오' ? 'taobao' : 'market')
@@ -89,7 +93,7 @@ function Chip({ active, onClick, children, onRemove, removeLabel }: { active?: b
     <span
       className={cn(
         'inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-semibold',
-        active ? 'border-primary bg-primary-soft text-primary' : 'bg-card text-foreground/80',
+        active ? 'border-primary bg-primary-soft text-accent-foreground' : 'bg-card text-foreground/80',
       )}
     >
       {onClick ? (
@@ -497,8 +501,10 @@ export default function SourcingItems() {
     const body = new FormData()
     body.append('file', file)
     setImporting(true)
-    const res = await postJson<{ items: unknown[] }>('/api/admin/purchase/products/import', body)
+    const res = await postJson<{ items: unknown[] }>(EXCEL_URL, body)
     setImporting(false)
+    // "3행: 등록된 고객번호를 확인해 주세요."처럼 줄 번호가 있으면 서버 문장도 보여 준다
+    if (!res.ok && /^\d+행/.test(res.message ?? '')) return void toast.error(t('sourcing.errors.INVALID_IMPORT_ROW'), { description: res.message, duration: 10_000 })
     if (!res.ok) return onError(new Error(res.code))
     await queryClient.invalidateQueries({ queryKey: ITEMS_KEY })
     toast.success(t(`${p}.imported`, { count: res.data.items.length }))
@@ -511,6 +517,7 @@ export default function SourcingItems() {
         desc={t(`${p}.desc`)}
         actions={
           <>
+            <Button variant="outline" onClick={() => download(EXCEL_URL)}><Download /> {t(`${p}.excelTemplate`)}</Button>
             <Button variant="outline" disabled={importing} onClick={() => excelInput.current?.click()} title={t(`${p}.excelHint`)}>{t(`${p}.excel`)}</Button>
             <input
               ref={excelInput}
@@ -527,7 +534,7 @@ export default function SourcingItems() {
         }
       />
       {/* OEM 제작상품과 같은 배치: 왼쪽 등록된 품목, 오른쪽 등록·수정 */}
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <section className={cn(panel, 'p-5')}>
           <div className="mb-3 flex items-center justify-between gap-2">
             <h2 className="text-base font-bold">
@@ -554,12 +561,12 @@ export default function SourcingItems() {
             {shown.map((i) => {
               const current = initial.id === i.id
               return (
-                <li key={i.id} className={cn('flex items-center gap-3 py-3', current && '-mx-5 bg-primary-soft/40 px-5 shadow-[inset_3px_0_0_var(--primary)]')}>
+                <li key={i.id} className={cn('flex flex-wrap items-center gap-3 py-3 sm:flex-nowrap', current && '-mx-5 bg-primary-soft/40 px-5 shadow-[inset_3px_0_0_var(--primary)]')}>
                   <div className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-[10px] text-subtle-foreground">
-                    {i.photos[0] ? <img src={i.photos[0].url} alt="" className="size-full object-cover" /> : t(`${p}.cover`)}
+                    {i.photos[0] ? <Thumb src={i.photos[0].url} /> : t(`${p}.cover`)}
                     <span className="absolute right-0.5 bottom-0.5 rounded bg-foreground/70 px-1 text-[9px] text-background">{t(`${p}.photoCount`, { count: i.photos.length })}</span>
                   </div>
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 basis-[calc(100%-3.75rem)] sm:flex-1">
                     <div className="truncate text-sm">
                       <b className="mr-1.5">{i.code}</b>
                       {i.name && <span className="mr-1.5">{i.name}</span>}
@@ -571,7 +578,7 @@ export default function SourcingItems() {
                       {i.colors.map((c) => c.name).join(' · ')} / {i.sizes.join(' ')}
                     </div>
                   </div>
-                  <b className="tabular-nums">{yuan(i.price)}</b>
+                  <b className="mr-auto tabular-nums sm:mr-0">{yuan(i.price)}</b>
                   <Button size="sm" variant="outline" className={cn(current && 'border-primary text-primary')} onClick={() => edit(i)}>
                     {current ? t(`${p}.editingShort`) : t('adminPages.edit')}
                   </Button>
@@ -589,7 +596,7 @@ export default function SourcingItems() {
                 n === '…' ? (
                   <span key={`gap-${i}`} className="w-6 text-center text-muted-foreground">…</span>
                 ) : (
-                  <button key={n} type="button" aria-current={page === n ? 'page' : undefined} onClick={() => setPage(n)} className={cn('size-8 rounded-md', page === n ? 'bg-primary-soft font-bold text-primary' : 'text-muted-foreground hover:bg-muted')}>
+                  <button key={n} type="button" aria-current={page === n ? 'page' : undefined} onClick={() => setPage(n)} className={cn('size-8 rounded-md', page === n ? 'bg-primary-soft font-bold text-accent-foreground' : 'text-muted-foreground hover:bg-muted')}>
                     {n}
                   </button>
                 ),

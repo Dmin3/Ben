@@ -199,7 +199,7 @@ export default function FactoryDetail() {
             aria-selected={tab === key}
             onClick={() => setTab(key)}
             className={cn(
-              '-mb-px shrink-0 border-b-2 px-5 py-3 text-sm whitespace-nowrap transition-colors',
+              '-mb-px shrink-0 border-b-2 px-2.5 py-3 sm:px-5 text-sm whitespace-nowrap transition-colors',
               tab === key ? 'border-primary font-bold text-primary' : 'border-transparent text-muted-foreground hover:text-foreground',
             )}
           >

@@ -34,13 +34,13 @@ export const OEM_KEY = ['oem'] as const
 const base = (admin: boolean) => `/api/${admin ? 'admin/' : ''}oem/products`
 
 export type OemSort = 'recent' | 'runs' | 'priceLow'
-type OemQuery = { accountId?: string; factoryId?: string; origin?: OemProduct['origin']; category?: string; q?: string; sort?: OemSort; page?: number; pageSize: number }
+type OemQuery = { accountId?: string; factoryId?: string; origin?: OemProduct['origin']; category?: string; q?: string; sort?: OemSort | 'customer'; page?: number; pageSize: number }
 
-/** 제작상품 한 쪽. sort가 없으면 등록한 순서(최신부터) */
+/** 제작상품 한 쪽. sort가 없으면 등록한 순서(최신부터), customer는 고객사 이름순(관리자만). categoryCounts: 고른 분류만 빼고 같은 조건으로 센 개수 (0개인 분류는 빠져 있다) */
 export const useOemProducts = (query: OemQuery, admin = false) =>
   useQuery({
     queryKey: [...OEM_KEY, admin ? 'admin' : 'mine', 'list', query],
-    queryFn: () => must(getJson<{ items: OemProduct[]; total: number }>(`${base(admin)}?${qs(query)}`)),
+    queryFn: () => must(getJson<{ items: OemProduct[]; total: number; categoryCounts: Record<string, number> }>(`${base(admin)}?${qs(query)}`)),
     placeholderData: keepPreviousData,
   })
 

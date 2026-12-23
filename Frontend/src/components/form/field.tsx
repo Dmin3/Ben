@@ -30,10 +30,10 @@ export function Field({
 }) {
   return (
     <div className={cn('space-y-1.5', className)}>
-      <Label htmlFor={htmlFor} className="gap-1 text-[13px] font-semibold">
+      <Label htmlFor={htmlFor} className="flex-wrap gap-1 text-[13px] font-semibold">
         {label}
-        {hint}
         {required && <span className="text-destructive">*</span>}
+        {hint}
       </Label>
       {children}
       <FieldError error={error} />

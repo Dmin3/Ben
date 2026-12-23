@@ -13,7 +13,7 @@ import { useSaveMyInfo, type MyInfo } from './data'
 import { DialogForm, EditButton, InfoRow } from './info-parts'
 import { passwordSchema, type PasswordForm } from './schema'
 
-/** reloginTo: 비밀번호를 바꾼 뒤 다시 로그인할 화면 (관리자는 관리자 로그인 탭) */
+/** reloginTo: 비밀번호를 바꾼 뒤 다시 로그인할 화면 (관리자는 /admin/login) */
 export function AccountCard({ account, reloginTo = '/login' }: { account: MyInfo['account']; reloginTo?: string }) {
   const { t } = useTranslation()
   const navigate = useNavigate()

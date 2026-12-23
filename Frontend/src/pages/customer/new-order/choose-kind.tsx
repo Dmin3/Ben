@@ -20,7 +20,7 @@ export default function ChooseKind() {
         {KINDS.map(({ kind, icon: Icon }) => (
           <Link key={kind} to={`/orders/new/${kind}`} className="flex flex-col gap-3 rounded-2xl bg-card p-5 ring-1 ring-border transition hover:ring-2 hover:ring-primary">
             <div className="flex items-center justify-between">
-              <span className="flex size-11 items-center justify-center rounded-xl bg-primary-soft text-primary">
+              <span className="flex size-11 items-center justify-center rounded-xl bg-primary-soft text-accent-foreground">
                 <Icon className="size-5" />
               </span>
               <ChevronRight className="size-5 text-muted-foreground" />

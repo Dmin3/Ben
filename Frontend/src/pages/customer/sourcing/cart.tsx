@@ -5,10 +5,12 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { Stepper } from '@/components/stepper'
+import { Thumb } from '@/components/thumb'
 import { Choose } from './choose'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { num, yuan } from '@/lib/format'
+import { optionLabel } from '@/lib/options'
 import { cn, uuid } from '@/lib/utils'
 import { getJson, postJson } from '@/lib/api'
 import { CART_KEY, cents, fromCents, marketLabel, optionText, useCart, useCartActions, useSourcingError, useSourcingItemsOf, variantOf, type CartEntry, type CartLine, type SourcingItem } from './data'
@@ -53,7 +55,7 @@ function EntryCard({ entry, item, isChecked, setChecked }: {
       <header className="flex items-center gap-4 p-4">
         <Check checked={allChecked} onChange={(v) => setChecked(ids, v)} label={t('sourcing.cartPage.selectItem', { code: item.code })} />
         {item.photos[0] ? (
-          <img src={item.photos[0].url} alt="" className="size-16 shrink-0 rounded-xl bg-muted object-cover" />
+          <Thumb src={item.photos[0].url} className="size-16 shrink-0 rounded-xl bg-muted object-cover" />
         ) : (
           <div className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-muted text-subtle-foreground">
             <ImageIcon className="size-5" />
@@ -61,7 +63,7 @@ function EntryCard({ entry, item, isChecked, setChecked }: {
         )}
         <div className="min-w-0 flex-1">
           <div className="text-[17px] font-bold">{item.code}</div>
-          <div className="text-xs text-muted-foreground">{marketLabel(t, item.market)} · {item.shop} · {item.sizes.join(' ')}</div>
+          <div className="text-xs text-muted-foreground">{marketLabel(t, item.market)} · {item.shop} · {item.sizes.map(optionLabel).join(' ')}</div>
         </div>
         <div className="text-right">
           <div className="text-xs text-muted-foreground tabular-nums">{t('sourcing.cartPage.qtyUnit', { qty: num(qty), price: yuan(item.price) })}</div>
@@ -82,8 +84,8 @@ function EntryCard({ entry, item, isChecked, setChecked }: {
           <span />
         </div>
         {entry.lines.map((l) => (
-          <div key={l.id} className="grid grid-cols-[28px_1fr_1fr] items-center gap-3 border-t border-divider px-4 py-2.5 sm:grid-cols-[28px_1fr_1fr_128px_88px_24px]">
-            <Check checked={isChecked(l.id)} onChange={(v) => setChecked([l.id], v)} label={`${l.color} ${l.size}`} />
+          <div key={l.id} className="grid grid-cols-[28px_minmax(0,1fr)_minmax(0,1fr)_24px] items-center gap-3 border-t border-divider px-4 py-2.5 sm:grid-cols-[28px_1fr_1fr_128px_88px_24px]">
+            <Check checked={isChecked(l.id)} onChange={(v) => setChecked([l.id], v)} label={`${optionLabel(l.color)} ${optionLabel(l.size)}`} />
             <Choose label={t('sourcing.color')} value={l.color} options={item.colors.map((c) => c.name)} onChange={(v) => move(l, v, l.size)} swatch={hexOf} />
             <div className="min-w-0">
               <Choose label={t('sourcing.size')} value={l.size} options={item.sizes} onChange={(v) => move(l, l.color, v)} />
@@ -93,7 +95,7 @@ function EntryCard({ entry, item, isChecked, setChecked }: {
               <Stepper value={l.qty} onChange={(v) => setQty(l, v)} label={t('sourcing.qty')} />
             </div>
             <span className="text-right text-sm font-bold tabular-nums">{yuan(l.qty * item.price)}</span>
-            <button type="button" aria-label={t('sourcing.cartPage.removeLine')} onClick={() => cart.run(cart.remove(l.id))} className="justify-self-end text-muted-foreground hover:text-destructive">
+            <button type="button" aria-label={t('sourcing.cartPage.removeLine')} onClick={() => cart.run(cart.remove(l.id))} className="col-start-4 row-start-1 justify-self-end text-muted-foreground sm:col-start-auto sm:row-start-auto hover:text-destructive">
               <X className="size-4" />
             </button>
             {!l.available && <p className="col-span-full text-xs text-destructive">{t('sourcing.cartPage.unavailable')}</p>}
@@ -222,7 +224,7 @@ export default function SourcingCart() {
           <Link to="/products/sourcing" className={buttonVariants()}>{t('sourcing.cartPage.goShop')}</Link>
         </div>
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="space-y-3">
             <div className={cn(box, 'flex items-center gap-3 rounded-xl px-4 py-4')}>
               <Check
@@ -259,7 +261,7 @@ export default function SourcingCart() {
                 <dt className="text-muted-foreground">{t('sourcing.cartPage.shipping')}</dt>
                 <dd role="radiogroup" className="grid grid-cols-2 overflow-hidden rounded-lg border">
                   {(['SEA', 'AIR'] as const).map((s) => (
-                    <button key={s} type="button" role="radio" aria-checked={shipping === s} onClick={() => setShipping(s)} className={cn('py-2.5 text-[13px] font-semibold', shipping === s ? 'bg-primary-soft text-primary' : 'text-muted-foreground hover:bg-muted')}>
+                    <button key={s} type="button" role="radio" aria-checked={shipping === s} onClick={() => setShipping(s)} className={cn('py-2.5 text-[13px] font-semibold', shipping === s ? 'bg-primary-soft text-accent-foreground' : 'text-muted-foreground hover:bg-muted')}>
                       {t(`sourcing.cartPage.ship.${s === 'SEA' ? 'sea' : 'air'}`)}
                     </button>
                   ))}
@@ -291,7 +293,7 @@ export default function SourcingCart() {
               <ol className="space-y-2 text-[13px]">
                 {(['1', '2', '3'] as const).map((n) => (
                   <li key={n} className="flex gap-2">
-                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary-soft text-[11px] font-bold text-primary">{n}</span>
+                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary-soft text-[11px] font-bold text-accent-foreground">{n}</span>
                     {t(`sourcing.cartPage.afterSteps.s${n}`)}
                   </li>
                 ))}

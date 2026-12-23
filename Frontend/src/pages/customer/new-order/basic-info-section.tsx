@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Controller, useFormContext } from 'react-hook-form'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { categories } from '@/lib/categories'
+import { categoryOptions } from '@/lib/categories'
 import { FormDate } from '@/components/form/date-input'
 import { Field } from '@/components/form/field'
 import { kstDate } from '@/lib/format'
@@ -29,12 +29,12 @@ export function BasicInfoSection() {
             control={control}
             name="category"
             render={({ field }) => (
-              <Select items={categories} value={field.value || null} onValueChange={(v) => field.onChange(v ?? '')}>
+              <Select items={categoryOptions()} value={field.value || null} onValueChange={(v) => field.onChange(v ?? '')}>
                 <SelectTrigger ref={field.ref} className="w-full bg-card px-3 data-[size=default]:h-10" aria-invalid={!!errors.category}>
                   <SelectValue placeholder={t('newOrder.fields.categoryPlaceholder')} />
                 </SelectTrigger>
                 <SelectContent>
-                  {categories.map((c) => (
+                  {categoryOptions().map((c) => (
                     <SelectItem key={c.value} value={c.value}>
                       {c.label}
                     </SelectItem>

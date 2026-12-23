@@ -38,7 +38,7 @@ function LogoutButton() {
     setBusy(true)
     await postJson('/api/auth/logout', {})
     queryClient.clear() // 이전 사용자의 화면 데이터가 남지 않게
-    navigate('/login', { replace: true })
+    navigate(location.pathname.startsWith('/admin') ? '/admin/login' : '/login', { replace: true })
   }
 
   return (

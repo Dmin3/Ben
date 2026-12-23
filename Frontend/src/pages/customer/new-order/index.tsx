@@ -6,7 +6,7 @@ import { Trans, useTranslation } from 'react-i18next'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { useOrderActions } from '@/lib/orders'
+import { benFactoryName, useOrderActions } from '@/lib/orders'
 import { uuid } from '@/lib/utils'
 import type { ReorderState } from '../products/reorder'
 import { BasicInfoSection } from './basic-info-section'
@@ -77,7 +77,7 @@ function OrderForm({ kind }: { kind: Kind }) {
       // 제작상품에서 리오더로 들어와 진행 방식을 그대로 두면 같은 상품 이력에 잇는다
       oemProductId: kind === 'production' && reorder && rest.process === 'reorder' ? reorder.oemProductId : undefined,
       // BE는 공장 이름(문자열)을 받는다. 물류는 이 칸이 발송처가 된다
-      factory: factory === 'ben' ? t('newOrder.factoryBen.name') : factory,
+      factory: factory === 'ben' ? benFactoryName() : factory,
       inspection: inspection || undefined,
       memo: memo || undefined,
       internalCode: internalCode || undefined,

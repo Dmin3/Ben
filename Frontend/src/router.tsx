@@ -51,6 +51,7 @@ import Tasks from '@/pages/customer/tasks'
 export const router = createBrowserRouter([
   // 로그인은 사이드바 없는 단독 화면
   { path: '/login', element: <Login /> },
+  { path: '/admin/login', element: <Login mode="admin" /> },
   { path: '/auth/callback', element: <AuthCallback /> },
   // 가입: 회사 대표(메인)는 누구나, 직원(서브)은 회사 코드로 합류 요청 → 메인이 승인
   { path: '/signup', element: <Signup /> },

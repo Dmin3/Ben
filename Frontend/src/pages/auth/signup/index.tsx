@@ -22,7 +22,7 @@ export default function Signup() {
                 to={o.to}
                 className="flex items-center gap-4 rounded-xl border p-4 transition-colors hover:border-primary hover:bg-primary-soft/40"
               >
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-accent-foreground">
                   <o.icon className="size-5" />
                 </span>
                 <span className="min-w-0 flex-1">

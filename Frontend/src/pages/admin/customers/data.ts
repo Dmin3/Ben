@@ -25,7 +25,7 @@ export type CustomerRow = {
 
 export type CustomerDetail = CustomerRow & {
   // businessNo: 전체 번호. 원본이 없는 예전 회사는 가려진 번호.
-  company: { nameEn: string | null; ceoName: string | null; businessType: string | null; address: string | null; businessNo: string | null; certificate: { name: string } | null }
+  company: { nameEn: string | null; ceoName: string | null; businessType: string | null; address: string | null; businessNo: string | null; certificate: { name: string; contentType: string; uploadedAt: string } | null }
   contact: { name: string; title: string; phone: string; email: string } | null
   addresses: { id: string; name: string; address: string; recipient: string; phone: string; isDefault: boolean }[]
   members: { id: string; userId: string; name: string; email: string; type: 'MAIN' | 'SUB'; role: string; status: string; authMethod: string }[]

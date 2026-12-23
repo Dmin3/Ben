@@ -94,7 +94,7 @@ export function PendingNotice() {
   const { t } = useTranslation()
   return (
     <div className="space-y-6 text-center">
-      <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-primary-soft text-primary">
+      <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-primary-soft text-accent-foreground">
         <Clock className="size-7" />
       </span>
       <div className="space-y-2">

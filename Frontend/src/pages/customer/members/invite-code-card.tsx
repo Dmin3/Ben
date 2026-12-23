@@ -46,7 +46,7 @@ export function InviteCodeCard() {
         {isError ? (
           <span className="text-sm text-destructive">{t('members.invite.failed')}</span>
         ) : (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <code className="rounded-lg bg-muted px-3 py-2 font-mono text-[15px] font-bold tracking-[0.15em]">{data ?? '············'}</code>
             <Button
               variant="outline"

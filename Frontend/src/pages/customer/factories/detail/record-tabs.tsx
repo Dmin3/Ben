@@ -85,7 +85,7 @@ export function IssuesTab({ factory }: { factory: Factory }) {
           <Badge variant={i.type === 'defect' ? 'danger' : i.type === 'delay' ? 'warning' : 'neutral'}>
             {t(`factories.issueTypes.${i.type}`)}
           </Badge>
-          <span className="min-w-0 flex-1 text-sm font-semibold">{i.title}</span>
+          <span className="order-first min-w-0 basis-full sm:order-none sm:flex-1 text-sm font-semibold">{i.title}</span>
           <span className="text-xs text-muted-foreground tabular-nums">
             {i.orderCode && (
               <>

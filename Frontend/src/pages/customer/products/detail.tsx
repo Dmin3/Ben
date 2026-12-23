@@ -56,7 +56,7 @@ export default function ProductDetail() {
 
       <section className={cn(box, 'flex flex-col gap-5 p-5 sm:flex-row lg:p-6')}>
         <div className="shrink-0 sm:w-56">
-          <PhotoGallery className="aspect-[4/3]" photos={p.images.map((x) => ({ src: photoUrl(p.id, x.id), name: x.name }))} />
+          <PhotoGallery original className="aspect-[4/3]" photos={p.images.map((x) => ({ src: photoUrl(p.id, x.id), name: x.name }))} />
         </div>
         <div className="min-w-0 flex-1 space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-3">

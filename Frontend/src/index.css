@@ -50,7 +50,7 @@
   --navy: #13244b; /* 선택된 필터 칩, 사입 하단 바 */
   --brand-green: #4caf50;
   --divider: #f4f6f9; /* 표 행 구분선 */
-  --subtle-foreground: #8c95a7; /* 표 헤더, 흐린 글자 */
+  --subtle-foreground: #6f778a; /* 표 헤더, 흐린 글자 */
   --warning: #b04a00;
   --warning-soft: #fef3e2;
   --warning-subtle: #fff8ee;
@@ -104,7 +104,7 @@
   --navy: #2c3a5c;
   --brand-green: #4caf50;
   --divider: #222a39;
-  --subtle-foreground: #6f7a8e;
+  --subtle-foreground: #8590a4;
   --warning: #f0a050;
   --warning-soft: #3a2a14;
   --warning-subtle: #261f17;

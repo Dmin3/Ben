@@ -135,9 +135,9 @@ function Sheet({ month, doc, prev }: { month: string; doc?: FinanceDoc<SalesData
                 const money = (v: number) => `${part.currency === 'KRW' ? '₩' : '¥'}${v.toLocaleString('ko-KR')}`
                 return (
                   <tr key={part.key} className="border-b border-divider">
-                    <td className="px-3 py-2.5 font-bold">{t(`${p}.parts.${part.key}`)}</td>
+                    <td className="px-3 py-2.5 font-bold whitespace-nowrap">{t(`${p}.parts.${part.key}`)}</td>
                     <td className="px-3 py-2.5">
-                      <span className={cn('rounded px-1.5 py-0.5 text-xs font-semibold', part.currency === 'KRW' ? 'bg-muted' : 'bg-warning-soft text-warning')}>
+                      <span className={cn('rounded px-1.5 py-0.5 text-xs font-semibold whitespace-nowrap', part.currency === 'KRW' ? 'bg-muted' : 'bg-warning-soft text-warning')}>
                         {t(`${p}.form.currencies.${part.currency}`)}
                       </span>
                     </td>
@@ -150,8 +150,8 @@ function Sheet({ month, doc, prev }: { month: string; doc?: FinanceDoc<SalesData
                     <td className="px-2 py-2.5">
                       <NumberInput className={cell} readOnly={readOnly} value={r.profit} format={money} onChange={set(part.key, 'profit', part.currency)} aria-label={`${t(`${p}.parts.${part.key}`)} ${t(`${p}.form.cols.profit`)}`} />
                     </td>
-                    <td className="px-2 py-2.5"><Input readOnly className={cn(cell, 'bg-muted')} value={won(krw(part.key, r.sales))} aria-label={t(`${p}.form.cols.salesKrw`)} /></td>
-                    <td className="px-2 py-2.5"><Input readOnly className={cn(cell, 'bg-muted')} value={won(krw(part.key, r.profit))} aria-label={t(`${p}.form.cols.profitKrw`)} /></td>
+                    <td className="px-2 py-2.5"><Input readOnly className={cn(cell, 'bg-muted dark:bg-input/80')} value={won(krw(part.key, r.sales))} aria-label={t(`${p}.form.cols.salesKrw`)} /></td>
+                    <td className="px-2 py-2.5"><Input readOnly className={cn(cell, 'bg-muted dark:bg-input/80')} value={won(krw(part.key, r.profit))} aria-label={t(`${p}.form.cols.profitKrw`)} /></td>
                   </tr>
                 )
               })}

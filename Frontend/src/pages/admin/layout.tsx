@@ -60,7 +60,7 @@ export default function AdminLayout() {
   )
 
   // 관리자 화면은 최고관리자·관리자계정만. 로그인이 풀렸으면 관리자 로그인으로, 고객 계정은 고객 홈으로
-  if ((error as { status?: number } | null)?.status === 401) return <Navigate to="/login?as=admin" replace />
+  if ((error as { status?: number } | null)?.status === 401) return <Navigate to="/admin/login" replace />
   if (error) return null
   if (!me) return null
   if (!me.isAdmin) return <Navigate to="/" replace />

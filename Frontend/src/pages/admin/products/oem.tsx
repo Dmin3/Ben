@@ -9,11 +9,12 @@ import { toast } from 'sonner'
 import { FieldError } from '@/components/form/field'
 import { Pager } from '@/components/pager'
 import { PhotoGrid } from '@/components/photo-grid'
+import { Thumb } from '@/components/thumb'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { deleteJson, patchJson, postJson } from '@/lib/api'
-import { categories, categoryLabel } from '@/lib/categories'
+import { categories, categoryLabel, categoryOptions } from '@/lib/categories'
 import { day, num } from '@/lib/format'
 import { useApiDone, useDebounced, usePage } from '@/lib/hooks'
 import { OEM_KEY, photoUploadUrl, photoUrl, useOemProduct, useOemProducts, type OemProduct } from '@/lib/oem'
@@ -45,7 +46,7 @@ const toForm = (o: OemProduct): OemForm => ({
   qualityMemo: o.qualityMemo ?? '',
   visible: o.visible,
 })
-const EMPTY: OemForm = { accountId: '', name: '', category: categories[0].value, factoryId: null, unitPrice: '', moq: '', moqUnit: 'pcs', avgLeadDays: '', quality: null, qualityMemo: '', visible: true }
+const EMPTY: OemForm = { accountId: '', name: '', category: categories[0], factoryId: null, unitPrice: '', moq: '', moqUnit: 'pcs', avgLeadDays: '', quality: null, qualityMemo: '', visible: true }
 const int = (v: string) => (v.trim() ? Number(v.replace(/\D/g, '')) || null : null)
 
 /** 제작상품 쓰기. 실패면 문구를 띄우고 null */
@@ -159,7 +160,7 @@ function Editor({ product, customers, onSaved }: { product?: OemProduct; custome
             name="category"
             label={t(`${p}.fields.category`)}
             // 목록에 없는 예전 값도 고른 상태로 보이게 넣어 둔다
-            options={[...categories, ...(categories.some((c) => c.value === f.category) ? [] : [{ value: f.category, label: f.category }])]}
+            options={[...categoryOptions(), ...(categories.some((c) => c === f.category) ? [] : [{ value: f.category, label: f.category }])]}
           />
           <Pick
             label={t(`${p}.fields.factory`)}
@@ -201,7 +202,7 @@ function Editor({ product, customers, onSaved }: { product?: OemProduct; custome
                 type="button"
                 aria-pressed={f.quality === q}
                 onClick={() => setValue('quality', f.quality === q ? null : q, { shouldValidate: isSubmitted })}
-                className={cn('h-9 rounded-lg border px-3 text-[13px] font-semibold', f.quality === q ? 'border-primary bg-primary-soft text-primary' : 'hover:bg-muted')}
+                className={cn('h-9 rounded-lg border px-3 text-[13px] font-semibold', f.quality === q ? 'border-primary bg-primary-soft text-accent-foreground' : 'hover:bg-muted')}
               >
                 {t(`${p}.quality.${q}`)}
               </button>
@@ -288,14 +289,14 @@ export default function OemProducts() {
     factoryId: factory === ALL ? undefined : factory,
     origin: origin === ALL ? undefined : (origin as OemProduct['origin']),
   }
-  const { data } = useOemProducts({ ...filter, page, pageSize: PAGE_SIZE }, true)
+  const { data } = useOemProducts({ ...filter, sort: 'customer', page, pageSize: PAGE_SIZE }, true)
   const rows = data?.items ?? []
   const total = data?.total ?? 0
   // 쪽을 넘기거나 검색해도 고치던 상품은 그대로 둔다
-  const { data: latest } = useOemProducts({ page: 1, pageSize: 1 }, true)
+  const { data: first } = useOemProducts({ sort: 'customer', page: 1, pageSize: 1 }, true)
   const { data: picked } = useOemProduct(selected === 'new' ? null : selected, true)
-  const editing = selected === 'new' ? undefined : selected ? (rows.find((o) => o.id === selected) ?? picked) : latest?.items[0]
-  // ponytail: 서버에 고객사 순서가 없어 쪽 안에서만 묶는다. 한 고객사가 여러 쪽에 나올 수 있다
+  const editing = selected === 'new' ? undefined : selected ? (rows.find((o) => o.id === selected) ?? picked) : first?.items[0]
+  // 서버가 고객사 이름순으로 준다. 쪽은 건수로 나눠서 경계에 걸린 고객사는 다음 쪽에 이어진다
   const groups = [...new Set(rows.map((o) => o.accountId))].map((id) => ({ id, items: rows.filter((o) => o.accountId === id) }))
   const customers = customerRows.map((c) => ({ value: c.id, label: c.name }))
   const dash = <span className="text-subtle-foreground">-</span>
@@ -316,7 +317,7 @@ export default function OemProducts() {
         desc={t(`${p}.desc`)}
         actions={<Button className="font-bold" onClick={() => setSelected('new')}><Plus /> {t(`${p}.add`)}</Button>}
       />
-      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.9fr)_minmax(360px,1fr)]">
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.9fr)_minmax(360px,1fr)]">
         <Panel title={<>{t(`${p}.listTitle`)} <span className="text-[13px] font-normal text-muted-foreground">{t(`${p}.count`, { count: total })}</span></>}>
           <div className="mb-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_repeat(3,130px)]">
             <Input className="h-10" value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} placeholder={t(`${p}.searchPlaceholder`)} aria-label={t(`${p}.searchPlaceholder`)} />
@@ -357,7 +358,7 @@ export default function OemProducts() {
                         <td className={td}>
                           <div className="flex items-center gap-2.5">
                             <span className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-subtle-foreground">
-                              {o.images[0] ? <img src={photoUrl(o.id, o.images[0].id, true)} alt="" className="size-full object-cover" /> : <ImageIcon className="size-4" />}
+                              {o.images[0] ? <Thumb src={photoUrl(o.id, o.images[0].id, true)} /> : <ImageIcon className="size-4" />}
                             </span>
                             <span>
                               <b className="block text-[13px]">{o.name}</b>

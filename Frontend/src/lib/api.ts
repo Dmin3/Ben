@@ -1,5 +1,5 @@
-/** BE 응답. 실패면 code에 BE 에러 코드 (예: EMAIL_EXISTS), 네트워크 오류는 'default' */
-export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; code: string }
+/** BE 응답. 실패면 code에 BE 에러 코드 (예: EMAIL_EXISTS), 네트워크 오류는 'default'. message는 BE의 한국어 문장 (엑셀 줄 번호처럼 코드에 없는 내용용) */
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; code: string; message?: string }
 
 // Access Token은 15분이면 끝난다. 401이면 Refresh Token(쿠키)으로 한 번 갱신하고 다시 보낸다.
 // BE는 갱신할 때마다 Refresh Token을 바꾸므로 동시에 여러 요청이 401이어도 갱신은 한 번만 한다
@@ -28,7 +28,7 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
     if (res.status === 401 && canRefresh(url) && (await refreshOnce())) res = await send()
     const data = await res.json().catch(() => null)
     if (res.ok) return { ok: true, data: data as T }
-    return { ok: false, status: res.status, code: data?.error?.code ?? 'default' }
+    return { ok: false, status: res.status, code: data?.error?.code ?? 'default', message: data?.error?.message }
   } catch {
     return { ok: false, status: 0, code: 'default' }
   }

@@ -5,7 +5,7 @@ import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-
 import { SuggestInput } from '@/components/form/suggest-input'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { COLORS, orderSizes } from '@/lib/options'
+import { COLORS, optionLabel, optionName, orderSizes } from '@/lib/options'
 import { cn } from '@/lib/utils'
 import { Section } from './form-parts'
 import type { NewOrderForm } from './schema'
@@ -21,7 +21,7 @@ export function QuantitySection() {
   } = useFormContext<NewOrderForm>()
   const { fields, append, remove } = useFieldArray({ control, name: 'quantities' })
   const rows = useWatch({ control, name: 'quantities' })
-  const sizes = orderSizes(useWatch({ control, name: 'category' }) ?? '').map((name) => ({ name }))
+  const sizes = orderSizes(useWatch({ control, name: 'category' }) ?? '')
   const total = rows.reduce((sum, r) => sum + (Number.isFinite(r.qty) ? r.qty : 0), 0)
 
   return (
@@ -43,7 +43,7 @@ export function QuantitySection() {
                   control={control}
                   name={`quantities.${i}.color`}
                   render={({ field: { value, onChange, onBlur, ref } }) => (
-                    <SuggestInput value={value} onChange={onChange} onBlur={onBlur} ref={ref} options={COLORS} label={t('newOrder.fields.color')} placeholder={t('newOrder.fields.colorPlaceholder')} invalid={!!e?.color} />
+                    <SuggestInput value={optionLabel(value)} onChange={(v) => onChange(optionName(v, COLORS.map((c) => c.name)))} onBlur={onBlur} ref={ref} options={COLORS.map((c) => ({ ...c, name: optionLabel(c.name) }))} label={t('newOrder.fields.color')} placeholder={t('newOrder.fields.colorPlaceholder')} invalid={!!e?.color} />
                   )}
                 />
                 {e?.color && <p className="mt-1 text-xs text-destructive">{t(e.color.message as ParseKeys)}</p>}
@@ -53,7 +53,7 @@ export function QuantitySection() {
                   control={control}
                   name={`quantities.${i}.size`}
                   render={({ field: { value, onChange, onBlur, ref } }) => (
-                    <SuggestInput value={value} onChange={onChange} onBlur={onBlur} ref={ref} options={sizes} label={t('newOrder.fields.size')} placeholder={t('newOrder.fields.sizePlaceholder')} invalid={!!e?.size} className="text-center" />
+                    <SuggestInput value={optionLabel(value)} onChange={(v) => onChange(optionName(v, sizes))} onBlur={onBlur} ref={ref} options={sizes.map((name) => ({ name: optionLabel(name) }))} label={t('newOrder.fields.size')} placeholder={t('newOrder.fields.sizePlaceholder')} invalid={!!e?.size} className="text-center" />
                   )}
                 />
                 {e?.size && <p className="mt-1 text-xs text-destructive">{t(e.size.message as ParseKeys)}</p>}

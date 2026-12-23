@@ -1,11 +1,12 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Thumb } from '@/components/thumb'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 
-/** 누르면 크게 보이는 작은 사진. 부모 칸을 꽉 채운다. 사진이 여러 장이면 버튼이나 ← → 키로 넘겨 본다 */
-export function PhotoZoom({ photos, index }: { photos: { src: string; name: string }[]; index: number }) {
+/** 누르면 크게 보이는 작은 사진(썸네일, original이면 원본). 부모 칸을 꽉 채운다. 사진이 여러 장이면 버튼이나 ← → 키로 넘겨 본다 */
+export function PhotoZoom({ photos, index, original }: { photos: { src: string; name: string }[]; index: number; original?: boolean }) {
   const { t } = useTranslation()
   const [at, setAt] = useState(index)
   const shown = photos[at] ?? photos[index]
@@ -16,7 +17,7 @@ export function PhotoZoom({ photos, index }: { photos: { src: string; name: stri
   return (
     <Dialog onOpenChange={(open) => open && setAt(index)}>
       <DialogTrigger aria-label={t('common.viewLarge', { name: photos[index].name })} className="size-full cursor-zoom-in outline-none focus-visible:opacity-70">
-        <img src={photos[index].src} alt="" loading="lazy" className="size-full object-cover" />
+        {original ? <img src={photos[index].src} alt="" loading="lazy" className="size-full object-cover" /> : <Thumb src={photos[index].src} />}
       </DialogTrigger>
       <DialogContent
         className="pb-5 sm:max-w-3xl"

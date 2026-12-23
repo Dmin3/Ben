@@ -5,7 +5,7 @@ import { FilterChips } from '@/components/filter-chips'
 import { Pager } from '@/components/pager'
 import { SearchInput } from '@/components/form/search-input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { categories } from '@/lib/categories'
+import { categories, categoryLabel, categoryOptions as knownCategories } from '@/lib/categories'
 import { useOemProducts, type OemSort } from '@/lib/oem'
 import { useDebounced, usePage } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
@@ -30,8 +30,13 @@ export default function Products() {
   const rows = data?.items ?? []
   const total = data?.total ?? 0
 
-  // ponytail: 서버가 카테고리별 개수를 주지 않아 고른 칩에만 개수를 보여 준다
-  const categoryOptions = [{ value: 'all', label: t('products.categories.all') }, ...categories].map((c) => ({ ...c, count: c.value === category ? total : undefined }))
+  const counts = data?.categoryCounts
+  // 정해진 분류에 없는 값(직접 입력·예전 값)도 상품이 있으면 고를 수 있게 뒤에 붙인다
+  const extra = [...new Set([...Object.keys(counts ?? {}), category])].filter((v) => v !== 'all' && !categories.some((c) => c === v))
+  const categoryOptions = [
+    { value: 'all', label: t('products.categories.all'), count: counts && Object.values(counts).reduce((a, b) => a + b, 0) },
+    ...[...knownCategories(), ...extra.map((v) => ({ value: v, label: categoryLabel(v) }))].map((c) => ({ ...c, count: counts && (counts[c.value] ?? 0) })),
+  ]
   const sortItems = SORTS.map((s) => ({ value: s, label: t(`products.sort.${s}`) }))
 
   return (
@@ -104,7 +109,7 @@ export default function Products() {
       {isPending ? null : rows.length === 0 ? (
         <p className="rounded-2xl bg-card py-16 text-center text-sm text-muted-foreground ring-1 ring-border">{t(q || category !== 'all' ? 'products.empty' : 'products.none')}</p>
       ) : view === 'grid' ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {rows.map((p) => (
             <ProductCard key={p.id} product={p} />
           ))}

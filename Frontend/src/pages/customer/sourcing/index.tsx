@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { yuan } from '@/lib/format'
 import { useDebounced, usePage } from '@/lib/hooks'
+import { optionLabel } from '@/lib/options'
 import { cn } from '@/lib/utils'
 import { ProductTabs } from '../products/tabs'
 import { Choose } from './choose'
@@ -54,13 +55,13 @@ function ItemRow({ item, entry }: { item: SourcingItem; entry?: CartEntry }) {
   }
 
   return (
-    <article className={cn('grid overflow-hidden rounded-2xl bg-card ring-1 lg:grid-cols-[minmax(0,1fr)_400px]', entry ? 'ring-primary' : 'ring-border')}>
+    <article className={cn('grid grid-cols-1 overflow-hidden rounded-2xl bg-card ring-1 lg:grid-cols-[minmax(0,1fr)_400px]', entry ? 'ring-primary' : 'ring-border')}>
       <div className="flex flex-col gap-4 p-4 sm:flex-row">
         <div className="shrink-0 sm:w-52">
           <PhotoGallery photos={item.photos.map((x, n) => ({ src: x.url, name: `${item.code} ${n + 1}` }))} />
         </div>
         <div className="min-w-0 space-y-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-x-2">
             <h2 className="text-lg font-bold">{item.code}</h2>
             {item.name && <span className="truncate text-sm text-muted-foreground">{item.name}</span>}
             {isNew(item) && <Badge variant="danger">{t('sourcing.newBadge')}</Badge>}
@@ -71,11 +72,11 @@ function ItemRow({ item, entry }: { item: SourcingItem; entry?: CartEntry }) {
             <dt className="text-muted-foreground">{t('sourcing.market')}</dt>
             <dd className="font-semibold">{item.source === 'market' ? `${marketLabel(t, item.market)} · ${item.shop}` : t(`sourcing.sources.${item.source}`)}</dd>
             <dt className="text-muted-foreground">{t('sourcing.size')}</dt>
-            <dd>{item.sizes.join(' · ')}</dd>
+            <dd>{item.sizes.map(optionLabel).join(' · ')}</dd>
             <dt className="text-muted-foreground">{t('sourcing.color')}</dt>
             <dd className="flex flex-wrap gap-x-3 gap-y-1">
               {item.colors.map((c) => (
-                <span key={c.name} className="flex items-center gap-1 text-muted-foreground"><Swatch hex={c.hex} />{c.name}</span>
+                <span key={c.name} className="flex items-center gap-1 text-muted-foreground"><Swatch hex={c.hex} />{optionLabel(c.name)}</span>
               ))}
             </dd>
             {item.optionGroups.map((g) => (
@@ -113,8 +114,8 @@ function ItemRow({ item, entry }: { item: SourcingItem; entry?: CartEntry }) {
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="text-muted-foreground">{t('sourcing.inCart')}</span>
             {entry.lines.map((l) => (
-              <span key={l.id} className="rounded-md bg-primary-soft px-2 py-1 font-semibold text-primary tabular-nums">
-                {[l.color, l.size, optionText(l.options)].filter(Boolean).join('/')} {l.qty}
+              <span key={l.id} className="rounded-md bg-primary-soft px-2 py-1 font-semibold text-accent-foreground tabular-nums">
+                {[optionLabel(l.color), optionLabel(l.size), optionText(l.options)].filter(Boolean).join('/')} {l.qty}
               </span>
             ))}
           </div>

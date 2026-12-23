@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
+import { AddressInput } from '@/components/form/address-input'
 import { Field } from '@/components/form/field'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -93,6 +94,7 @@ function CompanyEditForm({ value, read, onSave }: { value: Company; read?: Certi
   const missingNo = !value.businessNo || value.businessNo.includes('*')
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors },
   } = useForm<CompanyForm>({
@@ -135,7 +137,7 @@ function CompanyEditForm({ value, read, onSave }: { value: Company; read?: Certi
         <Input id="c-type" {...register('businessType')} />
       </Field>
       <Field label={t('myInfo.company.address')} htmlFor="c-address" error={errors.address?.message}>
-        <Input id="c-address" {...register('address')} />
+        <Controller control={control} name="address" render={({ field }) => <AddressInput id="c-address" ref={field.ref} value={field.value} onChange={field.onChange} invalid={!!errors.address} />} />
       </Field>
     </DialogForm>
   )

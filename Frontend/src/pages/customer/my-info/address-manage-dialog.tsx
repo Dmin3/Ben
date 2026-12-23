@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useState } from 'react'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
+import { AddressInput } from '@/components/form/address-input'
 import { Field } from '@/components/form/field'
 import { PhoneInput } from '@/components/form/phone-input'
 import { Badge } from '@/components/ui/badge'
@@ -146,6 +147,7 @@ function AddressEditForm({
   const { t } = useTranslation()
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors },
   } = useForm<AddressForm>({
@@ -158,9 +160,8 @@ function AddressEditForm({
       <Field label={t('myInfo.address.name')} htmlFor="a-name" required error={errors.name?.message}>
         <Input id="a-name" placeholder={t('myInfo.address.namePlaceholder')} {...register('name')} aria-invalid={!!errors.name} />
       </Field>
-      {/* ponytail: 주소 검색(우편번호 서비스) 없이 직접 입력. 실제 배송 정확도를 위해 주소 검색 연동 필요 */}
       <Field label={t('myInfo.address.address')} htmlFor="a-address" required error={errors.address?.message}>
-        <Input id="a-address" placeholder={t('myInfo.address.addressPlaceholder')} {...register('address')} aria-invalid={!!errors.address} />
+        <Controller control={control} name="address" render={({ field }) => <AddressInput id="a-address" ref={field.ref} value={field.value} onChange={field.onChange} invalid={!!errors.address} />} />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t('myInfo.address.recipientLabel')} htmlFor="a-recipient" required error={errors.recipient?.message}>

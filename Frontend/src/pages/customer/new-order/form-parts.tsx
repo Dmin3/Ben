@@ -17,7 +17,7 @@ export function Section({
     <Card>
       <CardContent className="space-y-5">
         <div className="flex gap-2.5">
-          <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] font-bold text-primary">
+          <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] font-bold text-accent-foreground">
             {step}
           </span>
           <div>

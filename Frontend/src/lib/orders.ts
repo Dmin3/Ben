@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { OrderKind, OrderStep } from '@/components/order/steps'
 import type { PurchaseOrder, PurchaseOrderItem } from '@/pages/customer/sourcing/data'
+import i18n, { LANGUAGES } from '@/i18n'
 import { deleteJson, getJson, must, patchJson, postJson, qs, type ApiResult } from './api'
 import { kstDate } from './format'
 import { useApiDone } from './hooks'
@@ -77,8 +78,8 @@ const base = (admin: boolean) => (admin ? '/api/admin/orders' : '/api/orders')
 const listUrl = (query: OrderQuery & { filter?: OrderFilter; page?: number; pageSize?: number }, admin: boolean) =>
   `${base(admin)}?${qs({ pageSize: ORDER_PAGE_SIZE, ...query, status: query.status?.join(',') })}`
 
-/** 오더 목록 한 쪽 */
-export function useOrders(query: OrderQuery & { filter?: OrderFilter; page: number }, admin = false) {
+/** 오더 목록 한 쪽. sort가 없으면 최신순, customer는 고객사 이름순 (관리자만) */
+export function useOrders(query: OrderQuery & { filter?: OrderFilter; sort?: 'customer'; page: number; pageSize?: number }, admin = false) {
   return useQuery({
     queryKey: [...ORDERS_KEY, admin ? 'admin' : 'customer', 'list', query],
     queryFn: () => must(getJson<OrderPage>(listUrl(query, admin))),
@@ -94,11 +95,13 @@ export const useOrderCounts = (query: OrderQuery, admin = false) =>
     placeholderData: keepPreviousData,
   }).data
 
-export function useOrder(id: string | undefined, admin = false) {
+/** keep: 다른 오더로 바꿀 때 새 내용이 올 때까지 앞 오더를 그대로 보여 준다 */
+export function useOrder(id: string | undefined, admin = false, keep = false) {
   return useQuery({
     queryKey: [...ORDERS_KEY, admin ? 'admin' : 'customer', 'detail', id],
     queryFn: () => must(getJson<OrderDetail>(`${base(admin)}/${id}`)),
     enabled: !!id,
+    placeholderData: keep ? keepPreviousData : undefined,
     // 없는 오더(400·404)는 다시 물어도 같다
     retry: (count, error) => ![400, 404].includes((error as Error & { status?: number }).status ?? 0) && count < 2,
   })
@@ -152,6 +155,12 @@ export function shortCode(code: string) {
 }
 
 export const fileUrl = (orderId: string, fileId: string, admin = false) => `${base(admin)}/${orderId}/files/${fileId}`
+
+/** "BEN에 맡기기"로 접수한 값인지. 예전 오더는 접수 때 언어로 저장돼 있어 모든 언어와 견준다 */
+export const isBenFactory = (name?: string | null) => LANGUAGES.some((l) => i18n.t('newOrder.factoryBen.name', { lng: l.code }) === name)
+/** 저장은 늘 한국어로, 화면에는 고른 언어로 */
+export const benFactoryName = () => i18n.t('newOrder.factoryBen.name', { lng: 'ko' })
+export const factoryLabel = <T extends string | null | undefined>(name: T) => (isBenFactory(name) ? i18n.t('newOrder.factoryBen.name') : name)
 
 export type BadgeStatus = 'needs_check' | 'delayed' | 'reviewing' | 'quote_pending' | 'shipping' | 'normal' | 'completed' | 'rejected'
 

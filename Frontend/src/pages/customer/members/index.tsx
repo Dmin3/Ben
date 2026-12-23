@@ -17,7 +17,7 @@ function Initial({ name, muted }: { name: string; muted?: boolean }) {
       className={
         muted
           ? 'flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-bold text-muted-foreground'
-          : 'flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-bold text-primary'
+          : 'flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-soft text-sm font-bold text-accent-foreground'
       }
     >
       {name[0]}

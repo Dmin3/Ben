@@ -61,9 +61,11 @@ export const fileUrl = (factoryId: string, fileId: string) => `${base(factoryId)
 export function useFactoryActions(id?: string) {
   const done = useApiDone('adminPages.factories.errors', KEY)
   return {
-    /** 새로 만들면 만든 공장 id */
-    save: async (input: FactoryInput) => {
-      const saved = await done(id ? await putJson<AdminFactory>(base(id), input) : await postJson<AdminFactory>('/api/admin/factories', input))
+    /** 새로 만들면 만든 공장 id. onCodeTaken: 공장 코드가 겹칠 때 (칸 아래에도 표시) */
+    save: async (input: FactoryInput, onCodeTaken: () => void) => {
+      const res = id ? await putJson<AdminFactory>(base(id), input) : await postJson<AdminFactory>('/api/admin/factories', input)
+      if (!res.ok && res.code === 'ALREADY_EXISTS') onCodeTaken()
+      const saved = await done(res)
       return saved && saved !== true ? saved.id : null
     },
     connect: async (accountId: string, status: 'ACTIVE' | 'ARCHIVED') => done(await putJson(`${base(id!)}/accounts/${accountId}`, { status })),
