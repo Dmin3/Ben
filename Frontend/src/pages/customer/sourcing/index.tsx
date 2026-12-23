@@ -194,11 +194,11 @@ export default function Sourcing() {
       )}
 
       {cart.length > 0 && (
-        <div className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] flex items-center gap-x-4 rounded-2xl bg-navy px-4 py-3 text-white shadow-lg sm:gap-x-8 sm:px-6 sm:py-4 lg:bottom-4">
+        <div className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] flex items-center gap-x-3 rounded-2xl bg-navy px-4 py-3 break-keep text-white shadow-lg sm:gap-x-8 sm:px-6 sm:py-4 lg:bottom-4">
           <ShoppingCart className="hidden size-6 sm:block" />
           <div>
             <div className="text-xs text-white/70">{t('sourcing.bar.cart')}</div>
-            <b className="sm:text-lg">{t('sourcing.bar.items', { count: cart.length })}</b>
+            <b className="whitespace-nowrap sm:text-lg">{t('sourcing.bar.items', { count: cart.length })}</b>
           </div>
           <div className="hidden sm:block">
             <div className="text-xs text-white/70">{t('sourcing.bar.qty')}</div>
@@ -206,7 +206,7 @@ export default function Sourcing() {
           </div>
           <div>
             <div className="text-xs text-white/70">{t('sourcing.bar.amount')}</div>
-            <b className="tabular-nums sm:text-lg">{yuan(cartAmount)}</b>
+            <b className="whitespace-nowrap tabular-nums sm:text-lg">{yuan(cartAmount)}</b>
           </div>
           <Button variant="outline" className="ml-auto h-10 shrink-0 border-0 bg-white px-3 font-bold text-navy hover:bg-white/90 dark:bg-white dark:hover:bg-white/90 sm:h-11 sm:px-5" nativeButton={false} render={<Link to="/products/sourcing/cart" />}>
             {t('sourcing.bar.go')} <ChevronRight />

@@ -123,7 +123,7 @@ export function AddressManageDialog({ addresses }: { addresses: Address[] }) {
       <button
         type="button"
         onClick={() => setEditing('new')}
-        className="w-full rounded-xl border border-dashed py-3 text-sm font-semibold text-primary hover:bg-accent"
+        className="w-full rounded-xl border border-dashed py-3 text-sm font-semibold text-primary hover:bg-accent hover:text-accent-foreground"
       >
         {t('myInfo.address.add')}
       </button>

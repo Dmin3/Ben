@@ -13,7 +13,8 @@ import { factoryLabel, shortCode } from '@/lib/orders'
 import { cn } from '@/lib/utils'
 import type { HomeFilter, HomeOrder } from './data'
 
-const COLS = 'grid grid-cols-[170px_minmax(0,1fr)_130px_90px_80px_20px] items-center gap-4'
+/** 휴대폰: 이름 옆에 납기·상태, 그 아래 진행률 / sm부터 한 줄 표 */
+const COLS = 'items-center gap-x-3 gap-y-1.5 sm:grid-cols-[170px_minmax(0,1fr)_130px_90px_80px_20px] sm:gap-4'
 
 /** 진행률 막대 + % */
 export function RateBar({ value }: { value: number }) {
@@ -80,8 +81,8 @@ export function OrderTable({ orders }: { orders: HomeOrder[] }) {
       </CardHeader>
 
       <CardContent className="overflow-x-auto">
-        <div className="min-w-[880px]">
-          <div className={cn(COLS, 'border-b px-2 pb-2.5 text-xs text-subtle-foreground')}>
+        <div className="sm:min-w-[880px]">
+          <div className={cn(COLS, 'hidden border-b px-2 pb-2.5 sm:grid text-xs text-subtle-foreground')}>
             <span>{t('home.orders.colOrder')}</span>
             <span>{t('home.orders.colProgress')}</span>
             <span>{t('home.orders.colRate')}</span>
@@ -97,9 +98,9 @@ export function OrderTable({ orders }: { orders: HomeOrder[] }) {
               tabIndex={0}
               onClick={() => navigate(`/orders/${o.id}`)}
               onKeyDown={(e) => e.key === 'Enter' && navigate(`/orders/${o.id}`)}
-              className={cn(COLS, 'cursor-pointer border-b border-divider px-2 py-3 hover:bg-muted/60')}
+              className={cn(COLS, 'grid cursor-pointer grid-cols-[minmax(0,1fr)_auto_16px] border-b border-divider py-3 sm:px-2 hover:bg-muted/60')}
             >
-              <div className="min-w-0">
+              <div className="min-w-0 max-sm:row-span-2">
                 <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   {kind === 'all' && <KindBadge kind={o.kind} />}
                   <span title={o.orderCode}>{shortCode(o.orderCode)}</span>
@@ -110,18 +111,25 @@ export function OrderTable({ orders }: { orders: HomeOrder[] }) {
                 </div>
               </div>
 
-              {reviewing(o) ? (
-                <span className="text-[13px] text-muted-foreground">{t('order.quoteReviewing')}</span>
-              ) : (
-                <OrderProgress kind={o.kind} current={o.step} delayed={o.delayed} />
-              )}
-              {reviewing(o) ? <span className="text-subtle-foreground">-</span> : <RateBar value={o.progress} />}
+              <div className="max-sm:hidden">
+                {reviewing(o) ? (
+                  <span className="text-[13px] text-muted-foreground">{t('order.quoteReviewing')}</span>
+                ) : (
+                  <OrderProgress kind={o.kind} current={o.step} delayed={o.delayed} />
+                )}
+              </div>
+              <div className={cn('max-sm:col-span-full max-sm:row-start-3', reviewing(o) && 'max-sm:hidden')}>
+                {reviewing(o) ? <span className="text-subtle-foreground">-</span> : <RateBar value={o.progress} />}
+              </div>
 
-              <span className={cn('text-[13px] tabular-nums', o.delayed && 'font-semibold text-destructive')}>
+              <span className={cn('text-[13px] tabular-nums max-sm:col-start-2 max-sm:row-start-1 max-sm:text-right max-sm:text-xs', o.delayed && 'font-semibold text-destructive')}>
+                <span className="sm:hidden">{t('home.orders.colDue')} </span>
                 {o.dueDate ? day(o.dueDate) : t('common.tbd')}
               </span>
-              <OrderStatusBadge status={o.status} />
-              <ChevronRight className="size-4 text-subtle-foreground" />
+              <div className="max-sm:col-start-2 max-sm:row-start-2 max-sm:justify-self-end">
+                <OrderStatusBadge status={o.status} />
+              </div>
+              <ChevronRight className="size-4 text-subtle-foreground max-sm:col-start-3 max-sm:row-span-2 max-sm:row-start-1" />
             </div>
           ))}
         </div>

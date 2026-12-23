@@ -24,7 +24,7 @@ export default function CustomerHome() {
     <div className="space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-4 pb-2">
         <div>
-          <h1 className="text-[22px] font-bold">{t('home.greeting', { name: me?.name ?? '' })}</h1>
+          <h1 className="text-[22px] font-bold break-keep">{t('home.greeting', { name: me?.name ?? '' })}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             <Trans i18nKey="home.pending" count={todos.length} components={{ b: <b className="text-warning" /> }} />
           </p>

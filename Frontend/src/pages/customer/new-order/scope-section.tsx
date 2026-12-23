@@ -48,7 +48,7 @@ function FactoryPick({ current }: { current?: string }) {
                     <span className="text-sm font-bold">{f.value === 'ben' ? t('newOrder.factoryBen.name') : f.name}</span>
                     {f.history !== undefined && <Badge variant="success">{t('newOrder.factoryHistory', { count: f.history })}</Badge>}
                   </div>
-                  <div className="truncate text-xs text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     {f.value === 'ben' ? t('newOrder.factoryBen.description') : f.description}
                   </div>
                 </div>
