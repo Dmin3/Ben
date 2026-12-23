@@ -3,7 +3,7 @@ import i18n from '@/i18n'
 import { refreshOnce } from './api'
 
 /**
- * 파일 받기 (첨부·CSV·인보이스). 로그인 쿠키로 받아 브라우저 저장으로 넘긴다.
+ * 파일 받기 (첨부·엑셀·인보이스). 로그인 쿠키로 받아 브라우저 저장으로 넘긴다.
  * 링크 이동과 달리 401이면 토큰을 갱신하고, 실패하면 화면을 떠나지 않고 이유를 토스트로 알린다
  */
 export async function download(url: string) {

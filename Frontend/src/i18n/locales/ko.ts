@@ -72,6 +72,7 @@ const ko = {
     cny: '{{amount}} 위안',
   },
   order: {
+    purchaseName: '사입 주문',
     errors: {
       default: '처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
       STALE_ORDER: '다른 사람이 먼저 바꿨어요. 최신 내용으로 다시 불러왔어요.',
@@ -344,11 +345,18 @@ const ko = {
   bulkUpload: {
     description: '우리 회사 엑셀 양식 그대로 올려주세요. BEN 담당자가 확인해 품목별 오더로 등록하고 견적을 안내해드려요.',
     choose: '파일 선택',
-    chooseHint: '엑셀, CSV, PDF, 이미지 · 여러 개 가능',
+    chooseHint: '엑셀, CSV, PDF, 이미지 · 10개, 합쳐서 10MB까지',
     memo: '요청 메모',
     memoPlaceholder: '예: 4개 품목 같이 진행 부탁드려요. 납기는 파일에 적어두었습니다.',
     submit: '보내기',
     submitted: '파일을 보냈어요. 담당자가 확인 후 견적을 안내해드려요',
+    errors: {
+      default: '보내지 못했어요. 잠시 후 다시 시도해 주세요.',
+      FILE_LIMIT: '파일은 10개, 합쳐서 10MB까지 보낼 수 있어요.',
+      FILE_TOO_LARGE: '파일은 10개, 합쳐서 10MB까지 보낼 수 있어요.',
+      INVALID_FILE: '비어 있거나 10MB가 넘는 파일이 있어요.',
+      INVALID_FILE_TYPE: '열 수 없는 파일이 있어요. 엑셀, CSV, PDF, JPG, PNG, WebP 파일인지 확인해 주세요.',
+    },
   },
   admin: {
     badge: '관리자',
@@ -678,6 +686,7 @@ const ko = {
     tabEmpty: '내역이 없어요.',
   },
   deposit: {
+    descriptions: { PURCHASE_ORDER: '사입 상품 주문' },
     balance: '현재 예치금 잔액',
     asOf: '{{date}} 기준 · 단위 CNY',
     totalCharged: '누적 충전',
@@ -843,6 +852,8 @@ const ko = {
     dueDateFuture: '오늘 이후 날짜를 선택해 주세요',
     files: '작업지시서나 참고 이미지를 1개 이상 올려주세요',
     filesMax: '파일은 10개까지 올릴 수 있어요',
+    uploadFile: '보낼 파일을 1개 이상 골라 주세요',
+    filesTotal: '파일은 모두 합쳐 10MB까지 보낼 수 있어요',
     color: '색상을 입력해 주세요',
     size: '사이즈를 입력해 주세요',
     qty: '수량을 입력해 주세요',

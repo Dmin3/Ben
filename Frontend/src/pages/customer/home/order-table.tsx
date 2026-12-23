@@ -101,11 +101,12 @@ export function OrderTable({ orders }: { orders: HomeOrder[] }) {
               className={cn(COLS, 'grid cursor-pointer grid-cols-[minmax(0,1fr)_auto_16px] border-b border-divider py-3 sm:px-2 hover:bg-muted/60')}
             >
               <div className="min-w-0 max-sm:row-span-2">
+                {/* 사입은 서버가 이름을 한국어 "사입 주문"으로 고정해 보낸다 */}
                 <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   {kind === 'all' && <KindBadge kind={o.kind} />}
                   <span title={o.orderCode}>{shortCode(o.orderCode)}</span>
                 </div>
-                <div className="truncate text-sm font-bold">{o.name}</div>
+                <div className="truncate text-sm font-bold">{o.kind === 'purchase' ? t('order.purchaseName') : o.name}</div>
                 <div className="text-xs text-muted-foreground">
                   {[factoryLabel(o.factory), o.quantity && t('units.pcs', { qty: num(o.quantity) })].filter(Boolean).join(' · ')}
                 </div>

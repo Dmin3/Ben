@@ -19,7 +19,7 @@ import {
   CAPITAL_ITEMS,
   KRW_HOLDINGS,
   capitalTotals,
-  csvUrl,
+  exportUrl,
   decodeCapital,
   emptyCapital,
   encodeCapital,
@@ -216,7 +216,7 @@ function Sheet({ month, doc, prev }: { month: string; doc?: FinanceDoc<CapitalDa
             : t(`${p}.notSaved`)}
         </p>
         {doc && (
-          <Button variant="outline" className="h-11" onClick={() => download(csvUrl('capital', month))}>
+          <Button variant="outline" className="h-11" onClick={() => download(exportUrl('capital', month))}>
             {t('adminPages.finance.csv')}
           </Button>
         )}

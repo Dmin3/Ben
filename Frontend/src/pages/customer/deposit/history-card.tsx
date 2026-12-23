@@ -16,7 +16,7 @@ type Period = (typeof PERIODS)[number]
 
 const COLS = 'sm:grid sm:grid-cols-[48px_100px_minmax(0,1fr)_130px_130px] sm:items-center sm:gap-4'
 
-/** 입출금 내역: 입금/출금 필터, 기간, 엑셀(CSV) 다운로드, 페이지 나눔. 거르기·페이지는 서버가 한다 */
+/** 입출금 내역: 입금/출금 필터, 기간, 엑셀 다운로드, 페이지 나눔. 거르기·페이지는 서버가 한다 */
 export function HistoryCard() {
   const { t } = useTranslation()
   const [type, setType] = useState<TxFilter['type']>('all')
@@ -95,7 +95,7 @@ export function HistoryCard() {
                 </span>
                 <span className="w-full text-xs text-muted-foreground tabular-nums sm:w-auto sm:text-sm sm:text-foreground">{day(x.date)}</span>
                 <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="font-medium">{x.description}</span>
+                  <span className="font-medium">{x.descriptionCode ? t(`deposit.descriptions.${x.descriptionCode}`) : x.description}</span>
                   <Badge variant={x.type === 'in' ? 'info' : 'neutral'}>{t(`deposit.filters.${x.type}`)}</Badge>
                   {x.orderId && <span className="text-xs text-subtle-foreground tabular-nums">{x.orderId}</span>}
                 </span>

@@ -16,7 +16,7 @@ import { panel } from '../styles'
 import { PageHead } from '../ui'
 import {
   SALES_PARTS,
-  csvUrl,
+  exportUrl,
   decodeSales,
   emptySales,
   encodeSales,
@@ -96,7 +96,7 @@ function Sheet({ month, doc, prev }: { month: string; doc?: FinanceDoc<SalesData
         desc={t(readOnly ? `${p}.form.lockedDesc` : `${p}.form.desc`)}
         actions={
           <>
-            {doc && <Button variant="outline" onClick={() => download(csvUrl('sales', month))}>{t('adminPages.finance.csv')}</Button>}
+            {doc && <Button variant="outline" onClick={() => download(exportUrl('sales', month))}>{t('adminPages.finance.csv')}</Button>}
             {readOnly ? (
               <Button variant="outline" onClick={unlock}>{t('adminPages.capital.reopen')}</Button>
             ) : (

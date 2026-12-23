@@ -31,6 +31,8 @@ export type Transaction = {
   /** YYYY-MM-DD */
   date: string
   description: string
+  /** 서버가 한국어로 적은 고정 문구의 구분. 있으면 고른 언어로 보여 준다 */
+  descriptionCode: 'PURCHASE_ORDER' | null
   type: 'in' | 'out'
   orderId: string | null
   /** 입금은 +, 출금은 - */
@@ -93,6 +95,6 @@ export const useTransactions = (f: TxFilter, page: number) =>
     placeholderData: keepPreviousData,
   })
 
-/** 같은 필터의 전체 내역 CSV (BE가 만든다) */
+/** 같은 필터의 전체 내역 엑셀(.xlsx) (BE가 만든다) */
 export const exportUrl = (f: TxFilter) => `/api/deposit/transactions/export?${params(f)}`
 export const invoiceUrl = (id: string) => `/api/deposit/invoices/${id}/download`

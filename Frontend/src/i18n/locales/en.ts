@@ -74,6 +74,7 @@ const en: PluralMessages = {
     cny: '{{amount}} CNY',
   },
   order: {
+    purchaseName: 'Sourcing order',
     errors: {
       default: 'Something went wrong. Please try again shortly.',
       STALE_ORDER: 'Someone changed this order first. We reloaded the latest version.',
@@ -352,11 +353,18 @@ const en: PluralMessages = {
   bulkUpload: {
     description: 'Upload your own Excel order sheet as is. Your BEN manager will register each item as an order and send a quote.',
     choose: 'Choose files',
-    chooseHint: 'Excel, CSV, PDF, images · multiple allowed',
+    chooseHint: 'Excel, CSV, PDF, images · up to 10 files, 10 MB in total',
     memo: 'Notes',
     memoPlaceholder: 'e.g. Please run all 4 items together. Due dates are in the file.',
     submit: 'Send',
     submitted: 'Files sent. Your manager will review them and send a quote',
+    errors: {
+      default: "We couldn't send your files. Please try again shortly.",
+      FILE_LIMIT: 'You can send up to 10 files, 10 MB in total.',
+      FILE_TOO_LARGE: 'You can send up to 10 files, 10 MB in total.',
+      INVALID_FILE: 'A file is empty or larger than 10 MB.',
+      INVALID_FILE_TYPE: "A file couldn't be read. Please use Excel, CSV, PDF, JPG, PNG or WebP files.",
+    },
   },
   admin: {
     badge: 'Admin',
@@ -689,6 +697,7 @@ const en: PluralMessages = {
     tabEmpty: 'Nothing here yet.',
   },
   deposit: {
+    descriptions: { PURCHASE_ORDER: 'Sourcing product order' },
     balance: 'Current deposit balance',
     asOf: 'As of {{date}} · CNY',
     totalCharged: 'Total charged',
@@ -854,6 +863,8 @@ const en: PluralMessages = {
     dueDateFuture: 'Select today or a later date',
     files: 'Upload at least one tech pack or reference image',
     filesMax: 'Up to 10 files',
+    uploadFile: 'Choose at least one file',
+    filesTotal: 'Files can be up to 10 MB in total',
     color: 'Enter a color',
     size: 'Enter a size',
     qty: 'Enter a quantity',

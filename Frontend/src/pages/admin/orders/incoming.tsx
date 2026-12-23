@@ -23,8 +23,10 @@ import { confirmSchema, type ConfirmForm } from '../schema'
 import { panel } from '../styles'
 import { FormPick, PageHead, StatusChips } from '../ui'
 import { Attachments } from './attachments'
+import { Submissions } from './submissions'
+import { useSubmissionCount, type SubmissionStatus } from './submissions-data'
 
-type Tab = 'waiting' | 'info_requested'
+type Tab = 'waiting' | 'info_requested' | 'files'
 const p = 'adminPages.incoming'
 const PAGE_SIZE = 10
 
@@ -184,15 +186,16 @@ function Detail({ selected, rows, onDone }: { selected: ApiOrder; rows: ApiOrder
   )
 }
 
-/** 신규 오더 확인: 왼쪽 접수 목록(검토·보완 중), 오른쪽 선택한 오더 확인·배정 */
+/** 신규 오더 확인: 왼쪽 접수 목록(검토·보완 중), 오른쪽 선택한 오더 확인·배정. "고객 양식 파일"은 엑셀로 일괄 등록한 접수 */
 export default function IncomingOrders() {
   const { t } = useTranslation()
   const [tab, setTab] = useState<Tab>('waiting')
   const [kind, setKind] = useState<KindTab>('all')
+  const [handled, setHandled] = useState<SubmissionStatus>('PENDING')
   const [selectedId, setSelectedId] = useState<string>()
   const [page, setPage] = usePage(tab, kind)
   const k = kind === 'all' ? undefined : kind
-  const { data } = useOrders({ status: [tab === 'waiting' ? 'pending' : 'needs_info'], kind: k, page, pageSize: PAGE_SIZE }, true)
+  const { data } = useOrders({ status: [tab === 'info_requested' ? 'needs_info' : 'pending'], kind: k, page, pageSize: PAGE_SIZE }, true)
   const rows = data?.items ?? []
   const selected = rows.find((o) => o.id === selectedId) ?? rows[0]
 
@@ -203,9 +206,11 @@ export default function IncomingOrders() {
     purchase: useOrderCounts({ ...both, kind: 'purchase' }, true)?.all,
     logistics: useOrderCounts({ ...both, kind: 'logistics' }, true)?.all,
   }
+  const submissions = { PENDING: useSubmissionCount('PENDING'), COMPLETED: useSubmissionCount('COMPLETED') }
   const tabs = [
     { value: 'waiting' as const, label: t(`${p}.tabs.waiting`), count: useOrderCounts({ status: ['pending'], kind: k }, true)?.all },
     { value: 'info_requested' as const, label: t(`${p}.tabs.info_requested`), count: useOrderCounts({ status: ['needs_info'], kind: k }, true)?.all },
+    { value: 'files' as const, label: t(`${p}.tabs.files`), count: submissions.PENDING },
   ]
 
   return (
@@ -213,19 +218,29 @@ export default function IncomingOrders() {
       <PageHead crumb={t(`${p}.crumb`)} title={t(`${p}.title`)} desc={t(`${p}.desc`)} />
       <div className="mb-4 flex flex-wrap items-center gap-3">
         {/* 시안: 종류는 남색 채움 칩, 상태는 파란 둥근 칩 */}
-        <FilterChips
-          options={(['all', ...ORDER_KINDS] as const).map((k) => ({
-            value: k,
-            label: t(`adminPages.orders.kinds.${k}`),
-            count: counts[k],
-          }))}
-          value={kind}
-          onChange={setKind}
-        />
+        {tab === 'files' ? (
+          <FilterChips
+            options={(['PENDING', 'COMPLETED'] as const).map((s) => ({ value: s, label: t(`${p}.submissions.status.${s}`), count: submissions[s] }))}
+            value={handled}
+            onChange={setHandled}
+          />
+        ) : (
+          <FilterChips
+            options={(['all', ...ORDER_KINDS] as const).map((k) => ({
+              value: k,
+              label: t(`adminPages.orders.kinds.${k}`),
+              count: counts[k],
+            }))}
+            value={kind}
+            onChange={setKind}
+          />
+        )}
         <StatusChips options={tabs} value={tab} onChange={setTab} />
       </div>
 
-      {rows.length === 0 ? (
+      {tab === 'files' ? (
+        <Submissions status={handled} />
+      ) : rows.length === 0 ? (
         <p className={cn(panel, 'py-16 text-center text-sm text-muted-foreground')}>{t(`${p}.empty`)}</p>
       ) : (
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">

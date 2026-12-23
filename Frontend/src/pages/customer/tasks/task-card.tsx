@@ -55,7 +55,7 @@ export function TaskCard({ order: o }: { order: ApiOrder }) {
               </Link>
               <OrderStatusBadge status={badgeOf(o)} />
             </div>
-            <MetaLine items={[factoryLabel(o.details.supplier ?? o.details.factory), o.productName, qty ? t('units.pcs', { qty: num(qty) }) : undefined]} />
+            <MetaLine items={[factoryLabel(o.details.supplier ?? o.details.factory), o.kind === 'purchase' ? t('order.purchaseName') : o.productName, qty ? t('units.pcs', { qty: num(qty) }) : undefined]} />
             <div className="text-[13px] text-muted-foreground">
               {o.details.dueDate && t(reviewing ? 'tasks.requestedArrival' : 'tasks.due', { date: day(o.details.dueDate) })}
             </div>

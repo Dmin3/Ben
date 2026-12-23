@@ -6,7 +6,7 @@ import { useApiDone } from '@/lib/hooks'
 // 재무 (BE docs/operations-api.md "재무", 최고관리자 전용). 월마다 문서 하나, 금액은 전부 CNY 문자열
 //
 // ponytail: BE 줄에는 key·label·금액(CNY)만 있다. 시안의 원화 금액·환율·CBM 칸이 없어서
-// 금액은 위안으로 바꿔 저장하고(BE 합계·CSV가 맞도록) 원화·환율·CBM은 label 끝에 " · ₩… · 환율 …"로 적어 다시 읽는다.
+// 금액은 위안으로 바꿔 저장하고(BE 합계·엑셀이 맞도록) 원화·환율·CBM은 label 끝에 " · ₩… · 환율 …"로 적어 다시 읽는다.
 // BE가 rate·krw·cbm 칸을 주면 encode/decode만 바꾼다
 
 export type FinanceKind = 'capital' | 'sales'
@@ -39,7 +39,7 @@ export const useFinanceList = <D>(kind: FinanceKind, year?: string) =>
     queryFn: async () => (await must(getJson<{ items: FinanceDoc<D>[] }>(`${base(kind)}?pageSize=100${year ? `&year=${year}` : ''}`))).items,
   })
 
-export const csvUrl = (kind: FinanceKind, month: string) => `${base(kind)}/${month}/export`
+export const exportUrl = (kind: FinanceKind, month: string) => `${base(kind)}/${month}/export`
 
 /** 저장·확정·재개방. 실패면 문구를 띄우고 null */
 export function useFinanceActions(kind: FinanceKind) {
