@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
+import { SearchResults } from '@/components/search-results'
 import { getJson, must } from '@/lib/api'
 import { day } from '@/lib/format'
 
@@ -17,7 +18,7 @@ export default function CustomerSearch() {
   })
   const groups = [
     { key: 'notices', items: (data?.notices ?? []).map((n) => ({ id: n.id, label: n.title, note: day(n.startsAt), to: `/notices?id=${n.id}` })) },
-    { key: 'factories', items: (data?.factories ?? []).map((f) => ({ id: f.id, label: f.name, note: '', to: `/factories/${f.id}` })) },
+    { key: 'factories', items: (data?.factories ?? []).map((f) => ({ id: f.id, label: f.name, to: `/factories/${f.id}` })) },
   ] as const
   const status = !q || isError ? (isError ? 'error' : 'empty') : isPending ? 'loading' : groups.every((g) => g.items.length === 0) ? 'empty' : null
 
@@ -36,20 +37,7 @@ export default function CustomerSearch() {
               <h2 className="mb-2 font-bold">
                 {t(`searchPage.groups.${g.key}`)} <span className="text-muted-foreground">{g.items.length}</span>
               </h2>
-              {g.items.length === 0 ? (
-                <p className="py-4 text-center text-sm text-muted-foreground">-</p>
-              ) : (
-                <ul className="divide-y divide-divider">
-                  {g.items.map((it) => (
-                    <li key={it.id}>
-                      <Link to={it.to} className="flex items-center gap-2 py-2.5 text-sm hover:underline">
-                        <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                        <span className="text-xs text-muted-foreground tabular-nums">{it.note}</span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <SearchResults items={g.items} />
             </section>
           ))}
         </div>

@@ -14,7 +14,7 @@ import { KIND_STEPS, ORDER_KINDS, type OrderKind } from '@/components/order/step
 import { useAdminDashboard, type AdminDashboard, type AdminIssue } from './dashboard'
 import { noticeState, useNotices } from './settings/data'
 import { panel } from './styles'
-import { Panel } from './ui'
+import { ChartLegend, Panel } from './ui'
 import { useAdminUser } from './me'
 import { useFirstAdminTour } from './tour'
 
@@ -127,16 +127,7 @@ function MonthlyChart({ year, monthly }: Pick<AdminDashboard, 'year' | 'monthly'
   return (
     <Panel
       title={t('adminPages.home.monthly')}
-      action={
-        <div className="flex gap-3 text-xs text-muted-foreground">
-          {(['prev', 'curr'] as const).map((k) => (
-            <span key={k} className="flex items-center gap-1.5">
-              <span className="size-2.5 rounded-sm" style={{ background: config[k].color }} />
-              {config[k].label}
-            </span>
-          ))}
-        </div>
-      }
+      action={<ChartLegend config={config} />}
     >
       <ChartContainer config={config} className="aspect-auto h-60 w-full">
         <BarChart data={data} margin={{ left: -16, right: 0 }} barGap={2}>

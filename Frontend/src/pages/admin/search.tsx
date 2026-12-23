@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
+import { SearchResults } from '@/components/search-results'
 import { getJson, must } from '@/lib/api'
 import { day } from '@/lib/format'
 import { PageHead, Panel } from './ui'
@@ -38,20 +39,7 @@ export default function AdminSearch() {
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           {groups.map((g) => (
             <Panel key={g.key} title={`${t(`adminPages.searchPage.groups.${g.key}`)} ${g.items.length}`}>
-              {g.items.length === 0 ? (
-                <p className="py-4 text-center text-sm text-muted-foreground">-</p>
-              ) : (
-                <ul className="divide-y divide-divider">
-                  {g.items.map((it) => (
-                    <li key={it.id}>
-                      <Link to={it.to} className="flex items-center gap-2 py-2.5 text-sm hover:underline">
-                        <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                        {'note' in it && <span className="text-xs text-muted-foreground tabular-nums">{it.note}</span>}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <SearchResults items={g.items} />
             </Panel>
           ))}
         </div>

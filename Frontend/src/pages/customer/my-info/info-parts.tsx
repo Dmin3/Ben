@@ -1,7 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import type { FormEventHandler, ReactNode } from 'react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import type { MyAddress } from './data'
 
 /** 라벨 + 값 한 줄 */
 export function InfoRow({ label, children }: { label: string; children: ReactNode }) {
@@ -10,6 +12,23 @@ export function InfoRow({ label, children }: { label: string; children: ReactNod
       <dt className="w-28 shrink-0 text-muted-foreground">{label}</dt>
       <dd className="min-w-0 break-keep">{children}</dd>
     </div>
+  )
+}
+
+/** 배송지 이름·주소·받는 사람 */
+export function AddressText({ address }: { address: MyAddress }) {
+  const { t } = useTranslation()
+  return (
+    <>
+      <div className="flex items-center gap-1.5">
+        <span className="text-sm font-bold">{address.name}</span>
+        {address.isDefault && <Badge variant="info">{t('myInfo.address.default')}</Badge>}
+      </div>
+      <div className="mt-1 text-[13px] text-muted-foreground">{address.address}</div>
+      <div className="text-[13px] text-muted-foreground">
+        {t('myInfo.address.recipient', { name: address.recipient })} · <span className="tabular-nums">{address.phone}</span>
+      </div>
+    </>
   )
 }
 

@@ -75,6 +75,21 @@ export function CompanyFields() {
   )
 }
 
+/** 합류할 회사 코드 (서브 가입, 간편 가입 합류 공통) */
+export function InvitationCodeInput() {
+  const { t } = useTranslation()
+  return (
+    <FormInput
+      name="invitationCode"
+      label={t('signup.accountCode')}
+      autoCapitalize="characters"
+      spellCheck={false}
+      placeholder="ABCD1234EFGH"
+      hint={t('signup.joinCodeHint')}
+    />
+  )
+}
+
 export function SectionTitle({ children }: { children: ReactNode }) {
   return <h2 className="border-b pb-2 text-sm font-bold text-muted-foreground">{children}</h2>
 }

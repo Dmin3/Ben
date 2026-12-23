@@ -1,9 +1,9 @@
-import { Clock } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { KindBadge } from '@/components/order/kind-badge'
 import { OrderProgress } from '@/components/order/order-progress'
 import { OrderStatusBadge } from '@/components/order/order-status-badge'
+import { ReviewingNotice } from '@/components/order/reviewing-notice'
 import { day, num } from '@/lib/format'
 import { badgeOf, factoryLabel, isDelayed, shortCode, totalQty, type ApiOrder } from '@/lib/orders'
 import { cn } from '@/lib/utils'
@@ -55,7 +55,7 @@ export function TaskCard({ order: o }: { order: ApiOrder }) {
               </Link>
               <OrderStatusBadge status={badgeOf(o)} />
             </div>
-            <MetaLine items={[factoryLabel(o.details.supplier ?? o.details.factory), o.productName, qty ? t('units.pcs', { qty: num(qty) }) : undefined]} />
+            <MetaLine items={[factoryLabel(o.details.supplier ?? o.details.factory), o.kind === 'purchase' ? t('order.purchaseName') : o.productName, qty ? t('units.pcs', { qty: num(qty) }) : undefined]} />
             <div className="text-[13px] text-muted-foreground">
               {o.details.dueDate && t(reviewing ? 'tasks.requestedArrival' : 'tasks.due', { date: day(o.details.dueDate) })}
             </div>
@@ -90,17 +90,7 @@ export function TaskCard({ order: o }: { order: ApiOrder }) {
           </div>
         )}
 
-        {reviewing && (
-          <div className="flex items-center gap-3.5 rounded-xl bg-accent px-4 py-4">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-card text-primary">
-              <Clock className="size-5" />
-            </span>
-            <div className="min-w-0">
-              <div className="text-sm font-bold">{t('tasks.reviewing.title')}</div>
-              <div className="mt-0.5 text-xs text-muted-foreground">{t('tasks.reviewing.description')}</div>
-            </div>
-          </div>
-        )}
+        {reviewing && <ReviewingNotice />}
       </div>
 
       {/* 오른쪽(모바일은 아래): 동작 버튼 */}

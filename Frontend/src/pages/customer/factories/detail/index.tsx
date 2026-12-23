@@ -1,7 +1,8 @@
-import { ArrowLeft, File, FileText, MapPin, NotebookPen, UserRound } from 'lucide-react'
+import { File, FileText, MapPin, NotebookPen, UserRound } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
+import { BackLink } from '../../back-link'
 import { toast } from 'sonner'
 import { FactoryGradeBadge } from '@/components/factory/grade-badge'
 import { Button } from '@/components/ui/button'
@@ -33,16 +34,6 @@ function TabContent({ tab, factory }: { tab: Tab; factory: Factory }) {
 }
 
 const TAG_LIMIT = 4
-
-function BackLink() {
-  const { t } = useTranslation()
-  return (
-    <Link to="/factories" className="flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-      <ArrowLeft className="size-4" />
-      {t('factories.backToList')}
-    </Link>
-  )
-}
 
 /** 공장 메모 (우리 고객사만 보는 메모). 대표·관리자만 수정할 수 있다 */
 function MemoDialog({ open, onOpenChange, memo, onSave }: {
@@ -102,7 +93,7 @@ export default function FactoryDetail() {
     const notFound = [400, 404].includes((error as (Error & { status?: number }) | null)?.status ?? 0)
     return (
       <div className="space-y-5">
-        <BackLink />
+        <BackLink to="/factories" label={t('factories.backToList')} />
         <p className="rounded-2xl bg-card py-16 text-center text-sm text-muted-foreground ring-1 ring-border">
           {t(isPending ? 'factories.loading' : notFound ? 'factories.notFound' : 'factories.loadError')}
         </p>
@@ -117,7 +108,7 @@ export default function FactoryDetail() {
   return (
     <div className="space-y-5">
       <h1 className="text-[22px] font-bold">{t('nav.factories')}</h1>
-      <BackLink />
+      <BackLink to="/factories" label={t('factories.backToList')} />
 
       {/* 공장 기본 정보 */}
       <section className="flex flex-col gap-5 rounded-2xl bg-card p-5 ring-1 ring-border sm:flex-row lg:p-6">

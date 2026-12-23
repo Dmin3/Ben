@@ -74,6 +74,7 @@ const zh: Messages = {
     cny: '{{amount}} 元',
   },
   order: {
+    purchaseName: '代采订单',
     errors: {
       default: '处理失败，请稍后再试。',
       STALE_ORDER: '其他人已先修改，已重新加载最新内容。',
@@ -346,11 +347,18 @@ const zh: Messages = {
   bulkUpload: {
     description: '请直接上传贵司的 Excel 订单表。BEN 负责人确认后会按品项登记订单并提供报价。',
     choose: '选择文件',
-    chooseHint: 'Excel、CSV、PDF、图片 · 可多选',
+    chooseHint: 'Excel、CSV、PDF、图片 · 最多 10 个，合计 10MB',
     memo: '备注',
     memoPlaceholder: '例：4 个品项请一起进行，交期写在文件里。',
     submit: '发送',
     submitted: '文件已发送，负责人确认后会提供报价',
+    errors: {
+      default: '发送失败，请稍后重试。',
+      FILE_LIMIT: '最多可发送 10 个文件，合计 10MB。',
+      FILE_TOO_LARGE: '最多可发送 10 个文件，合计 10MB。',
+      INVALID_FILE: '有文件为空或超过 10MB。',
+      INVALID_FILE_TYPE: '有文件无法识别，请使用 Excel、CSV、PDF、JPG、PNG 或 WebP 文件。',
+    },
   },
   admin: {
     badge: '管理员',
@@ -680,6 +688,7 @@ const zh: Messages = {
     tabEmpty: '暂无记录。',
   },
   deposit: {
+    descriptions: { PURCHASE_ORDER: '代采商品订单' },
     balance: '当前预存款余额',
     asOf: '截至 {{date}} · 单位 CNY',
     totalCharged: '累计充值',
@@ -845,6 +854,8 @@ const zh: Messages = {
     dueDateFuture: '请选择今天以后的日期',
     files: '请至少上传 1 个工艺单或参考图片',
     filesMax: '最多上传10个文件',
+    uploadFile: '请至少选择 1 个文件',
+    filesTotal: '文件合计不能超过 10MB',
     color: '请输入颜色',
     size: '请输入尺码',
     qty: '请输入数量',

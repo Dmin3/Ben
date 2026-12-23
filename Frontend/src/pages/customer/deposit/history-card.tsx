@@ -7,16 +7,16 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { day, num } from '@/lib/format'
+import { day } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { exportUrl, TX_PAGE_SIZE as PAGE_SIZE, useTransactions, type TxFilter } from './data'
+import { exportUrl, TX_PAGE_SIZE as PAGE_SIZE, useCny, useTransactions, type TxFilter } from './data'
 
 const PERIODS = ['3m', '6m', '1y', 'all'] as const
 type Period = (typeof PERIODS)[number]
 
 const COLS = 'sm:grid sm:grid-cols-[48px_100px_minmax(0,1fr)_130px_130px] sm:items-center sm:gap-4'
 
-/** 입출금 내역: 입금/출금 필터, 기간, 엑셀(CSV) 다운로드, 페이지 나눔. 거르기·페이지는 서버가 한다 */
+/** 입출금 내역: 입금/출금 필터, 기간, 엑셀 다운로드, 페이지 나눔. 거르기·페이지는 서버가 한다 */
 export function HistoryCard() {
   const { t } = useTranslation()
   const [type, setType] = useState<TxFilter['type']>('all')
@@ -28,7 +28,7 @@ export function HistoryCard() {
   const pageRows = data?.items ?? []
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const current = Math.min(page, pages)
-  const cny = (n: number) => t('units.cny', { amount: num(n) })
+  const cny = useCny()
   const signed = (n: number) => (n > 0 ? `+${cny(n)}` : `-${cny(-n)}`)
 
   const periodItems = PERIODS.map((p) => ({ value: p, label: t(`deposit.periods.${p}`) }))
@@ -95,7 +95,7 @@ export function HistoryCard() {
                 </span>
                 <span className="w-full text-xs text-muted-foreground tabular-nums sm:w-auto sm:text-sm sm:text-foreground">{day(x.date)}</span>
                 <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="font-medium">{x.description}</span>
+                  <span className="font-medium">{x.descriptionCode ? t(`deposit.descriptions.${x.descriptionCode}`) : x.description}</span>
                   <Badge variant={x.type === 'in' ? 'info' : 'neutral'}>{t(`deposit.filters.${x.type}`)}</Badge>
                   {x.orderId && <span className="text-xs text-subtle-foreground tabular-nums">{x.orderId}</span>}
                 </span>

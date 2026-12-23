@@ -1,8 +1,9 @@
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Search } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 import { Controller, type Control, type FieldPath, type FieldValues } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import type { ChartConfig } from '@/components/ui/chart'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
@@ -131,12 +132,28 @@ export function StepBar({ kind, step, delayed, done }: { kind: OrderKind; step: 
   )
 }
 
-/** 이니셜 원 */
-export function Initial({ name, className }: { name: string; className?: string }) {
+/** 목록 위 검색칸. className은 바깥 칸의 폭 */
+export function SearchBox({ className = 'w-full sm:w-72', ...props }: ComponentProps<typeof Input>) {
+  const { t } = useTranslation()
   return (
-    <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-xs font-bold text-background', className)}>
-      {name[0]}
-    </span>
+    <div className={cn('relative', className)}>
+      <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Input aria-label={t('adminPages.search')} className="h-10 pl-9" {...props} />
+    </div>
+  )
+}
+
+/** 차트 제목 옆 색 범례 */
+export function ChartLegend({ config }: { config: ChartConfig }) {
+  return (
+    <div className="flex gap-3 text-xs text-muted-foreground">
+      {Object.entries(config).map(([k, c]) => (
+        <span key={k} className="flex items-center gap-1.5">
+          <span className="size-2.5 rounded-sm" style={{ background: c.color }} />
+          {c.label}
+        </span>
+      ))}
+    </div>
   )
 }
 

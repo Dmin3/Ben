@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Download, Search } from 'lucide-react'
+import { Download } from 'lucide-react'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -12,15 +12,15 @@ import { Pager } from '@/components/pager'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { downloadCsv } from '@/lib/csv'
+import { download } from '@/lib/download'
 import { cny, day, kstDate, signed } from '@/lib/format'
-import { useDebounced, useErrorToast } from '@/lib/hooks'
+import { useDebounced } from '@/lib/hooks'
 import { cn, uuid } from '@/lib/utils'
 import { useCustomerList } from '../customers/data'
 import { depositEntrySchema, type DepositEntryForm } from '../schema'
 import { panel, td, th } from '../styles'
-import { FormPick, PageHead, Panel, Pick, Stat } from '../ui'
-import { allLedger, allRequests, PAGE_SIZE, useDepositActions, useDepositSummary, useLedger, useRequests, type DepositRequest, type LedgerRow } from './data'
+import { FormPick, PageHead, Panel, Pick, SearchBox, Stat } from '../ui'
+import { exportUrl, PAGE_SIZE, useDepositActions, useDepositSummary, useLedger, useRequests, type DepositRequest, type LedgerRow } from './data'
 
 const TABS = ['all', 'in', 'use', 'pending', 'rejected'] as const
 type Tab = (typeof TABS)[number]
@@ -161,17 +161,12 @@ export default function AdminDeposit() {
   const tabs = TABS.map((v) => ({ value: v, label: t(`${p}.tabs.${v}`), count: v === 'pending' ? summary?.pending.count : undefined }))
   const cols = (['customer', 'text', 'amount', 'date', 'by', 'state'] as const).filter((c) => isRequest || c !== 'by')
 
-  // 고른 탭·고객사·검색·기간에 맞는 내역 전부. 기간을 비우면 처음부터 끝까지
-  // ponytail: 100건씩 나눠 읽어 화면에서 CSV로 만든다. BE가 .xlsx를 주면 download()로 바꾼다
+  // 고른 탭·고객사·검색·기간에 맞는 내역 전부
   const [exporting, setExporting] = useState(false)
-  const toastError = useErrorToast(`${p}.errors`)
-  const exportCsv = async () => {
+  const exportExcel = async () => {
     setExporting(true)
-    const all = await (isRequest ? allRequests(requestFilter).then((l) => l.map(fromRequest)) : allLedger(ledgerFilter).then((l) => l.map(fromLedger))).catch((e: Error) => toastError(e.message))
+    await download(isRequest ? exportUrl('requests', requestFilter) : exportUrl('transactions', ledgerFilter))
     setExporting(false)
-    if (!all) return
-    const head = cols.map((c) => t(`${p}.cols.${c}`))
-    downloadCsv('deposit.csv', [head, ...all.map((r) => [r.customer, r.text, r.amount, r.date, ...(isRequest ? [r.by] : []), t(`${p}.states.${r.state}`)])])
   }
 
   return (
@@ -200,13 +195,7 @@ export default function AdminDeposit() {
 
       <section className={cn(panel, 'overflow-hidden')}>
         <div className="flex flex-wrap items-center gap-2 p-4">
-          <div className="relative w-full sm:w-72">
-            <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={query} onChange={(e) => {
-                setQuery(e.target.value)
-                setPage(1)
-              }} placeholder={t(`${p}.searchPlaceholder`)} aria-label={t('adminPages.search')} className="h-10 pl-9" />
-          </div>
+          <SearchBox value={query} onChange={(e) => { setQuery(e.target.value); setPage(1) }} placeholder={t(`${p}.searchPlaceholder`)} />
           <Pick
             className="w-44"
             label={t(`${p}.allCustomers`)}
@@ -229,7 +218,7 @@ export default function AdminDeposit() {
               setPage(1)
             }} clearable />
           </div>
-          <Button variant="outline" className="ml-auto h-10" disabled={!rows.length || exporting} onClick={exportCsv}><Download /> {t(`${p}.excel`)}</Button>
+          <Button variant="outline" className="ml-auto h-10" disabled={!rows.length || exporting} onClick={exportExcel}><Download /> {t(`${p}.excel`)}</Button>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[860px]">

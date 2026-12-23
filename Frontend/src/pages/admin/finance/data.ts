@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { getJson, must, postJson, putJson } from '@/lib/api'
+import { won } from '@/lib/format'
 import { useApiDone } from '@/lib/hooks'
 
 // 재무 (BE docs/operations-api.md "재무", 최고관리자 전용). 월마다 문서 하나, 금액은 전부 CNY 문자열
 //
 // ponytail: BE 줄에는 key·label·금액(CNY)만 있다. 시안의 원화 금액·환율·CBM 칸이 없어서
-// 금액은 위안으로 바꿔 저장하고(BE 합계·CSV가 맞도록) 원화·환율·CBM은 label 끝에 " · ₩… · 환율 …"로 적어 다시 읽는다.
+// 금액은 위안으로 바꿔 저장하고(BE 합계·엑셀이 맞도록) 원화·환율·CBM은 label 끝에 " · ₩… · 환율 …"로 적어 다시 읽는다.
 // BE가 rate·krw·cbm 칸을 주면 encode/decode만 바꾼다
 
 export type FinanceKind = 'capital' | 'sales'
@@ -38,7 +39,7 @@ export const useFinanceList = <D>(kind: FinanceKind, year?: string) =>
     queryFn: async () => (await must(getJson<{ items: FinanceDoc<D>[] }>(`${base(kind)}?pageSize=100${year ? `&year=${year}` : ''}`))).items,
   })
 
-export const csvUrl = (kind: FinanceKind, month: string) => `${base(kind)}/${month}/export`
+export const exportUrl = (kind: FinanceKind, month: string) => `${base(kind)}/${month}/export`
 
 /** 저장·확정·재개방. 실패면 문구를 띄우고 null */
 export function useFinanceActions(kind: FinanceKind) {
@@ -58,7 +59,7 @@ export const nextMonth = (month: string) => {
 export const thisMonth = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }).slice(0, 7)
 
 const money = (n: number) => (Math.round(n * 100) / 100).toFixed(2)
-const won = (n: number) => `₩${Math.round(n).toLocaleString('ko-KR')}`
+/** label에 적힌 won() 값(₩1,234)을 숫자로. won()의 모양을 바꾸면 여기와 decode의 정규식도 같이 바꾼다 */
 const parseWon = (s: string) => Number(s.replace(/[₩,]/g, ''))
 /** label 끝의 " · 환율 200" */
 const rateIn = (label: string) => Number(label.match(/환율 ([\d.]+)/)?.[1] ?? 0)

@@ -6,14 +6,13 @@ import { toast } from 'sonner'
 import { AddressInput } from '@/components/form/address-input'
 import { Field } from '@/components/form/field'
 import { PhoneInput } from '@/components/form/phone-input'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { DialogClose, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { deleteJson, patchJson, postJson, putJson } from '@/lib/api'
 import { useSaveMyInfo, type MyAddress as Address } from './data'
-import { DialogForm } from './info-parts'
+import { AddressText, DialogForm } from './info-parts'
 import { addressSchema, type AddressForm } from './schema'
 
 
@@ -67,14 +66,7 @@ export function AddressManageDialog({ addresses }: { addresses: Address[] }) {
             <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3">
               <RadioGroupItem value={a.id} className="mt-0.5" />
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-bold">{a.name}</span>
-                  {a.isDefault && <Badge variant="info">{t('myInfo.address.default')}</Badge>}
-                </div>
-                <div className="mt-1 text-[13px] text-muted-foreground">{a.address}</div>
-                <div className="text-[13px] text-muted-foreground">
-                  {t('myInfo.address.recipient', { name: a.recipient })} · <span className="tabular-nums">{a.phone}</span>
-                </div>
+                <AddressText address={a} />
               </div>
             </label>
             {confirmDeleteId === a.id ? (

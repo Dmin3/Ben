@@ -9,9 +9,9 @@ import { Swatch } from '@/components/swatch'
 import { cny, day } from '@/lib/format'
 import { optionLabel } from '@/lib/options'
 import { cn } from '@/lib/utils'
+import { box } from '../styles'
 import { marketLabel, optionText, ORDERS_PAGE_SIZE, usePurchaseOrder, usePurchaseOrders } from './data'
 
-const box = 'rounded-2xl bg-card ring-1 ring-border'
 const cell = 'px-2 py-3 first:pl-4 sm:px-4'
 /** 모바일에서는 주문번호 아래에 한 줄로 모아 보여 주는 칸 */
 const wide = 'hidden sm:table-cell'

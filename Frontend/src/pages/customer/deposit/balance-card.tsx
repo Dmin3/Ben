@@ -1,8 +1,8 @@
 import { Download } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { day, num } from '@/lib/format'
-import type { DepositSummary } from './data'
+import { day } from '@/lib/format'
+import { useCny, type DepositSummary } from './data'
 
 /** 파란 잔액 카드: 잔액, 누적 충전/사용, 다음 차감 예정, 인보이스·TT 안내 버튼 */
 export function BalanceCard({
@@ -15,7 +15,7 @@ export function BalanceCard({
   onTtGuide: () => void
 }) {
   const { t } = useTranslation()
-  const cny = (n: number) => t('units.cny', { amount: num(n) })
+  const cny = useCny()
 
   return (
     <section className="flex flex-col rounded-2xl bg-primary p-6 text-primary-foreground lg:p-7">

@@ -6,6 +6,7 @@ import type { Messages } from '@/i18n/locales/ko'
 import { cn } from '@/lib/utils'
 import { useAdminDashboard } from './dashboard'
 import { useDepositSummary } from './deposit/data'
+import { useSubmissionCount } from './orders/submissions-data'
 import { useAdminUser } from './me'
 
 type Tone = 'danger' | 'warning'
@@ -106,7 +107,8 @@ export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
   const isSuper = useAdminUser().role === 'SUPER'
   // 승인 대기 수는 예치금 요약에서 (승인·반려하면 다시 읽어 바로 줄어든다)
   const pending = useDepositSummary().data?.pending.count
-  const newOrders = useAdminDashboard().data?.newOrders
+  // 신규 오더 확인은 접수된 오더와 고객 양식 파일을 함께 처리한다
+  const newOrders = (useAdminDashboard().data?.newOrders ?? 0) + (useSubmissionCount('PENDING') ?? 0)
   const countOf = (c: Leaf) => (c.key === 'depositApprovals' ? pending : c.key === 'newOrders' ? newOrders : c.count)
 
   return (

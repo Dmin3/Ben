@@ -1,16 +1,15 @@
-import { ChevronRight, Search } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router'
 import { FilterChips } from '@/components/filter-chips'
 import { Pager } from '@/components/pager'
 import { Badge } from '@/components/ui/badge'
-import { Input } from '@/components/ui/input'
 import { cny, day } from '@/lib/format'
 import { useDebounced } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
 import { panel, td, th } from '../styles'
-import { PageHead } from '../ui'
+import { PageHead, SearchBox } from '../ui'
 import { PAGE_SIZE, useCustomers } from './data'
 
 const STATUSES = ['ALL', 'ACTIVE', 'SUSPENDED', 'SHORTAGE'] as const
@@ -42,10 +41,7 @@ export default function AdminCustomers() {
       />
       <section className={cn(panel, 'overflow-hidden')}>
         <div className="p-4">
-          <div className="relative w-full sm:w-72">
-            <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={query} onChange={(e) => { setQuery(e.target.value); setPage(1) }} maxLength={100} placeholder={t(`${p}.searchPlaceholder`)} aria-label={t('adminPages.search')} className="h-10 pl-9" />
-          </div>
+          <SearchBox value={query} onChange={(e) => { setQuery(e.target.value); setPage(1) }} maxLength={100} placeholder={t(`${p}.searchPlaceholder`)} />
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[900px]">

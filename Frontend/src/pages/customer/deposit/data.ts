@@ -1,9 +1,16 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
+import { useTranslation } from 'react-i18next'
 import { getJson, must } from '@/lib/api'
-import { yuan } from '@/lib/format'
+import { num, yuan } from '@/lib/format'
 
 // 고객 예치금 API (BE docs/deposit-api.md). 금액은 CNY 십진수 문자열로 와서 화면에서 숫자로 바꾼다
+
+/** 1,234 위안 (고른 언어로) */
+export const useCny = () => {
+  const { t } = useTranslation()
+  return (n: number) => t('units.cny', { amount: num(n) })
+}
 
 /** 승인 안내의 잔액 방향(CREDIT 증가, DEBIT 감소)과 양수 금액. 예전 안내와 직접 보낸 안내는 둘 다 null */
 export type AlertAmount = { direction: 'CREDIT' | 'DEBIT' | null; amount: string | null }
@@ -24,6 +31,8 @@ export type Transaction = {
   /** YYYY-MM-DD */
   date: string
   description: string
+  /** 서버가 한국어로 적은 고정 문구의 구분. 있으면 고른 언어로 보여 준다 */
+  descriptionCode: 'PURCHASE_ORDER' | null
   type: 'in' | 'out'
   orderId: string | null
   /** 입금은 +, 출금은 - */
@@ -86,6 +95,6 @@ export const useTransactions = (f: TxFilter, page: number) =>
     placeholderData: keepPreviousData,
   })
 
-/** 같은 필터의 전체 내역 CSV (BE가 만든다) */
+/** 같은 필터의 전체 내역 엑셀(.xlsx) (BE가 만든다) */
 export const exportUrl = (f: TxFilter) => `/api/deposit/transactions/export?${params(f)}`
 export const invoiceUrl = (id: string) => `/api/deposit/invoices/${id}/download`
