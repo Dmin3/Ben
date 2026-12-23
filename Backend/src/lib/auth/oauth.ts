@@ -73,6 +73,9 @@ export async function createOAuthAuthorizationUrl(record: OAuthStateRecord) {
   url.searchParams.set("state", state);
   if (config.scope) url.searchParams.set("scope", config.scope);
   if (record.provider === "google") url.searchParams.set("prompt", "select_account");
+  if (record.provider === "naver" && ["LOGIN", "MAIN_LOGIN", "SUB_LOGIN"].includes(record.action)) {
+    url.searchParams.set("auth_type", "reauthenticate");
+  }
   if (record.provider === "kakao" && ["LOGIN", "MAIN_LOGIN", "SUB_LOGIN"].includes(record.action)) {
     url.searchParams.set("prompt", "login");
   }
