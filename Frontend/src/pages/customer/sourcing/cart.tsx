@@ -52,7 +52,7 @@ function EntryCard({ entry, item, isChecked, setChecked }: {
 
   return (
     <article className={cn(box, 'overflow-hidden', !allChecked && 'opacity-75')}>
-      <header className="flex items-center gap-4 p-4">
+      <header className="flex flex-wrap items-center gap-4 p-4">
         <Check checked={allChecked} onChange={(v) => setChecked(ids, v)} label={t('sourcing.cartPage.selectItem', { code: item.code })} />
         {item.photos[0] ? (
           <Thumb src={item.photos[0].url} className="size-16 shrink-0 rounded-xl bg-muted object-cover" />
@@ -61,11 +61,11 @@ function EntryCard({ entry, item, isChecked, setChecked }: {
             <ImageIcon className="size-5" />
           </div>
         )}
-        <div className="min-w-0 flex-1">
+        <div className="min-w-32 flex-1">
           <div className="text-[17px] font-bold">{item.code}</div>
           <div className="text-xs text-muted-foreground">{marketLabel(t, item.market)} · {item.shop} · {item.sizes.map(optionLabel).join(' ')}</div>
         </div>
-        <div className="text-right">
+        <div className="ml-auto text-right">
           <div className="text-xs text-muted-foreground tabular-nums">{t('sourcing.cartPage.qtyUnit', { qty: num(qty), price: yuan(item.price) })}</div>
           <div className="text-xl font-extrabold tabular-nums">{yuan(qty * item.price)}</div>
         </div>

@@ -1,13 +1,16 @@
+import { useTranslation } from "react-i18next"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { useSettings } from "@/stores/settings"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
 const Toaster = ({ ...props }: ToasterProps) => {
+  const { t } = useTranslation()
   const theme = useSettings((s) => s.theme) // light | dark | system 그대로 sonner와 같은 값
 
   return (
     <Sonner
       theme={theme}
+      containerAriaLabel={t('topBar.notifications')}
       className="toaster group"
       icons={{
         success: (

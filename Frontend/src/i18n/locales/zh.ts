@@ -18,6 +18,8 @@ const zh: Messages = {
     today: '今天',
     clear: '清除',
     viewLarge: '放大查看 {{name}}',
+    prevPhoto: '上一张',
+    nextPhoto: '下一张',
     upload: {
       addPhoto: '添加照片',
       drop: '点击选择或将照片拖到此处',
@@ -150,7 +152,7 @@ const zh: Messages = {
     orders: {
       title: '进行中的订单',
       colOrder: '订单',
-      colProgress: '进度',
+      colProgress: '阶段',
       colDue: '交期',
       colRate: '进度(%)',
       colStatus: '状态',
@@ -206,7 +208,7 @@ const zh: Messages = {
       title: '是哪种订单？',
       desc: '订单类型不同，填写的内容也不同。',
       production: { title: '生产 (OEM)', desc: '在工厂新做。从打样、量产、验货到配送都由BEN管理。' },
-      logistics: { title: '物流', desc: '您自己下单的工厂或网上批发商把货寄到BEN仓库，我们收货确认后报关并配送。' },
+      logistics: { title: '物流', desc: '您自己下单的工厂或网上批发商把货寄到BEN仓库，我们收货确认后清关并配送。' },
       purchaseHint: '市场商品采购（代采）通过购物车下单。',
       purchaseLink: '查看代采商品',
     },
@@ -461,7 +463,7 @@ const zh: Messages = {
       orderHint: '下单后从预存款中扣除。\n未勾选的商品会留在购物车。',
       ordered: '已订购 {{count}} 个商品',
       after: '下单后',
-      afterSteps: { s1: 'BEN 在市场下单', s2: '通过通知告知预计出货日', s3: '入库·验货·包装进度可在业务页面查看' },
+      afterSteps: { s1: 'BEN 在市场下单', s2: '通过通知告知预计出库日', s3: '入库·验货·包装进度可在业务页面查看' },
     },
     orders: {
       title: '订单记录',

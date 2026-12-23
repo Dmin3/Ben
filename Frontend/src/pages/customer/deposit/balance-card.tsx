@@ -19,9 +19,9 @@ export function BalanceCard({
 
   return (
     <section className="flex flex-col rounded-2xl bg-primary p-6 text-primary-foreground lg:p-7">
-      <h2 className="text-sm opacity-85">{t('deposit.balance')}</h2>
+      <h2 className="text-sm opacity-85 dark:opacity-100">{t('deposit.balance')}</h2>
       <div className="mt-2 text-[34px] leading-tight font-extrabold tabular-nums lg:text-[44px]">{cny(s.balance)}</div>
-      {s.asOf && <div className="mt-1.5 text-xs opacity-75">{t('deposit.asOf', { date: day(s.asOf) })}</div>}
+      {s.asOf && <div className="mt-1.5 text-xs opacity-75 dark:opacity-100">{t('deposit.asOf', { date: day(s.asOf) })}</div>}
 
       <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
         <span>

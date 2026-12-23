@@ -34,10 +34,10 @@ export function PhotoZoom({ photos, index, original }: { photos: { src: string; 
           <img src={shown.src} alt={shown.name} className="max-h-full max-w-full rounded-lg object-contain" />
           {many && (
             <>
-              <button type="button" aria-label={t('common.prev')} onClick={() => move(-1)} className={cn(arrow, 'left-1')}>
+              <button type="button" aria-label={t('common.prevPhoto')} onClick={() => move(-1)} className={cn(arrow, 'left-1')}>
                 <ChevronLeft className="size-5" />
               </button>
-              <button type="button" aria-label={t('common.next')} onClick={() => move(1)} className={cn(arrow, 'right-1')}>
+              <button type="button" aria-label={t('common.nextPhoto')} onClick={() => move(1)} className={cn(arrow, 'right-1')}>
                 <ChevronRight className="size-5" />
               </button>
             </>

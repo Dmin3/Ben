@@ -16,6 +16,8 @@ const ko = {
     today: '오늘',
     clear: '지우기',
     viewLarge: '{{name}} 크게 보기',
+    prevPhoto: '이전 사진',
+    nextPhoto: '다음 사진',
     upload: {
       addPhoto: '사진 추가',
       drop: '눌러서 고르거나 여기에 끌어다 놓으세요',

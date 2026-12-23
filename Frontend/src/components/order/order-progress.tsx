@@ -24,7 +24,7 @@ export function OrderProgress({ current, kind = 'production', delayed = false, s
   const activeText = delayed ? 'text-destructive' : 'text-primary'
 
   return (
-    <ol className={cn('flex w-full', lg ? 'min-w-[420px]' : 'min-w-80')}>
+    <ol className={cn('flex w-full', lg ? 'min-w-[280px] sm:min-w-[420px]' : 'min-w-80')}>
       {steps.map((step, i) => {
         const done = i < current
         const active = i === current
@@ -52,7 +52,7 @@ export function OrderProgress({ current, kind = 'production', delayed = false, s
             </span>
             <span
               className={cn(
-                lg ? 'text-xs' : 'text-[11px]',
+                lg ? 'text-[10px] sm:text-xs' : 'text-[11px]',
                 done && (lg ? 'text-foreground' : 'text-muted-foreground'),
                 active && cn('font-bold', activeText),
                 !done && !active && 'text-subtle-foreground',

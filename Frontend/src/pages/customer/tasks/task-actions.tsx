@@ -31,7 +31,7 @@ export function TaskActions({ order }: { order: ApiOrder }) {
             {a.ready ? (
               <Link
                 to={a.to}
-                className="flex h-11 w-full items-center justify-between rounded-lg border border-primary/50 bg-card px-3.5 text-[13px] font-semibold text-primary transition-colors hover:bg-accent dark:border-primary/80"
+                className="flex h-11 w-full items-center justify-between rounded-lg border border-primary/50 bg-card px-3.5 text-[13px] font-semibold text-primary transition-colors hover:bg-accent hover:text-accent-foreground dark:border-primary/80"
               >
                 {label}
                 <ChevronRight className="size-4" />

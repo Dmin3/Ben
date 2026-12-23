@@ -17,6 +17,8 @@ const en: PluralMessages = {
     today: 'Today',
     clear: 'Clear',
     viewLarge: 'View {{name}} larger',
+    prevPhoto: 'Previous photo',
+    nextPhoto: 'Next photo',
     upload: {
       addPhoto: 'Add photo',
       drop: 'Click to choose or drag photos here',
@@ -470,7 +472,7 @@ const en: PluralMessages = {
       ordered: 'Ordered {{count}} items',
       ordered_one: 'Ordered {{count}} item',
       after: 'After ordering',
-      afterSteps: { s1: 'BEN places the order at the market', s2: 'We notify you of the shipping date', s3: 'Track receiving, inspection and packing in Tasks' },
+      afterSteps: { s1: 'BEN places the order at the market', s2: 'We notify you of the ship date', s3: 'Track receiving, inspection and packing in Tasks' },
     },
     orders: {
       title: 'Orders',
@@ -849,7 +851,7 @@ const en: PluralMessages = {
     productName: 'Enter a product name',
     category: 'Select a category',
     dueDate: 'Select an arrival date',
-    dueDateFuture: 'Select a date after today',
+    dueDateFuture: 'Select today or a later date',
     files: 'Upload at least one tech pack or reference image',
     filesMax: 'Up to 10 files',
     color: 'Enter a color',
