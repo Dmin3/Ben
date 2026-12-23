@@ -16,7 +16,7 @@
 
 ## 2026-12-18 홈·통합 검색·주문 알림
 - 로컬에 0017_order_dashboard 적용. work_orders와 order_events에 ship_date, qc_requested 저장. 운영 배포 전 0015 → 0016 → 0017 순서 확인.
-- src/lib/operations/dashboard.ts는 KST 날짜와 주문 이력으로 전일 대비 집계. 월별 및 최근 30일 상위 5개사는 취소 제외 확정 예치금 사용액 CNY 기준. 관리자 홈 화면의 기존 원화 표시와 30일 순위 단위는 FE 연동 시 확인.
+- src/lib/operations/dashboard.ts는 KST 날짜와 주문 이력으로 전일 대비 집계. 월별 및 최근 30일 상위 20개사는 취소 제외 확정 예치금 사용액 CNY 기준. 관리자 홈 화면의 기존 원화 표시와 30일 순위 단위는 FE 연동 시 확인.
 - order-search.ts에서 고객사와 상품 공개 범위를 검증한다. order-alerts.ts는 주문 이벤트 ID를 알림 ID로 사용하고 읽음은 사용자별로 처리한다. 고객 답변은 담당·보조 또는 미배정 시 활성 운영자 전원에게 같은 트랜잭션에서 저장한다.
 - 주문 schedule/request_qc 액션, 비공개 데이터 범위 및 테스트는 docs/orders-api.md, docs/operations-api.md, src/lib/operations/operations.test.ts 참조. 집계 검증은 전용 로컬 DB에서 vitest run --no-file-parallelism 사용. FE 파일 수정 및 운영 반영 없음.
 
@@ -42,7 +42,7 @@
 - deposit_requests와 deposit_transactions 분리. 요청키 멱등성, 원자적 배치 승인/반려, 중복 취소 방지, 동시 승인 한 번 반영. 기존 고객사 상세 POST도202 승인 요청으로 변경.
 - operator_notifications: 최고관리자 승인 요청 및 등록자 결과 알림, 본인 읽음. 웹 푸시는 미구현/추후.
 - 공장 운영 프로필·연결·메모·이슈·공개 범위 첨부, 공지 초안/기간/대상/읽음/첨부, 운영자 생성/권한/정지, 활동 이력 추가. 운영자 생성은 메일 초대가 아닌 직접 발급.
-- 재무 CNY 수기 CAPITAL/SALES, SUPER_ADMIN 전용. revision 기반 편집 충돌 방지, 확정 후 잠금/사유 재개방, 합계·차액, CSV.
+- 재무 CNY 수기 CAPITAL/SALES, SUPER_ADMIN 전용. revision 기반 편집 충돌 방지, 확정 후 잠금/사유 재개방, 합계·차액, XLSX.
 - 범위 내 실제 통계 대시보드/검색/알림, my-info memberLimit 추가. 제외 영역을 더미 값으로 반환하지 않는다.
 - ACCOUNT_RECOVERY/PASSWORD_RESET SMS 목적, 일회용 증명·원자적 verify 및 복구 API. 재설정 시 사용자 전체 세션 폐기, 로그인에서 비밀번호 해시 재확인.
 - src/lib/operations에 영역별 분리. 프론트 변경 없음. 제조·사입 신규 업무, ComingSoon 운송정산/사이트관리/공급사DB는 제외.
@@ -135,7 +135,7 @@
 
 ## 예치금 API
 
-- `src/lib/deposits` 아래 인증, 스키마, 저장소, CSV를 분리한다. 명세는 `docs/deposit-api.md`.
+- `src/lib/deposits` 아래 인증, 스키마, 저장소, XLSX를 분리한다. 명세는 `docs/deposit-api.md`.
 - MAIN/SUB 고객은 조회와 다운로드만 가능하다. 운영자 수기 입력은 DB의 BEN_ADMIN 또는 SUPER_ADMIN 역할 검증을 거친다.
 - 금액은 numeric(18,2), 응답은 문자열. 원본을 보존하고 취소 거래로 정정한다.
 - 요청키 중복 방지 및 고객사별 잠금으로 중복 등록/취소를 방지한다.
@@ -286,4 +286,10 @@ CloudFront `ben/*` 전체에 신뢰 키 그룹을 적용한 후 `S3_DOMAIN_PREFI
 - 고객·관리자 제작상품 categoryCounts, 관리자 주문·제작상품 sort=customer(건수 기준), 승인 알림 direction 및 amount를 제공한다. 취소는 실제 증감 방향으로 처리한다. 기존 알림은 null 유지.
 - 사입 GET /api/admin/purchase/products/import 확장 양식과 POST 입력, 고객번호 다중 지정, 사입·제작 사진 thumbnailUrl을 지원한다. docs/purchase-api.md, orders-api.md, deposit-api.md 및 storage.md 참조.
 - 전일 집계는 KST 오늘 변경된 주문의 직전 버전과 최초 편집 전 납기를 사용한다. 고객사 잔액은 현재 페이지 대상 일괄 집계, 음수 필터는 한 번 집계한 금액을 카운트와 페이지에서 공유한다.
-- FE 후속: 고객사별 보기만 sort=customer 지정, categoryCounts·direction·amount 사용, 목록 thumbnailUrl 적용, 신규 엑셀 양식 다운로드 연결.
+- #36 FE에서 카테고리 집계·고객사순 정렬·예치금 알림·썸네일·사입 양식 다운로드 연결.
+
+## PR #36 후속
+- 배포 전 0025_order_submissions 마이그레이션 필요. 고객 원본 양식은 order_submissions / submission_files 및 비공개 submissions 저장소로 분리한다. 담당자가 오더를 수기 등록한다. docs/orders-api.md 참고.
+- 사입 관리자 양식은 src/lib/purchase/template.ts와 import.ts를 함께 관리한다. 단일 시트 6행 헤더·7~106행 입력. 기존 첫 행 9열·17열 유지.
+- 운영·고객 XLSX 내보내기는 src/lib/operations/workbook.ts 사용. 관리자 예치금 2종은 목록 경로 뒤에 /export를 붙인다. 관리자 홈 issues와 topCustomers 최대 20개.
+- FE 후속은 고객 접수와 관리자 처리 화면, 관리자 예치금 XLSX, productNameCode/descriptionCode=PURCHASE_ORDER 번역이다.

@@ -549,7 +549,8 @@
           "403": {
             "description": "운영자 전용"
           }
-        }
+        },
+        "description": "사입 품목 단일 시트. 1~5행 열별 도움말, 6행 헤더, 7~106행 입력. K열 apparel / shoes / bag / goods / living / etc."
       }
     },
     "/api/admin/purchase/products/{id}/images": {
@@ -743,6 +744,9 @@
               }
             }
           },
+          "304": {
+            "description": "접근 권한 확인 후 썸네일 변경 없음"
+          },
           "400": {
             "$ref": "#/components/responses/Error400"
           },
@@ -757,9 +761,6 @@
           },
           "409": {
             "$ref": "#/components/responses/Error409"
-          },
-          "304": {
-            "description": "접근 권한 확인 후 썸네일 변경 없음"
           },
           "422": {
             "description": "사진 변환 불가"

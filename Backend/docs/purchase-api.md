@@ -54,7 +54,8 @@
 
 ## 엑셀 일괄 등록
 - `POST /api/admin/purchase/products/import`: multipart `file`로 최대 2MiB의 .xlsx 전달. 첫 시트에 최대 100상품.
-- 첫 행 헤더 순서: `market, shopNumber, productNumber, unitPrice, sizes, colors, moq, leadTime, memo`.
+- 신규 양식은 사입 품목 한 시트. 1~5행 안내와 예시는 저장하지 않는다. 6행 헤더 유지, 7~106행 입력. K열 코드 apparel, shoes, bag, goods, living, etc. J열은 고객번호 또는 ALL 필수. 이전 17열 양식도 허용한다.
+- 구형 전체 공개 9열 파일의 첫 행 헤더 순서: `market, shopNumber, productNumber, unitPrice, sizes, colors, moq, leadTime, memo`.
 - 사이즈/컬러는 `F|XL`, `블랙|진청`처럼 |로 구분한다. 수식은 허용하지 않는다.
 - 사진은 등록 후 별도 업로드. 컬러 HEX는 상품 수정 API에서 설정 가능.
 - JSON `{ "items": [상품등록본문, ...] }`도 지원한다. 중복/검증 실패 시 전체 미등록.

@@ -6,6 +6,6 @@ export async function GET(req: NextRequest, ctx: {
 }) {
     return endpoint(async () => {
         await operator(req, true);
-        return f.exportCsv('CAPITAL', f.monthSchema.parse((await ctx.params).month));
+        return f.exportExcel('CAPITAL', f.monthSchema.parse((await ctx.params).month));
     });
 }

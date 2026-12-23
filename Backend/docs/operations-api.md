@@ -109,7 +109,7 @@ SUPER_ADMIN 전용. capital/sales 두 종류.
 - GET `/api/admin/finance/{capital|sales}?year=2026`.
 - GET/PUT `/api/admin/finance/{capital|sales}/{month}`, month=2026-12.
 - POST `…/{month}/confirm`, `…/{month}/reopen`: `{expectedRevision:1,reason:"월 마감"}`.
-- GET `…/{month}/export`: UTF-8 BOM CSV.
+- GET `…/{month}/export`: 한국어 제목·숫자 금액의 XLSX.
 
 자본금 저장:
 ```json
@@ -128,8 +128,8 @@ SUPER_ADMIN 전용. capital/sales 두 종류.
 - 검색은 주문번호·품명·고객명·내부 코드·사입 주문 품번, OEM명·카테고리, 사입 품명·품번·시장·가게번호 등을 지원한다. 고객은 자사 주문, 자사 공개 OEM, 공용 또는 자사 판매 활성 상품에 한정된다. 관리자용 가게 메모와 품질 메모는 검색하지 않는다.
 - 집계일 today는 한국 날짜. stepCounts는 production/purchase/logistics의 단계 순서별 active 건수 배열이다. 고객 orders는 pending/needs_info/active만 반환한다. workflowStatus는 원본 상태, status는 홈 배지, filters는 중복 가능한 칩이다. kindCounts는 전체와 종류별 건수, filterCounts는 all/종류별 칩 건수다.
 - 고객 todos는 info(보완), qc(명시적 검품 확인 요청), delay(희망 납기 경과), deposit(음수 잔액, orderId=null)이다. QC는 고객 답변 또는 다음 단계 이동 시 해제한다.
-- 관리자 newOrders/lastIncoming은 pending 건수와 최근 대기 주문이다. active/delayed/shipToday는 {value,diff}이며 diff는 전일 종료 시점 이력 대비 증감이다. 지연은 active 중 dueDate가 오늘보다 이른 주문, 출고 예정은 active 중 shipDate가 오늘이고 통관·배송 전인 주문이다. shortage는 예치금 잔액 0 미만인 고객사 수다. issues는 대기·지연·보완·검품·부족 중 최근 10개다.
-- monthly는 1월부터 12월까지 [전년,올해] CNY 문자열 배열이다. topCustomers는 오늘 포함 30일 사용액 상위 5개사와 같은 기간 생성된 반려 제외 주문 수다. 두 금액 모두 거래일 기준 확정 원장의 음수 사용액 절댓값으로 집계하며 취소된 원거래와 취소분은 제외한다. 운송정산은 보류한다.
+- 관리자 newOrders/lastIncoming은 pending 건수와 최근 대기 주문이다. active/delayed/shipToday는 {value,diff}이며 diff는 전일 종료 시점 이력 대비 증감이다. 지연은 active 중 dueDate가 오늘보다 이른 주문, 출고 예정은 active 중 shipDate가 오늘이고 통관·배송 전인 주문이다. shortage는 예치금 잔액 0 미만인 고객사 수다. issues는 대기·지연·보완·검품·부족 중 최근 20개다.
+- monthly는 1월부터 12월까지 [전년,올해] CNY 문자열 배열이다. topCustomers는 오늘 포함 30일 사용액 상위 20개사와 같은 기간 생성된 반려 제외 주문 수다. 두 금액 모두 거래일 기준 확정 원장의 음수 사용액 절댓값으로 집계하며 취소된 원거래와 취소분은 제외한다. 운송정산은 보류한다.
 - 기존 `/api/my-info` account.memberLimit 추가, 프론트 고정20 대신 사용 가능.
 - SMS send/verify purpose에 ACCOUNT_RECOVERY/PASSWORD_RESET 추가. 목적 전용 일회용 verificationToken 필요.
 - POST `/api/auth/recovery/account`: `{phone,verificationToken}` → items[{memberId,email,loginId,accountCode,memberType,authMethod}].
@@ -157,3 +157,7 @@ Postman 무인증 회귀: postman/collections/operations-auth-smoke. 동시성/�
 ## 서버 페이지네이션
 
 GET /api/admin/activities?area=ORDER&pageSize=20 응답의 nextCursor를 URL 인코딩해 같은 조건의 cursor에 전달한다. null이면 끝이다. cursor가 있으면 page 오프셋을 무시한다. total은 필터 전체 건수다.
+
+관리자 예치금 내역은 GET /api/admin/deposit/transactions/export, 요청은 GET /api/admin/deposit/requests/export로 받는다.
+ADMIN/SUPER_ADMIN 전용. 각 목록과 동일한 조건을 적용하며 page, pageSize는 무시한다. 기간 생략은 전체 기간, 요청 상태 미지정은 모든 상태다. 대기와 반려는 각각 status=PENDING, status=REJECTED로 지정한다. XLSX 파일명은 Content-Disposition의 filename*를 사용한다.
+거래 목록의 descriptionCode가 PURCHASE_ORDER인 경우 사입 상품 주문으로 번역하고 null이면 원문을 쓴다.

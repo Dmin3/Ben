@@ -530,3 +530,20 @@ export const accountCertificates = pgTable("account_certificates", {
   objectKey: text("object_key").notNull().unique(),
   uploadedAt: timestamp("uploaded_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const orderSubmissions = pgTable("order_submissions",{
+ id:uuid("id").defaultRandom().primaryKey(),
+ accountId:uuid("account_id").notNull().references(()=>accounts.id),
+ createdBy:uuid("created_by").notNull().references(()=>users.id),
+ memo:text("memo").notNull().default(""),
+ status:text("status").notNull().default("PENDING"),
+ handledBy:uuid("handled_by").references(()=>users.id),
+ handledAt:timestamp("handled_at",{withTimezone:true}),
+ createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
+},t=>[index("submissions_account_idx").on(t.accountId,t.createdAt,t.id),index("submissions_status_idx").on(t.status,t.createdAt,t.id)])
+export const submissionFiles=pgTable("submission_files",{
+ id:uuid("id").defaultRandom().primaryKey(),
+ submissionId:uuid("submission_id").notNull().references(()=>orderSubmissions.id,{onDelete:"cascade"}),
+ name:text("name").notNull(),contentType:text("content_type").notNull(),sizeBytes:integer("size_bytes").notNull(),
+ objectKey:text("object_key").notNull().unique(),
+},t=>[index("submission_files_parent_idx").on(t.submissionId)])
