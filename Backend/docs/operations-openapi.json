@@ -10370,6 +10370,9 @@
                     "amount": {
                       "type": "string",
                       "pattern": "^-?(0|[1-9]\\d{0,12})(\\.\\d{1,2})?$"
+                    },
+                    "krw": {
+                      "type": "integer"
                     }
                   },
                   "required": [
@@ -10399,6 +10402,9 @@
                     "amount": {
                       "type": "string",
                       "pattern": "^-?(0|[1-9]\\d{0,12})(\\.\\d{1,2})?$"
+                    },
+                    "krw": {
+                      "type": "integer"
                     }
                   },
                   "required": [
@@ -10408,6 +10414,11 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "rate": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1000000
               }
             },
             "required": [
@@ -10457,6 +10468,12 @@
                     "profit": {
                       "type": "string",
                       "pattern": "^-?(0|[1-9]\\d{0,12})(\\.\\d{1,2})?$"
+                    },
+                    "salesKrw": {
+                      "type": "integer"
+                    },
+                    "profitKrw": {
+                      "type": "integer"
                     }
                   },
                   "required": [
@@ -10467,6 +10484,16 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "rate": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 1000000
+              },
+              "cbm": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000000
               }
             },
             "required": [

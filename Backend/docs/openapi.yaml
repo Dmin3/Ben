@@ -29,6 +29,10 @@ tags:
     description: 고객사별 거래 공장 조회와 메모 관리
 
 paths:
+  /api/admin/orders/{id}/files:
+    $ref: './orders-openapi.json#/paths/~1api~1admin~1orders~1{id}~1files'
+  /api/admin/orders/{id}/management:
+    $ref: './orders-openapi.json#/paths/~1api~1admin~1orders~1{id}~1management'
   /api/order-submissions:
     $ref: './orders-openapi.json#/paths/~1api~1order-submissions'
   /api/order-submissions/{id}/files/{fileId}:

@@ -2312,6 +2312,17 @@
               "type": "string"
             },
             "uniqueItems": true
+          },
+          "totalQuantity": {
+            "type": "integer",
+            "description": "사입 옵션별 수량 합계"
+          },
+          "dueDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
           }
         },
         "required": []

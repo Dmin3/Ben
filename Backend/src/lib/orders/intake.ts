@@ -44,6 +44,7 @@ export async function recordPurchase(tx: Tx, p: typeof purchaseOrders.$inferSele
 export function present(row: Order, details: Record<string, unknown>, admin = false) {
   const { id, kind, orderCode, productName, status, stage, quoteCny, version, createdAt, updatedAt } = row;
   return {
+    ...(kind==="purchase" ? {dueDate: details.dueDate ?? null} : {}),
     shipDate: row.shipDate,
     qcRequested: row.qcRequested,
     oemProductId: row.oemProductId,

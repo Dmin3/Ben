@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql, type SQLWrapper } from "drizzle-orm";
 import type { getDb } from "@/db/client";
-import { accountFactories, factories, purchaseOrderItems as items, users } from "@/db/schema";
+import { orderFiles, accountFactories, factories, purchaseOrderItems as items, users } from "@/db/schema";
 import type { Tx } from "@/lib/operations/core";
 import type { Order } from "./workflow";
 
@@ -45,6 +45,7 @@ export async function purchaseSummary(db: Db, ids: string[]) {
     ? await db
         .select({
           orderId: items.orderId,
+          totalQuantity: sql<number>`sum(${items.quantity})`.mapWith(Number),
           purchaseItemCount: sql<number>`count(distinct ${items.productId})::int`,
           productNumbers: sql<
             string[]
@@ -57,7 +58,7 @@ export async function purchaseSummary(db: Db, ids: string[]) {
   const lookup = new Map(groups.map((row) => [row.orderId, row]));
   return (id: string | null) => {
     const group = id ? lookup.get(id) : undefined;
-    return { purchaseItemCount: group?.purchaseItemCount ?? 0, productNumbers: group?.productNumbers ?? [] };
+    return { totalQuantity: group?.totalQuantity ?? 0, purchaseItemCount: group?.purchaseItemCount ?? 0, productNumbers: group?.productNumbers ?? [] };
   };
 }
 
@@ -65,12 +66,14 @@ export async function purchaseSummary(db: Db, ids: string[]) {
 export async function orderSummary(db: Db, rows: Order[], customerId?: string) {
   const staffIds = unique(rows.flatMap((r) => [r.managerId, r.assistantId]));
   const purchaseIds = unique(rows.map((r) => r.purchaseId));
-  const [factory, staff, purchase] = await Promise.all([
+  const [factory, staff, purchase, materials] = await Promise.all([
     factoryLookup(db, rows, customerId),
     staffIds.length
       ? db.select({ id: users.id, name: users.name }).from(users).where(inArray(users.id, staffIds))
       : [],
     purchaseSummary(db, purchaseIds),
+    rows.length ? db.selectDistinct({id:orderFiles.orderId, category:orderFiles.category}).from(orderFiles)
+      .where(and(inArray(orderFiles.orderId,rows.map(r=>r.id)),eq(orderFiles.uploadedBy,"ADMIN"),eq(orderFiles.current,true),eq(orderFiles.visible,true))) : [],
   ]);
   const names = new Map(staff.map((u) => [u.id, u.name]));
   return (row: Order) => {
@@ -78,7 +81,8 @@ export async function orderSummary(db: Db, rows: Order[], customerId?: string) {
       ...factory(row.factoryId),
       managerName: row.managerId ? (names.get(row.managerId) ?? null) : null,
       assistantName: row.assistantId ? (names.get(row.assistantId) ?? null) : null,
-      ...purchase(row.purchaseId),
+      publicFileKinds: materials.filter(m=>m.id===row.id).map(m=>m.category).sort(),
+      ...(row.purchaseId ? purchase(row.purchaseId) : {purchaseItemCount:0, productNumbers:[]}),
     };
   };
 }

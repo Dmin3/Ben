@@ -1,3 +1,5 @@
+import { readManagement } from "./management";
+import { readableFiles } from "./files";
 import { and, asc, desc, eq, ilike, inArray, or, lte } from "drizzle-orm";
 import type { NextRequest } from "next/server";
 import type { z } from "zod";
@@ -98,15 +100,19 @@ export async function detail(id: string, accountId?: string) {
       .where(and(eq(orderEvents.orderId, id), lte(orderEvents.version, row.version)))
       .orderBy(asc(orderEvents.version)),
     db
-      .select({ id: orderFiles.id, name: orderFiles.name, type: orderFiles.type })
+      .select({ id: orderFiles.id, name: orderFiles.name, type: orderFiles.type,
+        uploadedBy:orderFiles.uploadedBy, category:orderFiles.category, current:orderFiles.current,
+        visible:orderFiles.visible, revision:orderFiles.revision, createdAt:orderFiles.createdAt,
+        ...(!accountId ? {replacesId:orderFiles.replacesId} : {}) })
       .from(orderFiles)
-      .where(eq(orderFiles.orderId, id)),
+      .where(and(eq(orderFiles.orderId, id),readableFiles(accountId))).orderBy(desc(orderFiles.createdAt)),
     row.purchaseId ? orderDetail(row.purchaseId, row.accountId) : null,
   ]);
   return {
     ...present(row, await readDetails(db, id), !accountId),
     ...summarize(row),
     purchase,
+    ...(!accountId ? {management:await readManagement(id)} : {}),
     files,
     history: history.map((e) => ({ ...e, actorId: accountId ? undefined : e.actorId })),
   };

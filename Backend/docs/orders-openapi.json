@@ -2088,6 +2088,255 @@
           }
         }
       }
+    },
+    "/api/admin/orders/{id}/files": {
+      "post": {
+        "summary": "관리자 오더 자료 등록 또는 교체",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "SAMPLE",
+                      "QC",
+                      "CUSTOMS_INVOICE",
+                      "CLOSING"
+                    ]
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "replacesId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "category",
+                  "file"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "성공"
+          },
+          "403": {
+            "description": "관리자 권한 필요"
+          },
+          "409": {
+            "description": "주문 상태 또는 버전 충돌"
+          }
+        }
+      },
+      "patch": {
+        "summary": "해당 종류의 현재 파일 일괄 공개 또는 숨김",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "SAMPLE",
+                      "QC",
+                      "CUSTOMS_INVOICE",
+                      "CLOSING"
+                    ]
+                  },
+                  "visible": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "category",
+                  "visible"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "403": {
+            "description": "관리자 권한 필요"
+          },
+          "409": {
+            "description": "주문 상태 또는 버전 충돌"
+          }
+        }
+      }
+    },
+    "/api/admin/orders/{id}/management": {
+      "patch": {
+        "summary": "관리자 전용 진행 관리",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedRevision": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "dueDate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "issue": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "const": "open"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "action",
+                          "text"
+                        ]
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "action": {
+                            "const": "resolve"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "resolution": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "action",
+                          "id",
+                          "resolution"
+                        ]
+                      }
+                    ]
+                  },
+                  "checklist": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        },
+                        "checked": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "checked"
+                      ]
+                    }
+                  },
+                  "memo": {
+                    "type": "string",
+                    "maxLength": 5000
+                  },
+                  "amounts": {
+                    "type": "object",
+                    "properties": {
+                      "sampleFee": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9]\\d{0,12})(\\.\\d{1,2})?$"
+                      },
+                      "deposit": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9]\\d{0,12})(\\.\\d{1,2})?$"
+                      },
+                      "balance": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9]\\d{0,12})(\\.\\d{1,2})?$"
+                      }
+                    },
+                    "required": [
+                      "sampleFee",
+                      "deposit",
+                      "balance"
+                    ]
+                  }
+                },
+                "required": [
+                  "expectedRevision"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "성공"
+          },
+          "403": {
+            "description": "관리자 권한 필요"
+          },
+          "409": {
+            "description": "주문 상태 또는 버전 충돌"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2911,7 +3160,57 @@
           "files": {
             "type": "array",
             "items": {
-              "type": "object"
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "uploadedBy": {
+                  "enum": [
+                    "CUSTOMER",
+                    "ADMIN"
+                  ]
+                },
+                "category": {
+                  "enum": [
+                    "REQUEST",
+                    "SAMPLE",
+                    "QC",
+                    "CUSTOMS_INVOICE",
+                    "CLOSING"
+                  ]
+                },
+                "revision": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "current": {
+                  "type": "boolean"
+                },
+                "visible": {
+                  "type": "boolean"
+                },
+                "replacesId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "uploadedBy",
+                "category"
+              ]
             }
           },
           "shipDate": {
@@ -2966,6 +3265,92 @@
             "enum": [
               "PURCHASE_ORDER",
               null
+            ]
+          },
+          "totalQuantity": {
+            "type": "integer",
+            "description": "사입 옵션별 수량 합계"
+          },
+          "dueDate": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "publicFileKinds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "SAMPLE",
+                "QC",
+                "CUSTOMS_INVOICE",
+                "CLOSING"
+              ]
+            }
+          },
+          "management": {
+            "type": "object",
+            "properties": {
+              "revision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "issues": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "checklist": {
+                "type": "array",
+                "maxItems": 100,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "checked": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "checked"
+                  ]
+                }
+              },
+              "memo": {
+                "type": "string",
+                "maxLength": 5000
+              },
+              "amounts": {
+                "type": "object",
+                "properties": {
+                  "sampleFee": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d{0,12})(\\.\\d{1,2})?$"
+                  },
+                  "deposit": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d{0,12})(\\.\\d{1,2})?$"
+                  },
+                  "balance": {
+                    "type": "string",
+                    "pattern": "^(0|[1-9]\\d{0,12})(\\.\\d{1,2})?$"
+                  }
+                },
+                "required": [
+                  "sampleFee",
+                  "deposit",
+                  "balance"
+                ]
+              }
+            },
+            "required": [
+              "revision"
             ]
           }
         }

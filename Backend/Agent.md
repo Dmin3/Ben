@@ -293,3 +293,6 @@ CloudFront `ben/*` 전체에 신뢰 키 그룹을 적용한 후 `S3_DOMAIN_PREFI
 - 사입 관리자 양식은 src/lib/purchase/template.ts와 import.ts를 함께 관리한다. 단일 시트 6행 헤더·7~106행 입력. 기존 첫 행 9열·17열 유지.
 - 운영·고객 XLSX 내보내기는 src/lib/operations/workbook.ts 사용. 관리자 예치금 2종은 목록 경로 뒤에 /export를 붙인다. 관리자 홈 issues와 topCustomers 최대 20개.
 - FE 후속은 고객 접수와 관리자 처리 화면, 관리자 예치금 XLSX, productNameCode/descriptionCode=PURCHASE_ORDER 번역이다.
+
+## PR #39 운영 연동
+0026_order_management 적용 후 배포. 사입 dueDate는 purchase_orders와 order_detail_payloads 뷰로 공유. 관리자 자료는 기본 비공개, 교체 이력 보존. 목록·상세·다운로드와 고객 첨부 삭제에 공개 범위 적용. 관리자 내부 정보는 order_management 별도 revision으로 관리. 분할 금액은 예치금과 독립. 재무 rate, 원화, cbm 선택 필드와 엑셀 지원. docs/orders-api.md, purchase-api.md, operations-api.md 참고.

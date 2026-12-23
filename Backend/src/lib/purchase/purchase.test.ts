@@ -280,6 +280,9 @@ describe.skipIf(process.env.BEN_PURCHASE_DB_TEST !== "1")("purchase database int
     expect(summary).toMatchObject({productNameCode:"PURCHASE_ORDER",orderCode:order.orderCode,purchaseItemCount:1,productNumbers:[payload.productNumber]});
     const history=await (await request("/api/deposit/transactions?period=all",st)).json()
     expect(history.items).toContainEqual(expect.objectContaining({orderId:order.orderCode,descriptionCode:"PURCHASE_ORDER"}))
+    expect(summary.totalQuantity).toBe(2);
+    expect((await request("/api/admin/orders/"+order.id+"/management",at,"PATCH",{expectedRevision:0,dueDate:"2027-02-01"})).status).toBe(200);
+    expect((await (await request("/api/purchase/orders",st)).json()).items[0]).toMatchObject({totalQuantity:2,dueDate:"2027-02-01"});
     const action="/api/admin/orders/"+order.id+"/actions";
     for(const [version,cmd] of ["reject","restore"].entries()){
       const result=await request(action,at,"POST",{version,action:cmd,message:"test"});

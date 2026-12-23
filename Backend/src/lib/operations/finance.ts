@@ -18,12 +18,15 @@ export function cents(v: string) {
 export function money(v: bigint) {
     return `${v < 0 ? "-" : ""}${(v < 0 ? -v : v) / BigInt(100)}.${String((v < 0 ? -v : v) % BigInt(100)).padStart(2, "0")}`;
 }
-const line = z.object({ key: z.string().regex(/^[a-zA-Z0-9_-]{1,50}$/), label: z.string().trim().min(1).max(100), amount }).strict();
+const rate=z.number().positive().max(1000000).optional();
+const krw=z.number().int().safe().optional();
+const cbm=z.number().nonnegative().max(1e9).optional();
+const line = z.object({ key: z.string().regex(/^[a-zA-Z0-9_-]{1,50}$/), label: z.string().trim().min(1).max(100), amount, krw }).strict();
 const unique = (rows: {
     key: string;
 }[]) => new Set(rows.map(x => x.key)).size === rows.length;
-export const capitalData = z.object({ capital: z.array(line).min(1).max(100).refine(unique), holdings: z.array(line).min(1).max(100).refine(unique) }).strict();
-export const salesData = z.object({ lines: z.array(z.object({ key: line.shape.key, label: line.shape.label, sales: amount, profit: amount }).strict()).min(1).max(100).refine(unique) }).strict();
+export const capitalData = z.object({ rate, capital: z.array(line).min(1).max(100).refine(unique), holdings: z.array(line).min(1).max(100).refine(unique) }).strict();
+export const salesData = z.object({ rate, cbm, lines: z.array(z.object({ key: line.shape.key, label: line.shape.label, sales: amount, profit: amount, salesKrw:krw, profitKrw:krw }).strict()).min(1).max(100).refine(unique) }).strict();
 export const financeInput = z.object({ expectedRevision: z.number().int().min(0), data: z.unknown() }).strict();
 export function totals(kind: string, data: unknown) {
     if (kind === "CAPITAL") {
@@ -79,7 +82,8 @@ export async function exportExcel(kind:string,month:string){
  const d=await detail(kind,month);
  if(kind==="CAPITAL"){
  const data=capitalData.parse(d.data)
- return workbook("자본금 정산 "+month,["구분","항목","금액 (CNY)"],[...data.capital.map(x=>["자본금",x.label,x.amount]),...data.holdings.map(x=>["보유금",x.label,x.amount])],[3])
+ return workbook("자본금 정산 "+month,["구분","항목","금액 (CNY)","원화 (KRW)","환율"],[...data.capital.map(x=>["자본금",x.label,x.amount,x.krw,data.rate]),...data.holdings.map(x=>["보유금",x.label,x.amount,x.krw,data.rate])],[3])
  }
- return workbook("매출 "+month,["항목","매출 (CNY)","이익 (CNY)"],salesData.parse(d.data).lines.map(x=>[x.label,x.sales,x.profit]),[2,3])
+ const data=salesData.parse(d.data)
+ return workbook("매출 "+month,["항목","매출 (CNY)","이익 (CNY)","매출 (KRW)","이익 (KRW)","환율","CBM"],data.lines.map(x=>[x.label,x.sales,x.profit,x.salesKrw,x.profitKrw,data.rate,x.key==="customs"?data.cbm:undefined]),[2,3])
 }
