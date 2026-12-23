@@ -13,7 +13,7 @@ import { ORDER_KINDS } from '@/components/order/steps'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { day, num } from '@/lib/format'
-import { ORDER_PAGE_SIZE, shortCode, totalQty, useOrder, useOrderActions, useOrderCounts, useOrders, type ApiOrder, type OrderDetail, type OrderQuery } from '@/lib/orders'
+import { shortCode, totalQty, useOrder, useOrderActions, useOrderCounts, useOrders, type ApiOrder, type OrderDetail, type OrderQuery } from '@/lib/orders'
 import { usePage } from '@/lib/hooks'
 import { cn } from '@/lib/utils'
 import { RequestTab } from '@/pages/customer/orders/tabs'
@@ -26,6 +26,7 @@ import { Attachments } from './attachments'
 
 type Tab = 'waiting' | 'info_requested'
 const p = 'adminPages.incoming'
+const PAGE_SIZE = 10
 
 
 function Section({ title, children, className }: { title: ReactNode; children: ReactNode; className?: string }) {
@@ -122,9 +123,11 @@ function ConfirmBox({ order, onDone }: { order: OrderDetail; onDone: () => void 
   )
 }
 
-function Detail({ order, onDone }: { order: ApiOrder; onDone: () => void }) {
+function Detail({ selected, rows, onDone }: { selected: ApiOrder; rows: ApiOrder[]; onDone: () => void }) {
   const { t } = useTranslation()
-  const { data: d } = useOrder(order.id, true)
+  // 불러오는 동안 비우면 화면이 짧아져 스크롤이 맨 위로 튄다. 새 오더가 오면 한 번에 바꾼다
+  const { data: d } = useOrder(selected.id, true, true)
+  const order = d ?? selected
   // 추가 정보 요청·고객 답변처럼 글이 있는 기록만
   const talk = d?.history.filter((e) => e.message) ?? []
 
@@ -138,7 +141,7 @@ function Detail({ order, onDone }: { order: ApiOrder; onDone: () => void }) {
             <span title={order.orderCode}>· {shortCode(order.orderCode)}</span>
           </div>
           <h2 className="text-xl font-extrabold">{order.productName}</h2>
-          <p className="text-[13px] text-muted-foreground">{order.customerName}</p>
+          <p className="text-[13px] text-muted-foreground">{rows.find((o) => o.accountId === order.accountId)?.customerName}</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" nativeButton={false} render={<Link to={`/admin/customers/${order.accountId}`} />}>
@@ -174,7 +177,7 @@ function Detail({ order, onDone }: { order: ApiOrder; onDone: () => void }) {
               </ul>
             </Section>
           )}
-          <ConfirmBox key={d.version} order={d} onDone={onDone} />
+          <ConfirmBox key={`${d.id}-${d.version}`} order={d} onDone={onDone} />
         </>
       )}
     </article>
@@ -189,7 +192,7 @@ export default function IncomingOrders() {
   const [selectedId, setSelectedId] = useState<string>()
   const [page, setPage] = usePage(tab, kind)
   const k = kind === 'all' ? undefined : kind
-  const { data } = useOrders({ status: [tab === 'waiting' ? 'pending' : 'needs_info'], kind: k, page }, true)
+  const { data } = useOrders({ status: [tab === 'waiting' ? 'pending' : 'needs_info'], kind: k, page, pageSize: PAGE_SIZE }, true)
   const rows = data?.items ?? []
   const selected = rows.find((o) => o.id === selectedId) ?? rows[0]
 
@@ -225,9 +228,10 @@ export default function IncomingOrders() {
       {rows.length === 0 ? (
         <p className={cn(panel, 'py-16 text-center text-sm text-muted-foreground')}>{t(`${p}.empty`)}</p>
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
-          <div className="space-y-3">
-          <ul className="space-y-2.5">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
+          <div className="space-y-3 lg:sticky lg:top-20">
+          {/* 카드 목록만 스크롤. 쪽이나 조건이 바뀌면 key로 새로 그려 맨 위부터 보인다. 안쪽 여백은 선택 테두리가 잘리지 않게 */}
+          <ul key={`${tab}-${kind}-${page}`} className="-m-1 max-h-[60svh] space-y-2.5 overflow-y-auto p-1 lg:max-h-[calc(100svh-19rem)]">
             {rows.map((o) => {
               const qty = totalQty(o)
               return (
@@ -257,9 +261,9 @@ export default function IncomingOrders() {
               )
             })}
           </ul>
-          <Pager page={page} total={data?.total ?? 0} pageSize={ORDER_PAGE_SIZE} onChange={(n) => { setPage(n); setSelectedId(undefined) }} />
+          <Pager page={page} total={data?.total ?? 0} pageSize={PAGE_SIZE} onChange={(n) => { setPage(n); setSelectedId(undefined) }} />
           </div>
-          {selected && <Detail key={selected.id} order={selected} onDone={() => setSelectedId(undefined)} />}
+          {selected && <Detail selected={selected} rows={rows} onDone={() => setSelectedId(undefined)} />}
         </div>
       )}
     </div>

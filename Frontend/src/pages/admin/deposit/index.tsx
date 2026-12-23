@@ -14,13 +14,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { downloadCsv } from '@/lib/csv'
 import { cny, day, kstDate, signed } from '@/lib/format'
-import { useDebounced } from '@/lib/hooks'
+import { useDebounced, useErrorToast } from '@/lib/hooks'
 import { cn, uuid } from '@/lib/utils'
 import { useCustomerList } from '../customers/data'
 import { depositEntrySchema, type DepositEntryForm } from '../schema'
 import { panel, td, th } from '../styles'
 import { FormPick, PageHead, Panel, Pick, Stat } from '../ui'
-import { PAGE_SIZE, useDepositActions, useDepositSummary, useLedger, useRequests, type DepositRequest, type LedgerRow } from './data'
+import { allLedger, allRequests, PAGE_SIZE, useDepositActions, useDepositSummary, useLedger, useRequests, type DepositRequest, type LedgerRow } from './data'
 
 const TABS = ['all', 'in', 'use', 'pending', 'rejected'] as const
 type Tab = (typeof TABS)[number]
@@ -82,7 +82,7 @@ function EntryForm() {
                 aria-pressed={sign === s}
                 aria-label={t(`${f}.${s > 0 ? 'plus' : 'minus'}`)}
                 onClick={() => setValue('sign', s)}
-                className={cn('h-10 w-9 border text-base font-bold first:rounded-l-lg', sign === s ? (s > 0 ? 'bg-primary-soft text-primary' : 'bg-danger-subtle text-destructive') : 'text-muted-foreground')}
+                className={cn('h-10 w-9 border text-base font-bold first:rounded-l-lg', sign === s ? (s > 0 ? 'bg-primary-soft text-accent-foreground' : 'bg-danger-subtle text-destructive') : 'text-muted-foreground')}
               >
                 {s > 0 ? '+' : '−'}
               </button>
@@ -148,8 +148,10 @@ export default function AdminDeposit() {
   const isRequest = tab === 'pending' || tab === 'rejected'
   const accountId = customerId && customerId !== 'all' ? customerId : undefined
   const filter = { accountId, q, from: from || undefined, to: to || undefined, page }
-  const ledger = useLedger({ type: tab === 'in' ? 'in' : tab === 'use' ? 'out' : 'all', ...filter }, !isRequest)
-  const requests = useRequests({ status: tab === 'rejected' ? 'REJECTED' : 'PENDING', ...filter }, isRequest)
+  const ledgerFilter = { type: tab === 'in' ? 'in' : tab === 'use' ? 'out' : 'all', ...filter } as const
+  const requestFilter = { status: tab === 'rejected' ? 'REJECTED' : 'PENDING', ...filter } as const
+  const ledger = useLedger(ledgerFilter, !isRequest)
+  const requests = useRequests(requestFilter, isRequest)
   const active = isRequest ? requests : ledger
   const rows: Row[] = isRequest ? (requests.data?.items ?? []).map(fromRequest) : (ledger.data?.items ?? []).map(fromLedger)
   const pick = (v: Tab) => {
@@ -159,10 +161,17 @@ export default function AdminDeposit() {
   const tabs = TABS.map((v) => ({ value: v, label: t(`${p}.tabs.${v}`), count: v === 'pending' ? summary?.pending.count : undefined }))
   const cols = (['customer', 'text', 'amount', 'date', 'by', 'state'] as const).filter((c) => isRequest || c !== 'by')
 
-  // ponytail: 엑셀은 지금 보고 있는 쪽만 내려받는다. 기간 전체가 필요하면 BE CSV API를 붙인다
-  const exportCsv = () => {
+  // 고른 탭·고객사·검색·기간에 맞는 내역 전부. 기간을 비우면 처음부터 끝까지
+  // ponytail: 100건씩 나눠 읽어 화면에서 CSV로 만든다. BE가 .xlsx를 주면 download()로 바꾼다
+  const [exporting, setExporting] = useState(false)
+  const toastError = useErrorToast(`${p}.errors`)
+  const exportCsv = async () => {
+    setExporting(true)
+    const all = await (isRequest ? allRequests(requestFilter).then((l) => l.map(fromRequest)) : allLedger(ledgerFilter).then((l) => l.map(fromLedger))).catch((e: Error) => toastError(e.message))
+    setExporting(false)
+    if (!all) return
     const head = cols.map((c) => t(`${p}.cols.${c}`))
-    downloadCsv('deposit.csv', [head, ...rows.map((r) => [r.customer, r.text, r.amount, r.date, ...(isRequest ? [r.by] : []), t(`${p}.states.${r.state}`)])])
+    downloadCsv('deposit.csv', [head, ...all.map((r) => [r.customer, r.text, r.amount, r.date, ...(isRequest ? [r.by] : []), t(`${p}.states.${r.state}`)])])
   }
 
   return (
@@ -209,18 +218,18 @@ export default function AdminDeposit() {
             placeholder={t(`${p}.allCustomers`)}
             options={[{ value: 'all', label: t(`${p}.allCustomers`) }, ...customers.map((c) => ({ value: c.id, label: c.name }))]}
           />
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <DateInput className="w-36" label={t(`${p}.from`)} placeholder={t(`${p}.from`)} value={from} max={to} onChange={(v) => {
+          <div className="flex w-full items-center gap-2 text-muted-foreground sm:w-auto">
+            <DateInput className="flex-1 sm:w-36 sm:flex-none" label={t(`${p}.from`)} placeholder={t(`${p}.from`)} value={from} max={to} onChange={(v) => {
               setFrom(v)
               setPage(1)
             }} clearable />
             ~
-            <DateInput className="w-36" label={t(`${p}.to`)} placeholder={t(`${p}.to`)} value={to} min={from} onChange={(v) => {
+            <DateInput className="flex-1 sm:w-36 sm:flex-none" label={t(`${p}.to`)} placeholder={t(`${p}.to`)} value={to} min={from} onChange={(v) => {
               setTo(v)
               setPage(1)
             }} clearable />
           </div>
-          <Button variant="outline" className="ml-auto h-10" disabled={!rows.length} onClick={exportCsv}><Download /> {t(`${p}.excel`)}</Button>
+          <Button variant="outline" className="ml-auto h-10" disabled={!rows.length || exporting} onClick={exportCsv}><Download /> {t(`${p}.excel`)}</Button>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[860px]">

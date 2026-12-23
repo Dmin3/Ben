@@ -185,7 +185,7 @@ export function StatusChips<T extends string>({
             )}
           >
             {c.label}
-            {c.count !== undefined && <span className={cn('ml-1 font-normal tabular-nums', on ? 'text-primary-foreground/70' : 'text-subtle-foreground')}>{c.count}</span>}
+            {c.count !== undefined && <span className={cn('ml-1 font-normal tabular-nums', on ? 'text-primary-foreground/70 dark:text-primary-foreground' : 'text-subtle-foreground')}>{c.count}</span>}
           </button>
         )
       })}

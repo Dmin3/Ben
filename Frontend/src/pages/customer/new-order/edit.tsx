@@ -6,8 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { LANGUAGES } from '@/i18n'
-import { canEdit, shortCode, useOrder, useOrderActions, type OrderDetail } from '@/lib/orders'
+import { benFactoryName, canEdit, isBenFactory, shortCode, useOrder, useOrderActions, type OrderDetail } from '@/lib/orders'
 import { BasicInfoSection } from './basic-info-section'
 import { OrderSummary } from './order-summary'
 import { QuantitySection } from './quantity-section'
@@ -24,8 +23,7 @@ function EditForm({ order, admin, stale, onReload, onClose }: Props) {
   const d = order.details
   // 발송처를 따로 적은 물류 오더는 그 칸을 고친다
   const source = d.supplier ? 'supplier' : 'factory'
-  // 접수 때 쓰던 언어로 저장돼 있어 모든 언어와 견준다
-  const isBen = !d[source] || LANGUAGES.some((l) => t('newOrder.factoryBen.name', { lng: l.code }) === d[source])
+  const isBen = !d[source] || isBenFactory(d[source])
 
   const [initial] = useState<DefaultValues<NewOrderForm>>(() => ({
     productName: order.productName,
@@ -51,7 +49,7 @@ function EditForm({ order, admin, stale, onReload, onClose }: Props) {
     const { productName, factory, ...rest } = changed
     if (order.kind === 'logistics' && factory === '') return form.setError('factory', { message: 'validation.required' })
     const details: Record<string, unknown> = Object.fromEntries(Object.entries(rest).map(([k, v]) => [k, v === '' ? null : v]))
-    if (factory !== undefined) details[source] = !admin && factory === 'ben' ? t('newOrder.factoryBen.name') : factory || null
+    if (factory !== undefined) details[source] = !admin && factory === 'ben' ? benFactoryName() : factory || null
     if (productName === undefined && !Object.keys(details).length) return void toast.info(t('orderEdit.noChange'))
     if (!(await edit(order, { productName, details }, admin))) return
     // 추가 정보 요청에는 수정과 별개로 답변을 보내야 BEN 차례가 된다

@@ -1,12 +1,12 @@
-import { Download, Upload } from 'lucide-react'
+import { Upload } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { FilePicker } from '@/components/file-picker'
+import { FilePreview } from '@/components/file-preview'
 import { buttonVariants } from '@/components/ui/button'
 import { putJson } from '@/lib/api'
 import { readCertificate, type CertificateFields } from '@/lib/business-certificate'
-import { download } from '@/lib/download'
 import { useSaveMyInfo, type Certificate } from './data'
 import { InfoRow } from './info-parts'
 
@@ -44,10 +44,10 @@ export function CertificateRow({
   return (
     <InfoRow label={t('myInfo.company.certificate')}>
       {canEdit && certificate ? (
-        <button type="button" onClick={() => download(URL)} className="inline-flex max-w-full items-center gap-1.5 text-left hover:text-primary">
-          <Download className="size-4 shrink-0" />
-          <span className="min-w-0 break-all">{certificate.name}</span>
-        </button>
+        // 주소가 늘 같아서, 다시 올리면 새 파일을 그리도록 올린 시각을 붙인다
+        <div className="w-32">
+          <FilePreview key={certificate.uploadedAt} name={certificate.name} type={certificate.contentType} url={`${URL}?v=${encodeURIComponent(certificate.uploadedAt)}`} />
+        </div>
       ) : (
         t(certificate ? 'myInfo.company.certificateDone' : 'myInfo.company.certificateNone')
       )}

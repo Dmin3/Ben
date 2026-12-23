@@ -187,7 +187,7 @@ export default function Onboarding() {
               onClick={() => setMode(m.key)}
               className={cn(
                 'flex flex-col items-center gap-1.5 rounded-xl border p-4 text-sm font-semibold transition-colors',
-                mode === m.key ? 'border-primary bg-primary-soft/50 text-primary' : 'hover:bg-muted',
+                mode === m.key ? 'border-primary bg-primary-soft/50 text-accent-foreground' : 'hover:bg-muted',
               )}
             >
               <m.icon className="size-5" />

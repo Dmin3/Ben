@@ -146,8 +146,8 @@ export default function MonthlySales() {
                     {t(`${p}.parts.${part.key}`)} {part.currency === 'KRW' ? '₩' : '¥'}
                   </th>
                 ))}
-                <th className={cn(th, 'bg-primary-soft text-right font-semibold text-primary')}>{t(`${p}.cols.sales`)}</th>
-                <th className={cn(th, 'bg-primary-soft text-right font-semibold text-primary')}>{t(`${p}.cols.profit`)}</th>
+                <th className={cn(th, 'bg-primary-soft text-right font-semibold text-accent-foreground')}>{t(`${p}.cols.sales`)}</th>
+                <th className={cn(th, 'bg-primary-soft text-right font-semibold text-accent-foreground')}>{t(`${p}.cols.profit`)}</th>
               </tr>
             </thead>
             <tbody>

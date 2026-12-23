@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { day, kstDate, num } from '@/lib/format'
-import { badgeOf, canEdit, shortCode, totalQty, useOrder, useOrderActions, type AdminCommand, type OrderDetail } from '@/lib/orders'
+import { badgeOf, canEdit, factoryLabel, shortCode, totalQty, useOrder, useOrderActions, type AdminCommand, type OrderDetail } from '@/lib/orders'
 import { cn } from '@/lib/utils'
 import { RequestTab } from '@/pages/customer/orders/tabs'
 import { useCustomerNames, useManagers } from '../customers/data'
@@ -222,7 +222,7 @@ export default function AdminOrderDetail() {
               </span>
               {(order.details.factory ?? order.details.supplier) && (
                 <span>
-                  {t(`${p}.meta.factory`)} {order.details.factory ?? order.details.supplier}
+                  {t(`${p}.meta.factory`)} {factoryLabel(order.details.factory ?? order.details.supplier)}
                 </span>
               )}
               {order.details.dueDate && <span>{t(`${p}.meta.due`, { date: day(order.details.dueDate) })}</span>}
@@ -246,7 +246,7 @@ export default function AdminOrderDetail() {
         <Timeline order={order} delayed={badge === 'delayed'} />
       </section>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-4">
           <Panel
             title={t(`${p}.request`)}

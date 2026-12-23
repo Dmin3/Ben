@@ -26,7 +26,7 @@ export default function CustomerHome() {
         <div>
           <h1 className="text-[22px] font-bold">{t('home.greeting', { name: me?.name ?? '' })}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            <Trans i18nKey="home.pending" values={{ count: todos.length }} components={{ b: <b className="text-warning" /> }} />
+            <Trans i18nKey="home.pending" count={todos.length} components={{ b: <b className="text-warning" /> }} />
           </p>
         </div>
         <div className="flex gap-2">
@@ -39,14 +39,14 @@ export default function CustomerHome() {
         </div>
       </header>
 
-      <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_1fr]">
         <TodoCard items={todos} />
         <DepositCard />
       </div>
 
       <OrderTable orders={data?.orders ?? []} />
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <NoticeCard />
         <FactoryCard />
       </div>

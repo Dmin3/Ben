@@ -30,7 +30,7 @@ export default function CustomerSearch() {
       {status ? (
         <p className="rounded-2xl bg-card py-16 text-center text-sm text-muted-foreground ring-1 ring-border">{t(`searchPage.${status}`)}</p>
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {groups.map((g) => (
             <section key={g.key} className="rounded-2xl bg-card p-5 ring-1 ring-border">
               <h2 className="mb-2 font-bold">

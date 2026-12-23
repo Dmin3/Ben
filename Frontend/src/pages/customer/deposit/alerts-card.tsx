@@ -6,11 +6,11 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { day } from '@/lib/format'
-import { useDepositAlerts, type DepositAlert } from './data'
+import { alertText, useDepositAlerts, type DepositAlert } from './data'
 
 const VISIBLE = 3
 const PAGE_SIZE = 10
-const TYPE_BADGE = { correction: 'neutral', topup: 'warning', confirmed: 'success' } as const
+const TYPE_BADGE = { correction: 'neutral', topup: 'warning', confirmed: 'success', CREDIT: 'success', DEBIT: 'warning' } as const
 
 /** BEN이 보낸 예치금 안내. ponytail: BE에 읽음 저장이 없어 읽지 않음 표시는 뺐다 */
 export function AlertsCard({
@@ -37,10 +37,10 @@ export function AlertsCard({
           {rows.map((a) => (
             <li key={a.id} className="space-y-2 rounded-xl border p-4">
               <div className="flex items-center gap-2">
-                <Badge variant={TYPE_BADGE[a.type]}>{t(`deposit.alertTypes.${a.type}`)}</Badge>
+                <Badge variant={TYPE_BADGE[a.direction ?? a.type]}>{t(`deposit.alertTypes.${a.direction ?? a.type}`)}</Badge>
                 <span className="text-xs text-muted-foreground tabular-nums">{day(a.date)}</span>
               </div>
-              <p className="text-sm leading-relaxed">{a.message}</p>
+              <p className="text-sm leading-relaxed">{alertText(a, t)}</p>
               {a.link && (
                 <button
                   type="button"

@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { getJson, must, postJson, qs } from '@/lib/api'
+import { getAll, getJson, must, postJson, qs } from '@/lib/api'
 import { useApiDone } from '@/lib/hooks'
 
 // 관리자 예치금 (BE docs/operations-api.md "예치금 승인 흐름").
@@ -66,6 +66,10 @@ export const useRequests = (f: Partial<DepositFilter> & { status?: RequestStatus
     placeholderData: keepPreviousData,
     enabled,
   })
+
+/** 엑셀용: 고른 조건에 맞는 줄을 모든 쪽에서 읽는다 */
+export const allLedger = (f: DepositFilter) => getAll<LedgerRow>(`/api/admin/deposit/transactions?${params({ ...f, page: undefined, pageSize: 100 })}`)
+export const allRequests = (f: Partial<DepositFilter> & { status: RequestStatus }) => getAll<DepositRequest>(`/api/admin/deposit/requests?${params({ ...f, page: undefined, pageSize: 100 })}`)
 
 /** 등록 입력. amount는 부호 있는 십진 문자열 */
 export type DepositInput = { amount: string; description: string; occurredOn: string; orderCode?: string; requestKey: string }

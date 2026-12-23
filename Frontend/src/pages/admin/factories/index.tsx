@@ -80,7 +80,7 @@ export default function AdminFactories() {
                 <tr key={f.id} onClick={() => navigate(`/admin/factories/${f.id}`)} className={cn('cursor-pointer border-b border-divider hover:bg-muted/40', f.status === 'INACTIVE' && 'opacity-60')}>
                   <td className={td}>
                     <Link to={`/admin/factories/${f.id}`} onClick={(e) => e.stopPropagation()} className="flex items-center gap-3">
-                      <span className="flex size-9 items-center justify-center rounded-lg bg-primary-soft text-sm font-bold text-primary">{f.name[0]}</span>
+                      <span className="flex size-9 items-center justify-center rounded-lg bg-primary-soft text-sm font-bold text-accent-foreground">{f.name[0]}</span>
                       <span>
                         <span className="block font-semibold">{f.name}</span>
                         <span className="block text-xs text-muted-foreground">{[f.legalName, f.region].filter(Boolean).join(' · ')}</span>

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
+import { Thumb } from '@/components/thumb'
 import { categoryLabel } from '@/lib/categories'
 import { lastMadeText, photoUrl, specsOf, type OemProduct } from '@/lib/oem'
 import { cn } from '@/lib/utils'
@@ -15,7 +16,7 @@ export function ProductPhoto({ product: p, className }: { product: OemProduct; c
   return (
     <div className={cn('flex flex-col items-center justify-center gap-1 overflow-hidden bg-muted text-xs text-subtle-foreground', className)}>
       {first ? (
-        <img src={photoUrl(p.id, first.id)} alt="" className="size-full object-cover" />
+        <Thumb src={photoUrl(p.id, first.id)} />
       ) : (
         <>
           <ImageIcon className="size-5" />

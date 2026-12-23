@@ -76,6 +76,9 @@ export const issueSchema = z.object({
 export type IssueForm = z.infer<typeof issueSchema>
 export const noteSchema = z.object({ content: required(5000) })
 
+/** 공장 태그 한도 (BE factoryInput과 같다) */
+export const TAG_MAX = 30
+export const TAG_LENGTH = 50
 export const factorySchema = z.object({
   code: required(50).regex(/^[a-zA-Z0-9_-]+$/, v('code')),
   name: required(160),
@@ -86,8 +89,7 @@ export const factorySchema = z.object({
   primaryCategory: required(500, v('category')),
   grade: z.enum(['EXCELLENT', 'GOOD']),
   status: z.enum(['ACTIVE', 'INACTIVE']),
-  /** 쉼표로 나눠 적는다 */
-  tags: z.string(),
+  tags: z.array(z.string().max(TAG_LENGTH)).max(TAG_MAX, v('tags')),
   managerUserId: z.string(),
   items: optional(),
   capacity: optional(),

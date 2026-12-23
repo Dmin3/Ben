@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Check } from 'lucide-react'
+import { Check, X } from 'lucide-react'
+import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams } from 'react-router'
@@ -11,7 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { cn } from '@/lib/utils'
 import { useManagers } from '../customers/data'
-import { factorySchema, type FactoryForm as FactoryFormValues } from '../schema'
+import { factorySchema, TAG_LENGTH, TAG_MAX, type FactoryForm as FactoryFormValues } from '../schema'
 import { FormPick, PageHead, Panel } from '../ui'
 import { toInput, useAdminFactory, useFactoryActions, type FactoryInput } from './data'
 
@@ -27,7 +28,7 @@ const EMPTY: FactoryFormValues = {
   primaryCategory: '',
   grade: 'GOOD',
   status: 'ACTIVE',
-  tags: '',
+  tags: [],
   managerUserId: NONE,
   items: '',
   capacity: '',
@@ -42,8 +43,47 @@ const EMPTY: FactoryFormValues = {
   email: '',
   memo: '',
 }
-const toForm = (i: FactoryInput): FactoryFormValues => ({ ...i, legalName: i.legalName ?? '', tags: i.tags.join(', '), managerUserId: i.managerUserId ?? NONE, memo: '' })
-type TextKey = Exclude<keyof FactoryFormValues, 'grade' | 'status' | 'countryCode' | 'managerUserId'>
+const toForm = (i: FactoryInput): FactoryFormValues => ({ ...i, legalName: i.legalName ?? '', managerUserId: i.managerUserId ?? NONE, memo: '' })
+type TextKey = Exclude<keyof FactoryFormValues, 'grade' | 'status' | 'countryCode' | 'managerUserId' | 'tags'>
+
+/** 태그: 적고 엔터를 누르면 하나씩 들어간다. 대소문자만 다른 태그는 같은 것으로 본다 */
+function TagInput({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const { t } = useTranslation()
+  const [text, setText] = useState('')
+  const full = value.length >= TAG_MAX
+  const add = () => {
+    const tag = text.trim()
+    if (tag && !value.some((x) => x.toLowerCase() === tag.toLowerCase())) onChange([...value, tag])
+    setText('')
+  }
+  return (
+    // form의 엔터 제출을 쓴다. 한글 조합을 끝내는 엔터에는 제출되지 않는다. 엔터 없이 칸을 벗어나도 넣는다
+    <form className="space-y-2" onSubmit={(e) => { e.preventDefault(); add() }}>
+      <Input
+        id="f-tags"
+        className="h-11"
+        value={text}
+        maxLength={TAG_LENGTH}
+        disabled={full}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={add}
+        placeholder={t(full ? 'adminPages.validation.tags' : 'adminPages.factories.form.tagsPlaceholder')}
+      />
+      {value.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5">
+          {value.map((tag) => (
+            <li key={tag} className="flex items-center gap-1 rounded-md bg-accent px-2.5 py-1.5 text-xs font-semibold break-all text-accent-foreground">
+              {tag}
+              <button type="button" aria-label={`${tag} ${t('common.delete')}`} onClick={() => onChange(value.filter((x) => x !== tag))} className="hover:text-destructive">
+                <X className="size-3.5" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </form>
+  )
+}
 
 /** 공장 등록·수정 폼. initial이 있으면 수정 (PUT은 전체 저장이라 받은 값을 모두 다시 보낸다) */
 export default function FactoryForm({ id, initial }: { id?: string; initial?: FactoryInput }) {
@@ -52,11 +92,17 @@ export default function FactoryForm({ id, initial }: { id?: string; initial?: Fa
   const p = 'adminPages.factories.form'
   const { save, addNote } = useFactoryActions(id)
   const { data: managers = [] } = useManagers()
-  const { register, control, setValue, handleSubmit, formState: { errors, isSubmitting, isSubmitted } } = useForm<FactoryFormValues>({
+  const { register, control, setValue, setError, handleSubmit, formState: { errors, isSubmitting, isSubmitted } } = useForm<FactoryFormValues>({
     resolver: zodResolver(factorySchema),
     defaultValues: initial ? toForm(initial) : EMPTY,
   })
   const form = useWatch({ control }) as FactoryFormValues
+  // 직접 입력한 주 품목. "니트웨어"를 치다가 "니트"가 버튼과 같아져도 칸을 비우지 않게 따로 둔다
+  const [customCategory, setCustomCategory] = useState(CATEGORIES.includes(initial?.primaryCategory ?? '') ? '' : (initial?.primaryCategory ?? ''))
+  const setCategory = (category: string, custom: string) => {
+    setCustomCategory(custom)
+    setValue('primaryCategory', category, { shouldValidate: isSubmitted })
+  }
   /** 라벨 + 글 입력칸 + 에러 */
   const text = (k: TextKey, { placeholder, max = 500, required, className, type }: { placeholder?: string; max?: number; required?: boolean; className?: string; type?: string } = {}) => (
     <Field label={t(`${p}.${k as 'name'}`)} htmlFor={`f-${k}`} required={required} error={errors[k]?.message} className={className}>
@@ -74,12 +120,14 @@ export default function FactoryForm({ id, initial }: { id?: string; initial?: Fa
 
   const submit = handleSubmit(
     async ({ memo, ...f }) => {
-      const savedId = await save({
-        ...f,
-        legalName: f.legalName || null,
-        managerUserId: f.managerUserId === NONE ? null : f.managerUserId,
-        tags: [...new Set(f.tags.split(',').map((s) => s.trim()).filter(Boolean))].slice(0, 30),
-      })
+      const savedId = await save(
+        {
+          ...f,
+          legalName: f.legalName || null,
+          managerUserId: f.managerUserId === NONE ? null : f.managerUserId,
+        },
+        () => setError('code', { message: 'adminPages.factories.errors.ALREADY_EXISTS' }, { shouldFocus: true }),
+      )
       if (savedId && !id && memo) await addNote(savedId, memo)
       if (!savedId) return
       toast.success(t(id ? `${p}.updated` : `${p}.submitted`))
@@ -115,8 +163,8 @@ export default function FactoryForm({ id, initial }: { id?: string; initial?: Fa
                       key={c}
                       type="button"
                       aria-pressed={form.primaryCategory === c}
-                      onClick={() => setValue('primaryCategory', c, { shouldValidate: isSubmitted })}
-                      className={cn('rounded-lg border px-3 py-2 text-[13px]', form.primaryCategory === c ? 'border-primary bg-primary-soft font-semibold text-primary' : 'hover:bg-muted')}
+                      onClick={() => setCategory(c, '')}
+                      className={cn('rounded-lg border px-3 py-2 text-[13px]', form.primaryCategory === c ? 'border-primary bg-primary-soft font-semibold text-accent-foreground' : 'hover:bg-muted')}
                     >
                       {c}
                     </button>
@@ -126,8 +174,8 @@ export default function FactoryForm({ id, initial }: { id?: string; initial?: Fa
                     maxLength={500}
                     placeholder={t(`${p}.customCategory`)}
                     aria-label={t(`${p}.customCategory`)}
-                    value={CATEGORIES.includes(form.primaryCategory) ? '' : form.primaryCategory}
-                    onChange={(e) => setValue('primaryCategory', e.target.value, { shouldValidate: isSubmitted })}
+                    value={customCategory}
+                    onChange={(e) => setCategory(e.target.value, e.target.value)}
                     aria-invalid={!!errors.primaryCategory}
                   />
                 </div>
@@ -140,7 +188,9 @@ export default function FactoryForm({ id, initial }: { id?: string; initial?: Fa
                   <FormPick control={control} name="status" label={t(`${p}.status`)} options={(['ACTIVE', 'INACTIVE'] as const).map((s) => ({ value: s, label: t(`adminPages.factories.statusTabs.${s}`) }))} />
                 </Field>
               )}
-              {text('tags', { placeholder: '니트, 가디건, 니트 원피스', className: 'sm:col-span-2' })}
+              <Field label={`${t(`${p}.tags`)} ${form.tags.length}/${TAG_MAX}`} htmlFor="f-tags" className="sm:col-span-2" error={errors.tags?.message}>
+                <TagInput value={form.tags} onChange={(tags) => setValue('tags', tags, { shouldValidate: isSubmitted })} />
+              </Field>
               {text('items', { placeholder: '니트, 가디건, 니트 원피스', className: 'sm:col-span-2' })}
             </div>
           </Panel>

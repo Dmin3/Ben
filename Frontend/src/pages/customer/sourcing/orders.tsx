@@ -5,11 +5,16 @@ import { Link } from 'react-router'
 import { Pager } from '@/components/pager'
 import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
+import { Swatch } from '@/components/swatch'
 import { cny, day } from '@/lib/format'
+import { optionLabel } from '@/lib/options'
 import { cn } from '@/lib/utils'
 import { marketLabel, optionText, ORDERS_PAGE_SIZE, usePurchaseOrder, usePurchaseOrders } from './data'
 
 const box = 'rounded-2xl bg-card ring-1 ring-border'
+const cell = 'px-2 py-3 first:pl-4 sm:px-4'
+/** 모바일에서는 주문번호 아래에 한 줄로 모아 보여 주는 칸 */
+const wide = 'hidden sm:table-cell'
 
 /** 주문 한 건의 상품 줄 (펼쳤을 때만 불러온다) */
 function OrderLines({ id, admin }: { id: string; admin: boolean }) {
@@ -20,21 +25,21 @@ function OrderLines({ id, admin }: { id: string; admin: boolean }) {
     <ul className="divide-y divide-divider">
       {data.items.map((l) => (
         <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm">
-          <span className="min-w-0 flex-1">
+          <span className="min-w-0 basis-full sm:flex-1">
             <b>{l.snapshot.productNumber}</b>{' '}
             <span className="text-muted-foreground">
               {marketLabel(t, l.snapshot.market)} {l.snapshot.shopNumber}
             </span>
             <span className="ml-2 inline-flex items-center gap-1">
-              {l.snapshot.colorHex && <span className="size-2.5 rounded-full ring-1 ring-border" style={{ background: l.snapshot.colorHex }} />}
-              {[l.snapshot.color, l.snapshot.size, optionText(l.snapshot.options)].filter(Boolean).join(' / ')}
+              {l.snapshot.colorHex && <Swatch hex={l.snapshot.colorHex} className="size-2.5" />}
+              {[optionLabel(l.snapshot.color), optionLabel(l.snapshot.size), optionText(l.snapshot.options)].filter(Boolean).join(' / ')}
             </span>
             {l.note && <span className="block text-xs text-muted-foreground">{l.note}</span>}
           </span>
-          <span className="text-muted-foreground tabular-nums">
+          <span className="ml-auto text-muted-foreground tabular-nums sm:ml-0">
             ¥{cny(Number(l.snapshot.unitPrice))} × {l.quantity}
           </span>
-          <b className="w-28 text-right tabular-nums">¥{cny(Number(l.amount))}</b>
+          <b className="text-right tabular-nums sm:w-28">¥{cny(Number(l.amount))}</b>
         </li>
       ))}
     </ul>
@@ -53,11 +58,11 @@ export function OrderList({ admin = false, customerName }: { admin?: boolean; cu
   return (
     <section className={cn(box, 'overflow-hidden')}>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-sm">
+        <table className="w-full sm:min-w-[640px] text-sm">
           <thead>
             <tr className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
               {cols.map((c) => (
-                <th key={c} className={cn('px-4 py-3 font-medium', c === 'total' && 'text-right')}>{t(`sourcing.orders.cols.${c}`)}</th>
+                <th key={c} className={cn(cell, 'font-medium', c === 'total' && 'text-right', ['customer', 'date', 'shipping'].includes(c) && wide)}>{t(`sourcing.orders.cols.${c}`)}</th>
               ))}
               <th className="w-10" />
             </tr>
@@ -73,14 +78,19 @@ export function OrderList({ admin = false, customerName }: { admin?: boolean; cu
             {rows.map((o) => (
               <Fragment key={o.id}>
                 <tr onClick={() => setOpen(open === o.id ? null : o.id)} aria-expanded={open === o.id} className="cursor-pointer border-b border-divider hover:bg-muted/40">
-                  <td title={o.orderCode} className="px-4 py-3 font-semibold tabular-nums">{o.orderCode.slice(0, 11)}</td>
-                  {admin && <td className="px-4 py-3">{customerName?.(o.accountId) ?? '-'}</td>}
-                  <td className="px-4 py-3 tabular-nums">{day(o.createdAt)}</td>
-                  <td className="px-4 py-3">{t(`sourcing.orders.shipping.${o.shippingMethod}`)}</td>
-                  <td className="px-4 py-3">
+                  <td title={o.orderCode} className={cn(cell, 'font-semibold tabular-nums')}>
+                    {o.orderCode.slice(0, 11)}
+                    <span className="block text-xs font-normal text-muted-foreground sm:hidden">
+                      {[admin && customerName?.(o.accountId), day(o.createdAt), t(`sourcing.orders.shipping.${o.shippingMethod}`)].filter(Boolean).join(' · ')}
+                    </span>
+                  </td>
+                  {admin && <td className={cn(cell, wide)}>{customerName?.(o.accountId) ?? '-'}</td>}
+                  <td className={cn(cell, wide, 'tabular-nums')}>{day(o.createdAt)}</td>
+                  <td className={cn(cell, wide)}>{t(`sourcing.orders.shipping.${o.shippingMethod}`)}</td>
+                  <td className={cell}>
                     <Badge variant="neutral">{t(`sourcing.orders.status.${o.status as 'PLACED'}`, { defaultValue: o.status })}</Badge>
                   </td>
-                  <td className="px-4 py-3 text-right font-bold tabular-nums">¥{cny(Number(o.total))}</td>
+                  <td className={cn(cell, 'text-right font-bold tabular-nums')}>¥{cny(Number(o.total))}</td>
                   <td className="px-2 text-muted-foreground">
                     <ChevronDown className={cn('size-4 transition-transform', open === o.id && 'rotate-180')} />
                   </td>

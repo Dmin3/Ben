@@ -34,7 +34,7 @@ export function AdminMyInfo() {
           <InfoRow label={t(`${p}.permission`)}>{t(`${p}.permissions.${role}`)}</InfoRow>
         </dl>
       </section>
-      {info && <AccountCard account={info.account} reloginTo="/login?as=admin" />}
+      {info && <AccountCard account={info.account} reloginTo="/admin/login" />}
     </div>
   )
 }

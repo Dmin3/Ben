@@ -9,7 +9,7 @@ import { OrderStatusBadge } from '@/components/order/order-status-badge'
 import { ORDER_KINDS } from '@/components/order/steps'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { day, num } from '@/lib/format'
-import { shortCode } from '@/lib/orders'
+import { factoryLabel, shortCode } from '@/lib/orders'
 import { cn } from '@/lib/utils'
 import type { HomeFilter, HomeOrder } from './data'
 
@@ -106,7 +106,7 @@ export function OrderTable({ orders }: { orders: HomeOrder[] }) {
                 </div>
                 <div className="truncate text-sm font-bold">{o.name}</div>
                 <div className="text-xs text-muted-foreground">
-                  {[o.factory, o.quantity && t('units.pcs', { qty: num(o.quantity) })].filter(Boolean).join(' · ')}
+                  {[factoryLabel(o.factory), o.quantity && t('units.pcs', { qty: num(o.quantity) })].filter(Boolean).join(' · ')}
                 </div>
               </div>
 

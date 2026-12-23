@@ -157,7 +157,7 @@ function TopCustomers({ customers }: { customers: AdminDashboard['topCustomers']
   const max = Math.max(1, ...customers.map((c) => Number(c.amount)))
   return (
     <Panel title={<>{t('adminPages.home.topCustomers')} <span className="text-xs font-normal text-muted-foreground">{t('adminPages.home.last30')}</span></>}>
-      <ul className="space-y-4">
+      <ul className="-mr-2 max-h-60 space-y-4 overflow-y-auto pr-2">
         {customers.map((c) => (
           <li key={c.id} className="space-y-2">
             <div className="flex items-center justify-between text-sm">
@@ -186,7 +186,7 @@ function RecentIssues({ issues }: { issues: AdminIssue[] }) {
   const { t } = useTranslation()
   return (
     <Panel title={t('adminPages.home.issues')}>
-      <ul className="divide-y divide-divider">
+      <ul className="-mr-2 max-h-60 divide-y divide-divider overflow-y-auto pr-2">
         {issues.map((i) => (
           <li key={`${i.type}${i.id}`}>
             <Link to={issueTo(i)} className="flex gap-3 py-3 first:pt-0 hover:bg-muted/40">
@@ -246,19 +246,19 @@ export default function AdminHome() {
       </header>
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Kpi to="/admin/orders/incoming" className="ring-primary" icon={<Mail className="size-5" />} iconClass="bg-primary-soft text-primary" label={t(`${k}.newOrders`)} value={<span className="text-primary">{data.newOrders}</span>} note={t(`${k}.newOrdersNote`)} noteClass="text-primary" />
-        <Kpi to="/admin/orders" icon={<Package className="size-5" />} iconClass="bg-primary-soft text-primary" label={t(`${k}.active`)} value={data.active.value} note={vs(data.active)} noteClass="text-success" />
+        <Kpi to="/admin/orders/incoming" className="ring-primary" icon={<Mail className="size-5" />} iconClass="bg-primary-soft text-accent-foreground" label={t(`${k}.newOrders`)} value={<span className="text-primary">{data.newOrders}</span>} note={t(`${k}.newOrdersNote`)} noteClass="text-primary" />
+        <Kpi to="/admin/orders" icon={<Package className="size-5" />} iconClass="bg-primary-soft text-accent-foreground" label={t(`${k}.active`)} value={data.active.value} note={vs(data.active)} noteClass="text-success" />
         <Kpi to="/admin/orders?filter=delayed" icon={<Clock className="size-5" />} iconClass="bg-danger-subtle text-destructive" label={t(`${k}.delayed`)} value={<span className="text-destructive">{data.delayed.value}</span>} note={vs(data.delayed)} noteClass="text-success" />
         <Kpi to="/admin/orders?filter=ship_today" icon={<Truck className="size-5" />} iconClass="bg-success-soft text-success" label={t(`${k}.shipToday`)} value={data.shipToday.value} note={vs(data.shipToday)} />
         <Kpi to="/admin/customers?status=SHORTAGE" icon={<CreditCard className="size-5" />} iconClass="bg-warning-soft text-warning" label={t(`${k}.shortage`)} value={<span className="text-warning">{data.shortage}</span>} note={t(`${k}.shortageNote`)} noteClass="text-warning" />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <StepProgress counts={data.stepCounts} />
         <NoticeCard />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <MonthlyChart year={data.year} monthly={data.monthly} />
         <TopCustomers customers={data.topCustomers} />
         <RecentIssues issues={data.issues} />

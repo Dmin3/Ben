@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { day, num } from '@/lib/format'
 import { useDebounced, usePage } from '@/lib/hooks'
-import { badgeOf, ORDER_PAGE_SIZE, shortCode, totalQty, useOrderCounts, useOrders, type ApiOrder, type OrderFilter, type OrderQuery } from '@/lib/orders'
+import { badgeOf, factoryLabel, ORDER_PAGE_SIZE, shortCode, totalQty, useOrderCounts, useOrders, type ApiOrder, type OrderFilter, type OrderQuery } from '@/lib/orders'
 import { cn } from '@/lib/utils'
 import { useCustomerList, useManagers } from '../customers/data'
 import { useAdminDashboard } from '../dashboard'
@@ -86,7 +86,7 @@ function cell(o: ApiOrder, col: Col, t: TFunction) {
       return o.productName
     case 'partner':
     case 'factory':
-      return d.factory ?? d.supplier ?? '-'
+      return factoryLabel(d.factory ?? d.supplier) ?? '-'
     case 'qty':
       return qty ? t(`${p}.qtyPcs`, { qty: num(qty) }) : '-'
     case 'boxes':
@@ -143,10 +143,10 @@ export default function OrderBoard({ kind }: { kind?: OrderKind }) {
   const isPast = filter === 'completed' || filter === 'rejected'
   const listed: OrderQuery = { ...base, status: [isPast ? filter : 'active'] }
   const condition = isPast ? 'all' : filter
-  const { data } = useOrders({ ...listed, filter: condition, page }, true)
+  const { data } = useOrders({ ...listed, filter: condition, sort: view === 'customer' ? 'customer' : undefined, page }, true)
   const rows = data?.items ?? []
   const total = data?.total ?? 0
-  // ponytail: 서버에 고객사 순서가 없어 쪽 안에서만 묶는다. 한 고객사가 여러 쪽에 나올 수 있다
+  // 서버가 고객사 이름순으로 준다. 쪽은 건수로 나눠서 경계에 걸린 고객사는 다음 쪽에 이어진다
   const groups = [...new Set(rows.map((o) => o.accountId!))].map((id) => ({ id, orders: rows.filter((o) => o.accountId === id) }))
 
   const activeCounts = useOrderCounts({ ...base, status: ['active'] }, true)
@@ -276,7 +276,7 @@ export default function OrderBoard({ kind }: { kind?: OrderKind }) {
                   role="radio"
                   aria-checked={view === v}
                   onClick={() => setView(v)}
-                  className={cn('rounded-md px-3 py-1.5 text-[13px] font-semibold', view === v ? 'bg-primary-soft text-primary' : 'text-muted-foreground')}
+                  className={cn('rounded-md px-3 py-1.5 text-[13px] font-semibold', view === v ? 'bg-primary-soft text-accent-foreground' : 'text-muted-foreground')}
                 >
                   {t(`${p}.${v === 'customer' ? 'byCustomer' : 'byOrder'}`)}
                 </button>

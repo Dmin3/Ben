@@ -89,7 +89,7 @@ export function DepositPanel({ accountId }: { accountId: string }) {
                 type="button"
                 aria-pressed={sign === s}
                 onClick={() => form.setValue('sign', s)}
-                className={cn('h-10 border px-3 text-sm font-semibold first:rounded-l-lg last:rounded-r-lg', sign === s ? (s > 0 ? 'bg-primary-soft text-primary' : 'bg-danger-subtle text-destructive') : 'bg-card text-muted-foreground')}
+                className={cn('h-10 border px-3 text-sm font-semibold first:rounded-l-lg last:rounded-r-lg', sign === s ? (s > 0 ? 'bg-primary-soft text-accent-foreground' : 'bg-danger-subtle text-destructive') : 'bg-card text-muted-foreground')}
               >
                 {t(`${p}.${s > 0 ? 'in' : 'out'}`)}
               </button>
@@ -122,7 +122,7 @@ export function DepositPanel({ accountId }: { accountId: string }) {
             {pending.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
                 <span className="w-20 text-xs text-muted-foreground tabular-nums">{day(r.occurredOn)}</span>
-                <span className="min-w-0 flex-1">
+                <span className="order-first min-w-0 basis-full sm:order-none sm:flex-1">
                   {r.description}
                   {r.reversalOf && <Badge variant="neutral" className="ml-1.5">{t(`${p}.reversal`)}</Badge>}
                   <span className="ml-1.5 text-xs text-muted-foreground">{r.createdByName}</span>
@@ -144,17 +144,17 @@ export function DepositPanel({ accountId }: { accountId: string }) {
             return (
               <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm">
                 <span className="w-20 text-xs text-muted-foreground tabular-nums">{day(r.date)}</span>
-                <span className="min-w-0 flex-1">
+                <span className="order-first min-w-0 basis-full sm:order-none sm:flex-1">
                   {r.description}
                   {r.orderId && <span className="ml-1.5 text-xs text-muted-foreground">{r.orderId}</span>}
                   {r.reversalOf && <Badge variant="neutral" className="ml-1.5">{t(`${p}.reversal`)}</Badge>}
                 </span>
                 <b className={cn('tabular-nums', amt > 0 ? 'text-primary' : 'text-destructive')}>{signed(amt)}</b>
-                <span className="w-24 text-right text-xs text-muted-foreground tabular-nums">{cny(Number(r.balance))}</span>
+                <span className="ml-auto text-right text-xs sm:ml-0 sm:w-24 text-muted-foreground tabular-nums">{cny(Number(r.balance))}</span>
                 {!r.reversalOf && !reversed.has(r.id) ? (
                   <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground" onClick={() => setTarget(r)}>{t(`${p}.reverse`)}</Button>
                 ) : (
-                  <span className="w-12" />
+                  <span className="hidden w-12 sm:block" />
                 )}
               </li>
             )
